@@ -1557,6 +1557,154 @@
     setTimeout(() => document.addEventListener('mousedown', function off(e){ if(!dlg.contains(e.target)){ dlg.remove(); document.removeEventListener('mousedown', off); } }), 0);
   }
 
+  // ---------- low-resolution floor plan (owner 11/15/2026, sample-house brochures review Q2) ----------
+  // After the final proof draws, each placed floor is measured at the size it prints on that piece by the upload server
+  // (POST /plan/check, uploader/planfix.py: renderer/plan_upscale.py measure() and warning(), so the words are the engine's).
+  // A plan that meets the standard shows nothing. A low one gets the warning by the plan and an offer to upscale it
+  // (POST /plan/upscale: the upscaler in config/print-gate.json "plans"). The agent sees the before and after with the
+  // small-lettering warning beside it, then picks: use the upscaled plan, keep it as it is, or upload a sharper file.
+  // Nothing changes on the piece until they accept. The choice is pkg.planUpscale, saved with the package; an accepted
+  // upscale replaces the floors in pkg.plan, so every piece and the print files use the same plan, and it can be undone
+  // (the original floors are kept in pkg.planUpscale.was). The plan is never redrawn and gets no labels of ours.
+  const PLAN_RUNNER = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && lget('bd-plan-runner', '')) || UPLOAD_RUNNER;
+  const PLAN_NOT_NOW = 'Upscale is not available right now. You can keep your plan as it is or upload a sharper file.';
+  const planSeen = {};                                        // floor index -> the largest size (inches) it prints at this visit
+  const planFlat = new Map(), planChecked = new Map();
+  const planLevels = () => ((pkg && pkg.plan && pkg.plan.levels) || []).map((L, i) => ({L, i})).filter(x => x.L.kind === 'image' && x.L.src);
+  const planName = (L, i) => L.name || ['First floor', 'Second floor', 'Third floor', 'Fourth floor'][L.floor ? L.floor - 1 : i] || 'Floor plan';
+  function planImage(src, fn){
+    return new Promise((ok, no) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas');
+      c.width = im.naturalWidth; c.height = im.naturalHeight; fn(c.getContext('2d', {willReadFrequently: true}), im, c); ok(c.toDataURL('image/png')); };
+      im.onerror = () => no(new Error('plan image')); im.src = src; });
+  }
+  // the floor on white, the way the engine measures it
+  const flatPlan = src => { if(!planFlat.has(src)) planFlat.set(src, planImage(src, (g, im, c) => { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); })); return planFlat.get(src); };
+  // the upscaled floor's white paper made clear again, by the same rule as the placed plan (preview-tools.js finishedFloor)
+  const clearPaper = src => planImage(src, (g, im, c) => { g.drawImage(im, 0, 0); const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+    for(let i = 0; i < d.length; i += 4) if(Math.min(d[i], d[i + 1], d[i + 2]) > 242) d[i + 3] = 0; g.putImageData(id, 0, 0); });
+  async function planCall(what, levels){
+    const {data} = sb && !localMode ? await sb.auth.getSession() : {data: {}};
+    const token = data && data.session ? data.session.access_token : '';
+    const r = await fetch(PLAN_RUNNER + '/plan/' + what, {method: 'POST', headers: Object.assign({'content-type': 'application/json'}, token ? {authorization: 'Bearer ' + token} : {}),
+      body: JSON.stringify({levels})});
+    if(!r.ok) throw new Error(`plan ${what}: ${r.status}`);
+    return r.json();
+  }
+  async function planLowCheck(box){
+    const lv = planLevels();
+    box.querySelectorAll('.planlow, .planlow-mark').forEach(e => e.remove());
+    if(!lv.length || !pkg.floorPlan || !pkg.floorPlan.active) return;
+    for(const fig of box.querySelectorAll(':scope > figure')){
+      const s = fig.querySelector('.sheet'), fr = s && s.querySelector('iframe'), doc = fr && fr.contentDocument; if(!doc) continue;
+      const imgs = [...doc.querySelectorAll('img')], on = [];
+      for(const {L, i} of lv){
+        const el = imgs.find(m => m.getAttribute('src') === L.src); if(!el || !el.offsetWidth) continue;
+        const w = el.offsetWidth / 96, h = el.offsetHeight / 96;   // CSS inches: the size it prints at on this piece
+        on.push({L, i, el, w, h});
+        if(!planSeen[i] || w * h > planSeen[i].w * planSeen[i].h) planSeen[i] = {w, h};
+      }
+      if(!on.length) continue;
+      const U = pkg.planUpscale;
+      if(U && U.choice === 'upscaled'){ planNote(fig, s, on, 'upscaled'); continue; }
+      const key = on.map(o => [o.i, o.L.src.length, o.L.src.slice(-48), o.w.toFixed(2), o.h.toFixed(2)].join(':')).join('|');
+      let r;
+      try {
+        if(!planChecked.has(key)) planChecked.set(key, Promise.all(on.map(async o => ({image: await flatPlan(o.L.src), w: o.w, h: o.h}))).then(l => planCall('check', l)));
+        r = await planChecked.get(key);
+      } catch(e){ planChecked.delete(key); console.warn(e.message); continue; }   // can't measure right now: show nothing, try at the next draw
+      if(!r.warning || !fig.isConnected || pkg.planUpscale !== U) continue;
+      planNote(fig, s, on, U && U.choice === 'kept' ? 'kept' : 'low', r);
+    }
+  }
+  function planNote(fig, s, on, state, r){
+    fig.querySelectorAll('.planlow').forEach(e => e.remove()); s.querySelectorAll('.planlow-mark').forEach(e => e.remove());
+    const k = +s.dataset.k || 1, U = pkg.planUpscale || {};
+    if(state === 'low') on.forEach((o, j) => { if(!r.levels[j] || !r.levels[j].low) return;
+      const b = o.el.getBoundingClientRect(), m = document.createElement('div'); m.className = 'planlow-mark'; m.setAttribute('aria-hidden', 'true');
+      Object.assign(m.style, {left: b.left * k + 'px', top: b.top * k + 'px', width: b.width * k + 'px', height: b.height * k + 'px'}); s.appendChild(m); });
+    const c = document.createElement('div'); c.className = 'planlow ' + state; c.setAttribute('role', 'status');
+    c.innerHTML = state === 'low' ? `<p>${esc(r.warning)}</p>
+        <div class="row gap">${r.canUpscale ? '<button type="button" class="btn" data-pl="see">See it upscaled</button>' : ''}<button type="button" class="btn line" data-pl="upload">Upload a sharper file</button><button type="button" class="btn line" data-pl="keep">Keep my plan as it is</button></div>
+        ${r.canUpscale ? '' : `<p class="fine">${esc(PLAN_NOT_NOW.split('. ')[0])}.</p>`}`
+      : state === 'kept' ? `<p>You're keeping your floor plan as it is. It may print soft.</p><button type="button" class="link" data-pl="undo">Change this</button>`
+      : `<p>Your floor plan is upscaled on every piece of this package${U.after ? ` (now ${U.after} dots per inch; it came in at ${U.before})` : ''}.</p><button type="button" class="link" data-pl="undo">Go back to my original plan</button>`;
+    c.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => planAct(b.dataset.pl, r));
+    s.insertAdjacentElement('afterend', c);
+  }
+  async function planAct(what, r, got, u){
+    const dlg = $('#planUpDlg');
+    if(what === 'see') return planOffer(r);
+    if(dlg && dlg.open) dlg.close();
+    if(what === 'upload') return planSharper();
+    if(what === 'keep'){ pkg.planUpscale = {choice: 'kept', at: new Date().toISOString()}; save(); store.event(pkg.id, 'plan-upscale', {choice: 'kept'}); return planLowCheck($('#finalProof')); }
+    if(what === 'use') return planUse(got, u);
+    if(what === 'undo'){
+      const U = pkg.planUpscale; if(!U) return;
+      if(U.choice === 'upscaled' && pkg.plan) for(const w of U.was || []){ const L = pkg.plan.levels[w.i]; if(L) Object.assign(L, {src: w.src, w: w.w, h: w.h, pageScale: w.pageScale}); }
+      delete pkg.planUpscale; save(); store.event(pkg.id, 'plan-upscale', {choice: 'undone', was: U.choice});
+      return U.choice === 'upscaled' ? drawFinal() : planLowCheck($('#finalProof'));
+    }
+  }
+  function planSharper(){
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'application/pdf,image/jpeg,image/png'; f.multiple = true; f.hidden = true;
+    f.onchange = () => { const fs = [...f.files].slice(0, 4); f.remove(); if(fs.length) addPlan(fs, 'final'); };
+    document.body.appendChild(f); f.click();
+  }
+  // a floor not drawn on any piece yet takes the scale of the floors that were
+  function planSize(i){
+    if(planSeen[i]) return planSeen[i];
+    const L = pkg.plan.levels[i], px = X => X.w * (X.pageScale || 1);
+    const k = Math.max(0, ...Object.entries(planSeen).map(([j, z]) => z.w / px(pkg.plan.levels[j])));
+    return k ? {w: px(L) * k, h: L.h * (L.pageScale || 1) * k} : {w: 3, h: 3};
+  }
+  async function planOffer(r){
+    let d = $('#planUpDlg');
+    if(!d){ d = document.createElement('dialog'); d.id = 'planUpDlg'; d.setAttribute('aria-label', 'Your floor plan, before and after'); document.body.appendChild(d); }
+    d.innerHTML = '<div class="pu-body"><h2>Your floor plan, before and after</h2><p class="fine" role="status">Upscaling your floor plan. This can take a few minutes; keep this page open.</p></div>';
+    if(!d.open) d.showModal();
+    const lv = planLevels();
+    let u;
+    try { u = await planCall('upscale', await Promise.all(lv.map(async ({L, i}) => Object.assign({image: await flatPlan(L.src)}, planSize(i))))); }
+    catch(e){ console.warn(e.message); u = {ok: false, text: PLAN_NOT_NOW}; }
+    if(!d.open) return;
+    const body = d.querySelector('.pu-body'), close = '<button type="button" class="pu-x" data-pl="close" aria-label="Close">&times;</button>';
+    const wire = (got) => body.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => b.dataset.pl === 'close' ? d.close() : planAct(b.dataset.pl, r, got, u));
+    const got = u.ok ? lv.map(({L, i}, j) => u.levels[j] ? {L, i, up: u.levels[j], size: planSize(i)} : null).filter(Boolean) : [];
+    if(!got.length){
+      body.innerHTML = `${close}<h2>Your floor plan</h2><p>${esc(u.text || PLAN_NOT_NOW)}</p>
+        <div class="acts"><button type="button" class="btn line" data-pl="upload">Upload a sharper file</button><button type="button" class="btn line" data-pl="keep">Keep my plan as it is</button></div>`;
+      return wire(got);
+    }
+    const worst = got.reduce((a, g) => g.up.ppi < a.up.ppi ? g : a, got[0]);   // the floor the offer's words are about (worst after the upscale)
+    const before = await Promise.all(got.map(g => flatPlan(g.L.src)));
+    const side = (src, z, lab, ppi) => `<figure class="pu-side"><figcaption><b>${lab}</b><span>${ppi} dots per inch at print size (our standard: ${u.standard})</span></figcaption>
+        <div class="pu-print" style="width:min(100%,${z.w.toFixed(2)}in)"><img src="${src}" alt="${esc(lab)}"></div>
+        <p class="pu-cap">Close-up</p><div class="pu-zoom" style="width:min(100%,${z.w.toFixed(2)}in)"><img src="${src}" alt="" style="margin-top:-${(10 * z.h / z.w).toFixed(2)}%"></div></figure>`;
+    const floor = g => `<div class="pu-pair" data-floor="${g.i}"${g === worst ? '' : ' hidden'}>${side(before[got.indexOf(g)], g.size, 'Before: your plan as received', g.up.was)}${side(g.up.image, g.size, 'After: upscaled', g.up.ppi)}</div>`;
+    body.innerHTML = `${close}<h2>Your floor plan, before and after</h2>
+      ${got.length > 1 ? `<div class="pu-tabs" role="tablist">${got.map(g => `<button type="button" role="tab" data-f="${g.i}" aria-selected="${g === worst}">${esc(planName(g.L, g.i))}</button>`).join('')}</div>` : ''}
+      <div class="pu-grid"><div class="pu-pics">${got.map(floor).join('')}</div><aside class="pu-warn"><p>${esc(u.offerWarning)}</p></aside></div>
+      <div class="acts"><button type="button" class="btn" data-pl="use">Use the upscaled plan</button><button type="button" class="btn line" data-pl="keep">Keep my plan as it is</button><button type="button" class="btn line" data-pl="upload">Upload a sharper file</button></div>`;
+    body.querySelectorAll('[data-f]').forEach(t => t.onclick = () => { body.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-selected', x === t));
+      body.querySelectorAll('.pu-pair').forEach(p => p.hidden = p.dataset.floor !== t.dataset.f); });
+    wire(got);
+  }
+  async function planUse(got, u){
+    const was = [];
+    for(const g of got){
+      const L = pkg.plan.levels[g.i]; if(!L || L.src !== g.L.src) continue;   // the plan changed while the offer was open
+      was.push({i: g.i, src: L.src, w: L.w, h: L.h, pageScale: L.pageScale});
+      const src = await clearPaper(g.up.image), k = L.w / g.up.w;
+      Object.assign(L, {src, w: g.up.w, h: g.up.h, pageScale: +((L.pageScale || 1) * k).toFixed(4)});
+      try { delete L._canvas; } catch(e){}
+    }
+    if(!was.length) return;
+    const before = Math.min(...got.map(g => g.up.was)), after = Math.min(...got.map(g => g.up.ppi));
+    pkg.planUpscale = {choice: 'upscaled', model: u.model || null, before, after, was, at: new Date().toISOString()};
+    save(); store.event(pkg.id, 'plan-upscale', {choice: 'upscaled', before, after, model: u.model || null, floors: was.length});
+    await drawFinal();
+  }
+
   // ---------- socials, Open House email and Just Sold postcard of the design (owner 11/7/2026) ----------
   // Only what the owner approved for this design (pieces.json "extras", Just Sold sizes in its pieces). Each shows small
   // here; a click opens it full size in a new tab (an image download comes with the server renderer, as in the library).
@@ -2299,7 +2447,7 @@
       let plan = PT.givenPlan(pages);
       if(!plan.levels.length) plan = null;
       if(plan) await planRoomsRead(plan);
-      Object.assign(pkg, {plan, planKey: key});
+      Object.assign(pkg, {plan, planKey: key}); delete pkg.planUpscale;   // a new plan: any upscale choice was for the old one
       store.event(pkg.id, plan ? 'plan-placed' : 'plan-place-failed', plan ? {floors: plan.levels.length, colored: !!plan.colored, roomsRead: plan.levels.filter(L => (L.roomBoxes || []).length).length} : {why: ['no drawing found']});
     } catch(e) {
       // a failure is tried again at the next Finalize (no key saved)
@@ -2586,6 +2734,7 @@
     await drawParts(box, pkg.design, parts, await dataFor(pkg.design, true), wireText);
     if(!again) await ohMeasure();
     planControls();
+    planLowCheck(box);
   }
   // ---------- the agent's own photos (owner 11/2: proper photo storage) ----------
   // Signed in, a photo the agent adds in the editor (food photos, the event box photo) goes to the private Storage bucket
