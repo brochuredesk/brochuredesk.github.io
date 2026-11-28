@@ -201,7 +201,7 @@
     if(v !== 'pay') return;
     const r = await call(FN_CHECKOUT(), {action: 'pack', back: location.pathname}, true);
     if(r.url){ location.href = r.url; return; }
-    await C.ask(`<h2>Checkout isn't open yet</h2><p>${r.error === 'not-configured' || r.error === 'live-off' ? "Payments aren't switched on yet. Nothing was charged." : r.error === 'account-hold' ? 'New orders are paused on your account. Email support@brochuredesk.com.' : "We couldn't open checkout. Nothing was charged. Try again in a minute."}</p>`, [['OK', 'ok']]);
+    await C.ask(`<h2>Checkout isn't open yet</h2><p>${r.error === 'not-configured' || r.error === 'live-off' || r.error === 'test-mode' ? "Ordering opens soon. Nothing was charged." : r.error === 'account-hold' ? 'New orders are paused on your account. Email support@brochuredesk.com.' : "We couldn't open checkout. Nothing was charged. Try again in a minute."}</p>`, [['OK', 'ok']]);
   }
   function what(p){ return p.kind === 'single' ? PIECE[p.piece] || 'Single piece' : KIND[p.kind] || p.kind; }
   function receipts(list){

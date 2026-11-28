@@ -110,7 +110,7 @@
           body: JSON.stringify({printer: o.printer, files: o.files, vars: o.vars || {}})});
         r = await res.json();
       } catch(e) { r = {}; }
-      if(!r.id){ expand(); say(`We couldn't open ${o.name} right now. Nothing was ordered. Download the files instead, or try again in a minute.`, 'err'); outcome = 'error'; return; }
+      if(!r.id){ expand(); say(r.error === 'busy' && r.text ? `${r.text} Nothing new was ordered.` : `We couldn't open ${o.name} right now. Nothing was ordered. Download the files instead, or try again in a minute.`, 'err'); outcome = 'error'; return; }
       id = r.id;
       es = new EventSource(`${o.runner}/sessions/${id}/events`);
       es.addEventListener('frame', ev => { const d = JSON.parse(ev.data); img.src = 'data:image/jpeg;base64,' + d.jpeg; img.hidden = false; $('.up-wait').hidden = true; });

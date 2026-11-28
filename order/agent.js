@@ -177,13 +177,39 @@
     else w.textContent = '';
     const b = $('#signout'); if(b) b.onclick = async () => { if(me) await sb.auth.signOut(); me = null; localMode = false; lput('bd-local-mode', false); pkg = null; whoLine(); show('vSignin'); };
   }
+  // a signed-in agent never drops to browser-only saving (operational audit 11/28/2026, LB-1: one failed read once turned
+  // the order into a free "test" checkout): a few quick tries, then a card that waits until the account answers
+  async function accountReachable(){
+    for(let tries = 0; ; tries++){
+      const t = await sb.from('agent_packages').select('id').limit(1).then(r => r, e => ({error: e}));
+      if(!t.error) return true;
+      console.warn(t.error);
+      if(tries < 2){ await new Promise(r => setTimeout(r, 1000 * (tries + 1) ** 2)); continue; }
+      const v = await ask(`<h2>We can't reach your account right now</h2><p>Your packages are safe in your account. Nothing can be saved or ordered until it answers, which is usually a moment.</p>`,
+        [['Try again', 'retry'], ['Sign out', 'out', 'line']]);
+      if(v === 'out'){ await sb.auth.signOut(); me = null; localMode = false; lput('bd-local-mode', false); pkg = null; whoLine(); show('vSignin'); return false; }
+      tries = -1;
+    }
+  }
+  // "Use this browser only" on the public site is a try-out (operational audit 11/28/2026, LB-2): link or photos, pick
+  // box, gallery and the rough draft. Finalize (the paid writer), ordering and downloads need a free account. Local
+  // test hosts keep the whole browser-only run for the project's own tests.
+  const TEST_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /\.(localhost|test)$/.test(location.hostname);
+  const tryOut = () => localMode && !me && !TEST_HOST;
+  async function needAccount(){
+    const v = await ask(`<h2>Finish it with a free account</h2><p>Your rough draft shows how ${esc((pkg && pkg.listing && pkg.listing.address) || 'your listing')} will look. Writing the finished package, ordering and downloading happen in your account.</p>
+      <p class="fine">Packages tried in this browser stay here; in your account you'll paste the link again, which takes about a minute.</p>`,
+      [['Create my free account', 'signup'], ['Not now', 'later', 'line']]);
+    if(v !== 'signup') return;
+    localMode = false; lput('bd-local-mode', false); pkg = null; whoLine(); show('vSignin');
+    const b = $('#toSignup'); if(b) b.click();
+  }
   async function afterSignIn(){
     whoLine();
     if(me){
       const {data} = await sb.from('agent_profiles').select('*').eq('user_id', me.id).maybeSingle();
       profile = data || null;
-      const t = await sb.from('agent_packages').select('id').limit(1);
-      if(t.error){ console.warn(t.error); localMode = true; whoLine(); $('#saved').textContent = "Account saving isn't set up yet, so this test saves in this browser."; }
+      if(!(await accountReachable())) return;
     }
     designs = await fetch('/designs/designs.json').then(r => r.json());
     if(await backFromCheckout()) return;
@@ -1597,6 +1623,11 @@
   }
   $('#libOrder').onclick = async () => {
     const s = libState(pkg);
+    if(!s.ordered && !TEST_HOST){   // the library's stand-in order is for local test hosts only (audit 11/28/2026): no free files on the site
+      if(!me) return needAccount();
+      await ask('<h2>Library ordering opens soon</h2><p>Nothing was charged. Your picks are saved with this package.</p>', [['OK', 'ok']]);
+      return;
+    }
     if(!s.ordered){
       const v = await ask(`<h2>Order these ${s.picks.length} pieces</h2><p>${esc(s.picks.join(', '))} for ${esc(pkg.listing.address)}.</p>
         <p class="fine"><b>Test checkout:</b> no card is charged. On the live site this step is Stripe, and the postcards go to your mail vendor's cart.</p>`,
@@ -1862,6 +1893,7 @@
   }
 
   async function finalize(){
+    if(tryOut()) return needAccount();
     if(!(await tellUs())) return;
     show('vWriting');
     $('#writeErr').textContent = ''; $('#writeRetry').hidden = true;
@@ -2508,9 +2540,10 @@
       const r = await callCheckout({action: 'start', packageId: pkg.id, back: location.pathname, useCredit: v === 'credit'});
       if(r.url){ location.href = r.url; return false; }
       if(r.paid){ pkg.paid = r.paid; return true; }
-      await ask(`<h2>Checkout isn't open yet</h2><p>${r.error === 'account-hold' ? 'New orders are paused on your account. Email support@brochuredesk.com and we\'ll sort it out.' : r.error === 'not-configured' || r.error === 'live-off' ? "Payments aren't switched on yet. Nothing was charged." : "We couldn't open checkout. Nothing was charged. Try again in a minute."}</p>`, [['OK', 'ok']]);
+      await ask(`<h2>Checkout isn't open yet</h2><p>${r.error === 'account-hold' ? 'New orders are paused on your account. Email support@brochuredesk.com and we\'ll sort it out.' : r.error === 'not-configured' || r.error === 'live-off' || r.error === 'test-mode' ? "Ordering opens soon. Nothing was charged, and your package is saved in your account." : "We couldn't open checkout. Nothing was charged. Try again in a minute."}</p>`, [['OK', 'ok']]);
       return false;
     }
+    if(tryOut() || me){ if(!me) await needAccount(); return false; }   // the stand-in checkout is for local test hosts only
     const v = await ask(`<h2>Order: ${money(c)}</h2>${line}
       <p class="fine"><b>Test checkout:</b> no card is charged. Signed in, this step is Stripe.</p>`, [[`Pay ${money(c)} (test)`, 'pay'], ['Cancel', 'cancel', 'line']]);
     if(v !== 'pay') return false;
@@ -2551,6 +2584,11 @@
     }
     const p = list.find(x => x.id === (r.packageId || lget('bd-current', null)));
     if(!p) return false;
+    if(!r.ok && r.status === 'test-mode'){   // a Stripe test card on an account that isn't a tester: it pays for nothing
+      await openPackage(p, 'final');
+      await ask("<h2>That was a test payment</h2><p>Nothing was charged, and nothing was ordered. Ordering opens soon; your package is saved in your account.</p>", [['OK', 'ok']]);
+      return true;
+    }
     if(!r.ok){
       await openPackage(p, 'final');
       await ask("<h2>We're still checking your payment</h2><p>Stripe hasn't confirmed it yet. Refresh this page in a minute. If you were charged and it still doesn't show, email support@brochuredesk.com.</p>", [['OK', 'ok']]);
@@ -2564,6 +2602,7 @@
     return true;
   }
   async function deliver(lid){
+    if(tryOut()) return needAccount();
     if(pkg.paid && await keepPrint(lid)) await save(true);
     const short = (PIECES.find(x => x.id === lid) || {short: 'piece'}).short;
     const v = await ask(`<h2>Your ${esc(short)} is approved</h2><p>Where should it go?</p>`,
@@ -2731,7 +2770,8 @@
   }
   // download: signed in, the server's checked print file; the browser-only test opens the browser's print box instead
   async function printPiece(lid){
-    if(!localMode) return serverFiles(lid);
+    if(!localMode || me) return serverFiles(lid);
+    if(tryOut()) return needAccount();   // no browser print of a whole piece outside local test hosts (LB-2)
     const S = await spec(pkg.design); S.design = pkg.design;
     const pt = partsFor(S, lid, pkg)[0];
     const data = Object.assign(await dataFor(pkg.design, true), pt.piece.kind === 'foldover' ? {mode: 'proof'} : {mode: 'email', piece: pt.piece});
