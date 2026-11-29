@@ -247,8 +247,8 @@
   const p06Date = (E, ev, x, y, w, hgt, big) => {
     const oa = tone(E.bw, 'var(--on-accent)');
     return box(x, y, w, hgt, E.bw ? 'border:1.2pt solid var(--ink)' : 'background:var(--accent)') +
-      txt('oh.weekday', ev.weekday, x + 6, y + (big ? 10 : 8), w - 12, `text-align:center;font:700 ${big ? 10 : 8}pt/1 ${SG};letter-spacing:2.2pt;text-transform:uppercase;color:${oa}`) +
-      X.line('oh.date', `${ev.mon3} ${ev.day}`, x + 6, y + (big ? 24 : 19), w - 12, big ? 30 : 22, 16, '', `text-align:center;font-family:${BT};font-weight:700;color:${oa}`) +
+      txt('oh.weekday', ev.weekday || 'Date', x + 6, y + (big ? 10 : 8), w - 12, `text-align:center;font:700 ${big ? 10 : 8}pt/1 ${SG};letter-spacing:2.2pt;text-transform:uppercase;color:${oa}`) +
+      X.line('oh.date', ev.day ? `${ev.mon3} ${ev.day}` : 'To come', x + 6, y + (big ? 24 : 19), w - 12, big ? 30 : 22, 16, '', `text-align:center;font-family:${BT};font-weight:700;color:${oa}`) +
       X.line('oh.time', ev.time, x + 6, y + (big ? 66 : 46), w - 12, big ? 12 : 9, 8, '', `text-align:center;font-family:${SG};font-weight:600;color:${oa}`);
   };
   const p06Tint = (D, E) => { const c = (D.brand || {}).colors || {}; return mixOf(c.main || '#8c4a2a', '#f6efe6', .82); };

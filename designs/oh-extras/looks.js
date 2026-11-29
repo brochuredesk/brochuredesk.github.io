@@ -573,8 +573,8 @@
     h += `<div class="abs" style="left:${CX}pt;top:180pt;width:${CW}pt"><div class="disp" data-slot="address" data-lines="2" style="${ctr}white-space:normal;height:42pt;max-height:42pt;font-family:${B16.serif};font-size:17pt;line-height:20pt;color:${on}">${esc(L.address)}</div></div>`;
     h += X.line('place', X.cityZip(L).toUpperCase(), CX, 224, CW, 8, 8, '', `${ctr}font:600 8pt/1 ${B16.sans};letter-spacing:1pt;color:${ac}`);
     h += box(CX, 242, CW, 66, `border:.9pt solid ${ac}`);
-    h += txt('oh.weekday', ev.weekday, CX + 8, 251, CW - 16, `${ctr}font:700 8pt/1 ${B16.sans};letter-spacing:2pt;text-transform:uppercase;color:${ac}`);
-    h += X.line('oh.date', ev.monthDay, CX + 8, 264, CW - 16, 18, 12, '', `${ctr}font-family:${B16.serif};color:${on}`);
+    h += txt('oh.weekday', ev.weekday || 'Date and time', CX + 8, 251, CW - 16, `${ctr}font:700 8pt/1 ${B16.sans};letter-spacing:2pt;text-transform:uppercase;color:${ac}`);
+    h += X.line('oh.date', ev.monthDay || 'To come', CX + 8, 264, CW - 16, 18, 12, '', `${ctr}font-family:${B16.serif};color:${on}`);
     h += X.line('oh.time', ev.time, CX + 8, 290, CW - 16, 9.5, 8, '', `${ctr}font-family:${B16.sans};font-weight:700;color:${on}`);
     // the questions on white, two columns
     const ax = PW + 22, aw = 204, bx = ax + aw + 22, bw2 = 612 - 26 - bx;

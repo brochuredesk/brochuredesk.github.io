@@ -336,8 +336,8 @@
     h += X.line('address', L.address, m, 68, 230, 13, 9, '', `font-family:${P51.w};font-weight:600;color:${on}`);
     h += X.line('oh.label', ev.label, m, 84, 230, 8.5, 8, '', `font-family:${P51.w};font-weight:600;letter-spacing:2.6pt;text-transform:uppercase;color:${ac}`);
     h += ph(D, E, 276, 28, 176, 60) + box(276, 28, 176, 60, `border:1.5pt solid ${on}`);
-    h += txt('oh.weekday', ev.weekday, 486, 30, 118, `font:600 8.5pt/1 ${P51.w};letter-spacing:3.6pt;text-transform:uppercase;color:${ad}`);
-    h += X.line('oh.date', ev.monthDay, 485, 44, 104, 24, 13, '', `font-family:${P51.a};text-transform:uppercase;letter-spacing:.8pt;color:${od}`);
+    h += txt('oh.weekday', ev.weekday || 'Date and time', 486, 30, 118, `font:600 8.5pt/1 ${P51.w};letter-spacing:3.6pt;text-transform:uppercase;color:${ad}`);
+    h += X.line('oh.date', ev.monthDay || 'To come', 485, 44, 104, 24, 13, '', `font-family:${P51.a};text-transform:uppercase;letter-spacing:.8pt;color:${od}`);
     h += X.line('oh.time', ev.time, 486, 76, 104, 10.5, 8, '', `font-family:${P51.w};font-weight:700;color:${od}`);
     h += fbBody(D, E, {x0: m, w: W, top: 110, lab: `font:700 8.4pt/1 ${P51.w};letter-spacing:1.3pt;text-transform:uppercase;color:${mc}`, q: `font-family:${P51.w};font-weight:600;color:var(--ink)`,
       pill: `border:1pt solid var(--ink);color:${mc};background:var(--tint);border-radius:0;font:700 8.2pt/1 ${P51.w};letter-spacing:.6pt`,

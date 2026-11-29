@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BrochureDesk · Open house library · email version</title>
+<link rel="stylesheet" href="../engine/ohlib.css">
+<script src="../engine/ivory.js"></script>
+<script src="../engine/ohlib.js"></script>
+<script src="../engine/ohemail.js"></script>
+<script src="../engine/carousel.js"></script>
+<!--
+  The email version of every library Open House flyer (templates/_shared/ohemail.js). 600 px wide at 2x.
+  The look for each flyer is its entry in email.json (fonts, fields, signature), drawn in the agent's three brand
+  colors with the library's contrast flip (OHL.applyBrand).
+-->
+</head>
+<body>
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+// block {t:'nobar'} (The owner 10/30, P16): hides the accent bar at the left of the agent contact card on the emails that list it
+// every library square social: the agent's photo and lines centered as one group above the logo (the owner 11/2/2026)
+OHEmail.squareCardCenter = true;
+OHEmail.blocks.nobar = (b, ctx) => { ctx.push('<style>.cc-stripe{display:none}</style>'); return ctx.y; };
+// lib-ok (10/31, Round 3): {t:'smallHead', text, ink, track, align, after} a small tracked heading marked small, so the phone check reads it as a label (12.5 pt = 10 px)
+OHEmail.blocks.smallHead = (b, ctx) => { ctx.push(`<div class="abs nw" data-small="1" style="left:${ctx.PL}pt;top:${ctx.y}pt;width:${ctx.CW}pt;height:17pt;font:${ctx.L.bw || 700} 12.5pt/17pt ${ctx.L.body};letter-spacing:${b.track != null ? b.track : 2.6}pt;text-transform:uppercase;color:${b.ink || ctx.L.accent};text-align:${b.align || ctx.L.align || 'center'}">${ctx.esc(b.text)}</div>`); return ctx.y + (b.after != null ? b.after : 24); };
+// lib-b (10/31, Round 3): three small blocks for the email looks of B46A, B46B, P06, P08, P19.
+// {t:'dayBig', pt} the side panel's weekday at pt (20+ reads 16 px on a phone)
+OHEmail.blocks.dayBig = (b, ctx) => { ctx.push(`<style>[data-slot="oh.day"]{font-size:${b.pt || 20}pt!important}</style>`); return ctx.y; };
+// {t:'vtext', x, y, text:'place', ink} the upright place line in a side banner, marked small so the phone check reads it as a label
+OHEmail.blocks.vtext = (b, ctx) => { const t = b.text === 'place' ? OHL.place(ctx.D.listing) : b.text;
+  ctx.push(`<div class="abs nw" data-small="1" style="left:${b.x - 150}pt;top:${b.y - 8.5}pt;width:300pt;height:17pt;font:${ctx.L.bw || 700} 12.5pt/17pt ${ctx.L.body};letter-spacing:3pt;text-transform:uppercase;color:${b.ink || '#fff'};text-align:center;transform:rotate(-90deg)">${ctx.esc(t)}</div>`); return ctx.y; };
+// {t:'fine2', font, ink, after} the fine-print line in a narrower face (a wide body face cut the sentence off)
+OHEmail.blocks.fine2 = (b, ctx) => { const C = ctx.D.companion || {};
+  ctx.push(`<div class="abs nw" data-slot="fineprint" data-lines="1" data-fine="1" style="left:${ctx.PL}pt;top:${ctx.y}pt;width:${ctx.CW}pt;height:14pt;font:400 10pt/14pt ${b.font || ctx.L.body};color:${b.ink || ctx.L.ink};opacity:.85;text-align:${ctx.L.align || 'center'}">${ctx.esc(C.fineprint || 'Information deemed reliable but not guaranteed.')}</div>`); return ctx.y + 14 + (b.after != null ? b.after : 18); };
+// {t:'trimBox', withLines, noLines, after, boxW, lw, line, bg, color} right after the event's white box ('all'). The box keeps a
+// different room under the last line than above the date; this moves its bottom edge by pt (positive = shorter, negative =
+// taller; withLines when refreshments or notes are entered, noLines when not) and the block below moves with it, so the text
+// sits centered in the box (top of the caps to the baseline of the last line, equal above and below). With lw/line the box
+// has a border (it is redrawn at the new bottom); color is the page color behind the box.
+OHEmail.blocks.trimBox = (b, ctx) => { const E = OHL.event(ctx.D), t = (E.refreshments || E.note) ? b.withLines : b.noLines, lw = b.lw || 0;
+  if(!t) return ctx.y;
+  const sc = Math.max(.8, Math.min(1.25, +((ctx.D.openHouse || {}).box || {}).w || 1)), bw = Math.min(ctx.W - 16, Math.round(ctx.CW*(b.boxW || 1)*sc)), bx = (ctx.W - bw)/2 + (ctx.PL - ctx.PR)/2;
+  const ye = ctx.y - (b.after || 0), col = b.color || ctx.L.page;
+  if(t > 0){
+    ctx.push(ctx.rect(bx - 2, ye - t - lw, bw + 4, t + lw + 1, `background:${col}`));
+    if(lw) ctx.push(ctx.rect(bx, ye - t - lw, bw, lw, `background:${b.line}`));
+  } else {
+    ctx.push(ctx.rect(bx, ye - lw - 1, bw, -t + lw + 1, `background:${b.bg || '#fff'}`));
+    if(lw){ ctx.push(ctx.rect(bx, ye - lw, lw, -t + lw, `background:${b.line}`)); ctx.push(ctx.rect(bx + bw - lw, ye - lw, lw, -t + lw, `background:${b.line}`)); ctx.push(ctx.rect(bx, ye - t - lw, bw, lw, `background:${b.line}`)); }
+  }
+  return ctx.y - t; };
+OHEmail.start([], OHL.applyBrand);
+</script>
+</body>
+</html>

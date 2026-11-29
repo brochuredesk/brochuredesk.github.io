@@ -144,6 +144,8 @@ const LANDFIX = (D, pg) => {
   const dd = yUp <= need ? dy : Math.max(0, Math.min(dy, cardTop() - yUp - Math.max(18, H*.05)));
   card.forEach(e => e.style.top = (num(e, 'top') + dd) + 'pt');
   if(rule) rule.style.top = ((yUp + cardTop())/2) + 'pt';
+  // a stacked word whose last line sets a hair taller than its box once everything has moved: the box takes it (no visible change)
+  if(word.style.whiteSpace !== 'nowrap' && word.scrollHeight > word.clientHeight + 1) word.style.height = (word.scrollHeight*k + 1) + 'pt';
   return true;
 };
 window.brochureReady = window.brochureReady.then(async () => {
