@@ -315,9 +315,11 @@
       if(mode === 'field') back.push({y: top + fr.h*(b.fieldAt != null ? b.fieldAt : .34), color: b.fieldColor || L.accent, inset: b.fieldInset || 0});
       if(b.shadow) h.push(shadow(b.shadow, hx, top, fr.w, fr.h));
       const style = `left:${hx}pt;top:${top}pt;width:${fr.w}pt;height:${fr.h}pt` + (b.radius ? `;border-radius:${b.radius}pt` : '') + (b.border ? `;box-shadow:0 0 0 ${b.border.w || 6}pt ${b.border.color || '#fff'}` : '');
-      const cuts = {angle: [[0,0],[1,0],[1,.86],[0,1]], angleL: [[0,0],[1,0],[1,1],[0,.86]], chevron: [[0,0],[1,0],[1,.88],[.5,1],[0,.88]], arc: [[0,0],[1,0],[1,.86],[.5,1],[0,.86]]};
+      // lift (B11 Lifted Photo, 11/29/2026): the photo's foot sweeps up to the right, a soft shadow under it, as if the print lifts off the page
+      const cuts = {lift: OE.liftPoly(b.lift || .17), angle: [[0,0],[1,0],[1,.86],[0,1]], angleL: [[0,0],[1,0],[1,1],[0,.86]], chevron: [[0,0],[1,0],[1,.88],[.5,1],[0,.88]], arc: [[0,0],[1,0],[1,.86],[.5,1],[0,.86]]};
       const cut = b.cut && cuts[b.cut] && OHL.polyFits(D, hero, fr.w, fr.h, cuts[b.cut], .015) ? b.cut : '';
       if(cut === 'arc') h.push(OHL.photo(D, hero, style + ';border-radius:0 0 50% 50% / 0 0 14% 14%'));
+      else if(cut === 'lift') h.push(OE.lifted(st => OHL.maskedPhoto(D, hero, st, cuts[cut]), style, hx, top, fr.w, fr.h, 1));
       else if(cut) h.push(OHL.maskedPhoto(D, hero, style, cuts[cut]));
       else h.push(OHL.photo(D, hero, style));
       // the fade (B01): the photo melts into the page just below the house, only where the house box clears it
@@ -578,6 +580,13 @@
   //                 in the event's color on the right
   // Too much for a size: the notes go first, then the facts line, then the agent's name and cell (the logo stays),
   // then what's served; the caption carries all of it. Never under the floor.
+  // the lift cut (B11 Lifted Photo): the photo's foot is a curve rising d of the height toward the right
+  OE.liftPoly = d => [[0,0],[1,0], ...[...Array(13)].map((_, i) => { const x = i/12; return [x, 1 - d*Math.pow(x, 1.7)]; }).reverse()];
+  // the lifted photo drawn in a box of its own with the flyer's soft shadow under it (draw(style) gives the photo at 0, 0)
+  OE.lifted = (draw, style, x, y, w, ht, f) => {
+    const inner = style.replace(/left:[^;]+/, 'left:0').replace(/top:[^;]+/, 'top:0');
+    return `<div class="abs" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${ht}pt;filter:drop-shadow(0 ${(5*f).toFixed(1)}pt ${(7*f).toFixed(1)}pt rgba(0,0,0,.32))">${draw(inner)}</div>`;
+  };
   OE.social = (D, L) => {
     OHL.houseFromBox(D);   // set data gives the house outline as box (11/2)
     const K = .375, [pxW, pxH] = D.piece.px, W = pxW*K, H = pxH*K, shape = D.piece.shape;
@@ -809,7 +818,7 @@
     //   {t:'inline', color, w, inset}   a thin line inside the photo's edge (Twilight Frame, Pale Gallery)
     const SIG = ((L.social || {}).sig || []), sigOf = t => SIG.find(s => s.t === t);
     const CUTS = d => ({angle: [[0,0],[1,0],[1,1-d],[0,1]], angleL: [[0,0],[1,0],[1,1],[0,1-d]], chevron: [[0,0],[1,0],[1,1-d],[.5,1],[0,1-d]],
-      arrow: [[0,0],[1-d*.8,0],[1,.5],[1-d*.8,1],[0,1]], arrowL: [[d*.8,0],[1,0],[1,1],[d*.8,1],[0,.5]], arc: [[0,0],[1,0],[1,1-d],[.5,1],[0,1-d]]});
+      arrow: [[0,0],[1-d*.8,0],[1,.5],[1-d*.8,1],[0,1]], arrowL: [[d*.8,0],[1,0],[1,1],[d*.8,1],[0,.5]], arc: [[0,0],[1,0],[1,1-d],[.5,1],[0,1-d]], lift: OE.liftPoly(d)});
     let HR = null;
     const photo = (id, x, y, w, ht, radius) => {
       const st = `left:${x}pt;top:${y}pt;width:${w}pt;height:${ht}pt` + (radius ? `;border-radius:${radius}pt` : '');
@@ -822,6 +831,7 @@
       const ok = dd != null && !!CUTS(dd)[c.cut], poly = ok ? cutAt(dd) : null;
       HR = {x, y, w, h: ht, poly, cut: c ? (ok ? c.cut + ':' + dd.toFixed(3) : c.cut + ':none') : SIG.map(t => t.t).join('+')};
       if(ok && c.cut === 'arc') return OHL.photo(D, id, st + `;border-radius:0 0 50% 50% / 0 0 ${Math.round(dd*100)}% ${Math.round(dd*100)}%`);
+      if(ok && c.cut === 'lift') return OE.lifted(s => OHL.maskedPhoto(D, id, s, poly), st, x, y, w, ht, f);
       return ok ? OHL.maskedPhoto(D, id, st, poly) : OHL.photo(D, id, st);
     };
     // drawn once the layout is done: behind the photo (offset) and over it (edge, tab, ribbon, inline)

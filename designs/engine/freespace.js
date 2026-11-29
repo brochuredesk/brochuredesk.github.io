@@ -73,7 +73,7 @@
         if(fv > Math.max(th*1.3, P.h*.06)) out.push({slot: `${id}:logo`, kind: 'logo-adrift', detail: `the logo (${Math.round(th)} px tall) has ${Math.round(fv)} px of empty space above and below it: grow it to fill the space and center it`});
         else if(under && Math.abs((T.l + T.r)/2 - (under.l + under.r)/2) > .12*(under.r - under.l)) out.push({slot: `${id}:logo`, kind: 'logo-adrift', detail: `the logo is not centered side to side in its space (its middle ${Math.round((T.l + T.r)/2 - (under.l + under.r)/2)} px off the middle of the agent's lines)`});
       }
-      let ev = [...page.querySelectorAll('[data-slot]')].filter(el => /^oh\.(label|weekday|date|time|refreshments|note)$/.test(el.dataset.slot) && vis(el));
+      let ev = [...page.querySelectorAll('[data-slot]')].filter(el => /^oh\.(label|weekday|day|date|time|refreshments|note)$/.test(el.dataset.slot) && vis(el));
       // a label set as the page's heading (far above the date, or other text or a photo between them, e.g. FXS-28 sideways Open House) is not part of the block
       { const lab = ev.filter(e => e.dataset.slot === 'oh.label'), rest = ev.filter(e => e.dataset.slot !== 'oh.label'), L = union(lab.flatMap(textRects)), R = union(rest.flatMap(textRects));
         // or a label set in its own band across the page (Ivory's "Public Open House" bar over a framed date): a heading, not the block
@@ -89,6 +89,11 @@
           const Z = zone(T, all.filter(o => o.l >= Q.l - 1 && o.r <= Q.r + 1 && o.t >= Q.t - 1 && o.b <= Q.b + 1), Q, o => mine(o) || o === evPan), fa = T.t - Z.t, fb = Z.b - T.b;
           if(Math.abs(fa - fb) > P.h*.05) out.push({slot: `${id}:oh.event`, kind: 'event-adrift', detail: `the event block is not centered top to bottom in its panel (${Math.round(fa)} px above, ${Math.round(fb)} px below)`}); }
         else if(T){
+          // the event's own box (the white box round what's served and the notes) is part of the block: its padding is not free space (11/29/2026)
+          // (a box that holds what's served or the notes and none of the label, date or time; never the column's own panel)
+          const inR = ev.filter(e => /refreshments|note/.test(e.dataset.slot)).flatMap(textRects), outR = ev.filter(e => !/refreshments|note/.test(e.dataset.slot)).flatMap(textRects);
+          const holds = (o, r) => r.left >= o.l - 1 && r.right <= o.r + 1 && r.top >= o.t - 1 && r.bottom <= o.b + 1;
+          let Bx = null; for(const o of all) if(!o.text && o.el.tagName !== 'IMG' && inR.some(r => holds(o, r)) && !outR.some(r => holds(o, r))) Bx = Bx ? {t: Math.min(Bx.t, o.t), b: Math.max(Bx.b, o.b)} : {t: o.t, b: o.b};
           // text set tight against the event in the same column (the address line under the time, FXS-28/FXS-11 wide) is one stack with it:
           // the stack is what has to sit centered (11/13 live sweep); "tight" = a gap under 3% of the page height
           // (only in a column beside one photo or panel that spans the whole stack: there the stack centers on that photo's height)
@@ -101,8 +106,10 @@
           const mine = o => stack.has(o) || ev.some(e => e.contains(o.el) || o.el === e), Z = zone(T, all, P, mine);
           // an event in a column beside a photo or panel: its space is that photo's height
           for(const o of all) if(!o.text && !mine(o) && o.t <= T.t && o.b >= T.b && (o.r <= T.l + 1 || o.l >= T.r - 1) && (o.r - o.l) > P.w*.15){ Z.t = Math.max(Z.t, o.t); Z.b = Math.min(Z.b, o.b); }
+          if(Bx){ T.t = Math.max(Math.min(T.t, Bx.t), Z.t); T.b = Math.min(Math.max(T.b, Bx.b), Z.b); }   // the box's padding is the block's, within its space
           const fa = T.t - Z.t, fb = Z.b - T.b;
-          if(Math.abs(fa - fb) > P.h*.05) out.push({slot: `${id}:oh.event`, kind: 'event-adrift', detail: `the event block is not centered top to bottom in its space (${Math.round(fa)} px above, ${Math.round(fb)} px below)`}); } }
+          // a block that fills its space (under 8% of the height left over in all) has nothing to center in (11/29/2026)
+          if(Math.abs(fa - fb) > P.h*.05 && fa + fb > P.h*.08) out.push({slot: `${id}:oh.event`, kind: 'event-adrift', detail: `the event block is not centered top to bottom in its space (${Math.round(fa)} px above, ${Math.round(fb)} px below)`}); } }
     }
     return out;
   }
