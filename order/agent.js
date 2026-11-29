@@ -99,17 +99,31 @@
   const LKEY = 'bd-agent-packages', LEVENTS = 'bd-agent-events';
   const lget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch(e) { return d; } };
   const lput = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
+  // Each saved package has a version (operational audit 11/28, FB-4): a save says which version it started from, and the
+  // database refuses it when another window (or phone) saved in between, so an old tab can't overwrite newer approvals.
+  // Saves from this window go one at a time, so they never trip over each other.
+  const versions = new Map();
+  let saveChain = Promise.resolve(), stale = false;
   const store = {
     async list(){
       if(localMode) return Object.values(lget(LKEY, {})).map(stripUploadTokens).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      const {data, error} = await sb.from('agent_packages').select('state').order('updated_at', {ascending: false}).limit(50);
+      const {data, error} = await sb.from('agent_packages').select('state,version').order('updated_at', {ascending: false}).limit(50);
       if(error) throw error;
+      data.forEach(r => { if(r.state && r.state.id) versions.set(r.state.id, r.version); });
       return data.map(r => stripUploadTokens(r.state));
     },
     async save(p){
       if(localMode){ const all = lget(LKEY, {}); all[p.id] = p; lput(LKEY, all); return; }
-      const {error} = await sb.from('agent_packages').upsert({id: p.id, address: p.listing.address, stage: p.stage, state: p, updated_at: p.updatedAt});
-      if(error) throw error;
+      const job = saveChain.then(async () => {
+        if(stale) throw Object.assign(new Error('package-changed'), {changed: true});
+        const base = versions.has(p.id) ? versions.get(p.id) : -1;
+        const {data, error} = await sb.from('agent_packages').upsert({id: p.id, address: p.listing.address, stage: p.stage, state: p, updated_at: p.updatedAt, base_version: base}).select('version');
+        if(error && (error.code === 'PT409' || /package-changed/.test(error.message || ''))){ stale = true; throw Object.assign(new Error('package-changed'), {changed: true}); }
+        if(error) throw error;
+        if(data && data[0]) versions.set(p.id, data[0].version);
+      });
+      saveChain = job.catch(() => {});
+      return job;
     },
     async event(id, event, detail = {}){
       if(window.bdTrack) window.bdTrack(event, Object.assign({browserOnly: !!localMode}, detail));   // site measurement (/site/track.js): numbers and labels only
@@ -121,13 +135,29 @@
   let saveTimer = null;
   function save(now){
     if(!pkg) return;
+    if(stale) return changedElsewhere();   // another window saved first: nothing more is saved from this one (FB-4)
     pkg.updatedAt = new Date().toISOString();
     $('#saved').textContent = 'Saving…';
     clearTimeout(saveTimer);
     const run = () => store.save(pkg).then(() => { $('#saved').textContent = localMode ? 'Saved in this browser' : 'Saved to your account'; })
-      .catch(e => { $('#saved').textContent = "Couldn't save. Check your connection; we'll keep trying."; console.warn(e); saveTimer = setTimeout(run, 4000); });
+      .catch(e => {
+        if(e && e.changed) return changedElsewhere();
+        $('#saved').textContent = "Couldn't save. Check your connection; we'll keep trying."; console.warn(e); saveTimer = setTimeout(run, 4000);
+      });
     if(now) return run();
     saveTimer = setTimeout(run, 500);
+  }
+
+  // another window saved this package after this one opened it: reload, never overwrite (FB-4)
+  let reloading = false;
+  async function changedElsewhere(){
+    $('#saved').textContent = 'This package changed in another window.';
+    if(reloading) return;
+    reloading = true;
+    clearTimeout(saveTimer);
+    await ask(`<h2>This package changed in another window</h2><p>It was saved from another window or device after this one opened it.
+      We'll reload so you see the newest version. Changes made here since then weren't saved.</p>`, [['Reload', 'ok']]);
+    location.reload();
   }
 
   // ---------- views ----------
@@ -2348,7 +2378,7 @@
       colors: [pkg.brand.accent].concat(k.colors || []), paper: OH_PAPER.has(ohPieceId()), food: OH_FOOD.has(ohPieceId()), email: false,
       foodLibrary: foodLib, foodBase: '/designs/food/', saved: (k.foodPhotos || []).map(shown),
       upload: uploadPhoto, remove: removeUpload,
-      onChange: (oh, why) => { if(oh.boxPhoto) oh.boxPhoto = kept(oh.boxPhoto); pkg.openHouse = oh; save(); store.event(pkg.id, 'oh-update', {what: why}); clearTimeout(ohTimer); ohTimer = setTimeout(drawFinal, why === 'text' || why === 'head' ? 450 : 60); },
+      onChange: (oh, why) => { if(oh.boxPhoto) oh.boxPhoto = kept(oh.boxPhoto); pkg.openHouse = oh; unapprove('open-house-flyer'); save(); store.event(pkg.id, 'oh-update', {what: why}); clearTimeout(ohTimer); ohTimer = setTimeout(drawFinal, why === 'text' || why === 'head' ? 450 : 60); },
       onSaved: list => saveKit(Object.assign({}, brandKit() || {}, {foodPhotos: list.map(kept)}))});
   }
   // flyers that read openHouse.paper (B47 Itinerary, 11/01) and draw a food photo (the library's refreshments flyers);
@@ -2470,8 +2500,17 @@
     // kept for a design switch: the same text in the new design takes the agent's version (refit if it won't fit)
     pkg.textEdits = (pkg.textEdits || []).filter(x => x.after !== before).concat([{before: (pkg.textEdits || []).find(x => x.after === before)?.before || before, after: v}]);
     edit.orig = null; pop.hidden = true; edit = null;
+    unapprove(finalPiece);
     save(); drawFinal();
   };
+  // an edit after approval clears that piece's approval (FB-4): it prints again only once it's approved again, and its
+  // print file stays the approved version until then
+  function unapprove(lid){
+    if(!pkg.approvals[lid]) return;
+    delete pkg.approvals[lid];
+    store.event(pkg.id, 'unapprove', {piece: lid});
+    if(lid === finalPiece) approveBox();
+  }
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !pop.hidden) closePop(); });
   document.addEventListener('mousedown', e => { if(!pop.hidden && !pop.contains(e.target) && !e.target.closest('dialog')) closePop(); });
 
@@ -2605,7 +2644,9 @@
   }
   async function deliver(lid){
     if(tryOut()) return needAccount();
-    if(pkg.paid && await keepPrint(lid)) await save(true);
+    // the print file is the approved proof (kept at approval), never edits made since (FB-4); only a piece approved before
+    // its snapshot could be kept gets one now
+    if(pkg.paid && pkg.approvals[lid] && !(pkg.print && pkg.print[lid]) && await keepPrint(lid)) await save(true);
     const short = (PIECES.find(x => x.id === lid) || {short: 'piece'}).short;
     const v = await ask(`<h2>Your ${esc(short)} is approved</h2><p>Where should it go?</p>`,
       [['Upload it to my printer now', 'printer'], ...(localMode && lid === 'foldover' ? [['Email me the PDF', 'email', 'line']] : []), ['Download it', 'download', 'line']], true);
