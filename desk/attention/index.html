@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="referrer" content="no-referrer">
+<title>Needs attention · BrochureDesk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400&family=Figtree:wght@400;500;600&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+  /* Back office: what needs a person (operational audit 11/28/2026, Step 2). Same sign-in as /desk/. */
+
+  /* Back end: sign in, then the design set from private storage. Site design rules (direction A2). */
+  :root{
+    --marble:#ECECE9; --paper:#FBFBF9; --graphite:#1E2226; --slate:#4A5157; --emerald:#1F4D3F; --brass:#9C7B45;
+    --line:rgba(30,34,38,.14); --warn:#8A2E22;
+    --display:'Bodoni Moda',Didot,'Times New Roman',serif;
+    --ui:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--marble);color:var(--graphite)}
+  body{font:400 15px/1.55 var(--ui);-webkit-font-smoothing:antialiased}
+  [hidden]{display:none!important}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 56px max(16px,env(safe-area-inset-left))}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line)}
+  .mark{font:400 22px/1 var(--display)}
+  .who{font-size:13px;color:var(--slate);display:flex;gap:12px;align-items:center}
+  .link{background:none;border:0;padding:0;font:inherit;color:var(--emerald);text-decoration:underline;cursor:pointer}
+
+  /* sign-in */
+  .gate{min-height:70vh;display:grid;place-items:center}
+  .gate .card,.gate .msg{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:32px 28px;width:min(100%,400px)}
+  .gate .gbtn{min-height:44px;display:flex;justify-content:center}
+  .gbtn .fallback{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:var(--graphite);border:1px solid #DADCE0;border-radius:999px;padding:11px 18px;font:500 15px var(--ui);cursor:pointer}
+  .or{display:flex;align-items:center;gap:12px;color:var(--slate);font-size:13px;margin:20px 0 14px}
+  .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+  .alt{display:block;margin:0 auto;font-size:14px}
+  .gate h1{font:400 32px/1.05 var(--display);margin:0 0 8px}
+  .gate p{color:var(--slate);margin:0 0 18px}
+  label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+  input[type=email]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:3px;font:inherit;background:#fff;color:var(--graphite)}
+  .btn{margin-top:14px;width:100%;background:var(--emerald);color:var(--paper);border:0;border-radius:3px;padding:12px 18px;font:600 15px var(--ui);cursor:pointer}
+  .btn:disabled{opacity:.6;cursor:default}
+  .note{font-size:13px;color:var(--slate);margin-top:12px;min-height:1.2em}
+  .note.err{color:var(--warn)}
+  .note:empty{display:none}
+  :focus-visible{outline:2px solid var(--emerald);outline-offset:2px}
+
+
+  /* Needs attention */
+  h2{font:400 clamp(28px,4vw,40px)/1.05 var(--display);margin:26px 0 6px}
+  .sub{color:var(--slate);margin:0 0 18px;max-width:70ch}
+  .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:22px}
+  .tile{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:14px 16px}
+  .tile b{display:block;font:400 22px/1.15 var(--display);margin-bottom:4px}
+  .tile.bad{border-color:var(--warn)} .tile.bad b{color:var(--warn)}
+  .tile.ok b{color:var(--emerald)}
+  .tile small{color:var(--slate);font-size:12.5px;display:block}
+  section.block{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:16px 18px;margin-bottom:16px}
+  section.block h3{font:600 15px var(--ui);margin:0 0 10px;display:flex;gap:8px;align-items:center}
+  .count{font:600 12px var(--ui);background:var(--graphite);color:var(--paper);border-radius:999px;padding:1px 8px}
+  .count.zero{background:var(--line);color:var(--slate)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-weight:600;font-size:12px;color:var(--slate);padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  .st{font-weight:600;font-size:12.5px} .st.held{color:var(--brass)} .st.failed,.st.rendering{color:var(--warn)}
+  .why{color:var(--slate);font-size:13px;max-width:52ch}
+  .acts{display:flex;gap:6px;flex-wrap:wrap}
+  .sbtn{display:inline-flex;align-items:center;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:3px;padding:6px 11px;font:500 13px var(--ui);color:var(--graphite);cursor:pointer;min-height:32px}
+  .sbtn.go{background:var(--emerald);border-color:var(--emerald);color:var(--paper)}
+  .sbtn:disabled{opacity:.55;cursor:default}
+  .empty{color:var(--slate);font-size:14px;margin:0}
+  .files{margin:8px 0 0;padding:10px 12px;background:var(--marble);border-radius:3px;font-size:13px}
+  .files a{color:var(--emerald)}
+  .ch{font-size:12px;color:var(--slate)} .ch .no{color:var(--warn)}
+  .phone{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  @media (max-width:700px){ thead{display:none} tr,td{display:block} td{border:0;padding:3px 0} tr{padding:10px 0;border-bottom:1px solid var(--line)} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">BrochureDesk</div>
+    <div class="who" id="who" hidden><span id="whoEmail"></span><button class="link" id="signOut">Sign out</button></div>
+  </header>
+
+  <section class="gate" id="gate">
+    <div class="card" id="loginForm">
+      <h1>Sign in</h1>
+      <p>BrochureDesk back office.</p>
+      <div class="gbtn" id="gbtn"></div>
+      <div class="note" id="gNote" role="status"></div>
+      <div class="or">or</div>
+      <button class="link alt" type="button" id="showEmail">Email me a sign-in link instead</button>
+      <form id="emailForm" novalidate hidden>
+        <label for="email">Email</label>
+        <input type="email" id="email" autocomplete="email" required>
+        <button class="btn" id="sendBtn" type="submit">Send sign-in link</button>
+        <div class="note" id="loginNote" role="status"></div>
+      </form>
+    </div>
+    <div class="msg" id="denied" hidden>
+      <h1>No access</h1>
+      <p>This account can't open the back office. Sign out and use the approved email.</p>
+      <button class="btn" id="deniedOut">Sign out</button>
+    </div>
+    <div class="msg" id="loading" hidden><p>Checking your access…</p></div>
+  </section>
+
+
+  <main id="app" hidden>
+    <h2>Needs attention</h2>
+    <p class="sub">Paid orders that are stuck, and anything else that needs a person. Refreshes every minute. <span id="asof"></span></p>
+    <div class="strip" id="strip"></div>
+    <section class="block"><h3>Print files <span class="count" id="nPieces"></span></h3><div id="pieces"></div></section>
+    <section class="block"><h3>Paid, no print files <span class="count" id="nNoFiles"></span></h3><div id="noFiles"></div></section>
+    <section class="block"><h3>Files not kept <span class="count" id="nArchive"></span></h3><div id="archive"></div></section>
+    <section class="block"><h3>Refunds and disputes, last 14 days <span class="count" id="nRefunds"></span></h3><div id="refunds"></div></section>
+    <section class="block"><h3>Design requests open <span class="count" id="nRequests"></span></h3><div id="requests"></div></section>
+    <section class="block"><h3>Alerts on your phone</h3><div id="phone"></div></section>
+    <section class="block"><h3>Messages sent</h3><div id="notices"></div></section>
+  </main>
+</div>
+
+<script>
+(function(){
+  const SUPABASE_URL = 'https://depwvwewbmxspoxidxrx.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_mF60NaxAKLQV_pDLBoR2og_PzJ9fxxH';   // public browser key; access is enforced in the database
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const $ = id => document.getElementById(id);
+  const show = (id, on) => { $(id).hidden = !on; };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const when = t => t ? new Date(t).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : 'never';
+  const PIECE = { foldover: 'Fold-over brochure', 'open-house-flyer': 'Open House flyer', postcard: 'Just Listed postcard', 'listing-flyer': 'Listing flyer', 'just-sold': 'Just Sold postcard', 'coloring-page': 'Coloring page' };
+  let token = null, timer = null;
+
+  // ---------- sign-in ----------
+  // Google's own button on this page; Supabase only checks the Google ID token. Access is still checked after sign-in.
+  const GOOGLE_CLIENT_ID = '714598699762-rvremas98q7p4o0kla4llm604mm4f880.apps.googleusercontent.com';
+  const gFail = msg => { $('gNote').className = 'note err'; $('gNote').textContent = msg; };
+  function googleButton(){
+    const host = $('gbtn');
+    if(!window.google?.accounts?.id){
+      host.innerHTML = '<button class="fallback" type="button">Continue with Google</button>';
+      host.firstChild.onclick = () => sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.origin + location.pathname } });
+      return;
+    }
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID, ux_mode: 'popup',
+      callback: async ({ credential }) => {
+        const { data, error } = await sb.auth.signInWithIdToken({ provider:'google', token: credential });
+        if(error){ gFail("That Google account can't sign in here."); return; }
+        enter(data.session);
+      }
+    });
+    google.accounts.id.renderButton(host, { type:'standard', theme:'outline', size:'large', shape:'pill', text:'continue_with', logo_alignment:'left', width: Math.min(host.clientWidth || 340, 400) });
+  }
+  const gsi = document.createElement('script'); gsi.src = 'https://accounts.google.com/gsi/client'; gsi.async = true;
+  gsi.onload = googleButton; gsi.onerror = googleButton; document.head.appendChild(gsi);
+
+  $('showEmail').onclick = () => { $('emailForm').hidden = false; $('showEmail').hidden = true; $('email').focus(); };
+  $('emailForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = $('email').value.trim().toLowerCase();
+    const note = $('loginNote'); note.className = 'note';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ note.className = 'note err'; note.textContent = 'Enter a full email address.'; return; }
+    $('sendBtn').disabled = true; note.textContent = 'Sending…';
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } });
+    $('sendBtn').disabled = false;
+    // Same answer whether or not the address has access, so the page never confirms who does.
+    if(error && !/signups? not allowed|not found/i.test(error.message)){ note.className = 'note err'; note.textContent = 'The link could not be sent. Wait a minute and try again.'; return; }
+    note.textContent = 'If that address has access, a sign-in link is on its way. Open it on this device.';
+  });
+
+  const signOut = async () => { await sb.auth.signOut(); location.replace(location.pathname); };
+  $('signOut').onclick = signOut; $('deniedOut').onclick = signOut;
+
+  let entered = false;
+  async function enter(session){
+    if(entered) return; entered = true;
+    show('loginForm', false); show('loading', true);
+    const { data: ok, error } = await sb.rpc('has_backstage');
+    show('loading', false);
+    if(error || ok !== true){ show('denied', true); return; }
+    $('whoEmail').textContent = session.user.email; show('who', true);
+    token = session.access_token;
+    sb.auth.onAuthStateChange((_, s) => { if (s) token = s.access_token; });
+    show('gate', false); show('app', true);
+    await load();
+    timer = timer || setInterval(load, 60000);
+  }
+
+  async function call(body){
+    const { data } = await sb.auth.getSession();
+    if (data.session) token = data.session.access_token;
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/order-files`, { method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, apikey: SUPABASE_KEY }, body: JSON.stringify(body) });
+    return r.json().catch(() => ({ error: 'server' }));
+  }
+  const count = (id, n) => { $(id).textContent = n; $(id).className = 'count' + (n ? '' : ' zero'); };
+  const table = (heads, rows) => rows.length ? `<table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="empty">Nothing here.</p>';
+  const short = id => id ? String(id).slice(0, 8) : '';
+
+  async function load(){
+    const a = await call({ action: 'attention' });
+    if (a.error) { $('asof').textContent = `Couldn't load (${a.error}). Trying again in a minute.`; return; }
+    $('asof').textContent = 'Updated ' + when(a.at) + '.';
+    const w = a.worker || {};
+    const P = a.pieces || [];
+    const lastTest = (a.notices || []).find(n => n.kind === 'self-test');
+    const ch = (lastTest && lastTest.channels) || {};
+    const passing = ch.mail === 'sent' && ch.push === 'sent';
+    $('strip').innerHTML = [
+      `<div class="tile ${w.silent ? 'bad' : 'ok'}"><b>${w.silent ? 'Order worker stopped' : 'Order worker running'}</b><small>Last check-in ${when(w.at)}</small></div>`,
+      `<div class="tile ${P.length ? 'bad' : 'ok'}"><b>${P.length} print file${P.length === 1 ? '' : 's'} stuck</b><small>Held, failed or rendering too long</small></div>`,
+      `<div class="tile ${passing ? 'ok' : 'bad'}"><b>Alert check: ${lastTest ? (passing ? 'passing' : 'not passing') : 'not run yet'}</b><small>${lastTest ? 'Mail ' + esc(ch.mail || '?') + ' · push ' + esc(ch.push || '?') + ' · text ' + esc(ch.text || '?') : 'Runs daily after 8 AM CT'}</small></div>`
+    ].join('');
+
+    count('nPieces', P.length);
+    $('pieces').innerHTML = table(['Piece', 'Listing', 'State', 'Why', 'Since', ''], P.map((p, i) => `<tr>
+      <td>${esc(PIECE[p.piece] || p.piece)}</td><td>${esc(p.address || 'Package ' + short(p.package_id))}</td>
+      <td><span class="st ${esc(p.status)}">${p.status === 'failed' ? (p.final ? 'Failed, last try' : `Failed, try ${p.attempts} of 4`) : p.status === 'rendering' ? 'Rendering too long' : 'Held'}</span></td>
+      <td class="why">${esc(p.why)}${p.prev_at ? '<br><small>The agent still has the earlier files.</small>' : ''}<div id="look${i}"></div></td><td>${when(p.updated_at)}</td>
+      <td><div class="acts"><button class="sbtn" data-act="look" data-i="${i}">Look</button>
+        ${p.status === 'held' ? `<button class="sbtn go" data-act="release" data-i="${i}">Release</button>` : ''}
+        ${p.status !== 'rendering' ? `<button class="sbtn" data-act="retry" data-i="${i}">Retry</button>` : ''}</div></td></tr>`));
+    $('pieces').onclick = async e => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      const p = P[+b.dataset.i], act = b.dataset.act;
+      if (act === 'release' && !confirm(`Release the ${PIECE[p.piece] || p.piece} to the agent? They get an email that it's ready.`)) return;
+      b.disabled = true;
+      const r = await call({ action: act, packageId: p.package_id, piece: p.piece });
+      b.disabled = false;
+      if (act === 'look') {
+        const box = $('look' + b.dataset.i);
+        if (r.error) { box.innerHTML = `<div class="files">Couldn't open the files (${esc(r.error)}).</div>`; return; }
+        const issues = (r.issues || []).map(x => `<li>${esc(x.kind)} · ${esc(x.slot)}: ${esc(x.detail)}${x.warn ? ' (warning only)' : ''}</li>`).join('');
+        const links = Object.entries(r.links || {}).filter(([, u]) => u).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('<br>');
+        box.innerHTML = `<div class="files">${issues ? `<ul style="margin:0 0 8px;padding-left:18px">${issues}</ul>` : ''}${links || 'No files were made.'}<br><small>Links work for 10 minutes.</small></div>`;
+        return;
+      }
+      if (r.error) alert(r.error === 'changed' ? 'It changed since this page loaded. Refreshing.' : `That didn't work (${r.error}).`);
+      await load();
+    };
+
+    const N = a.paidNoFiles || [];
+    count('nNoFiles', N.length);
+    $('noFiles').innerHTML = table(['Listing', 'Paid', 'Package'], N.map(p => `<tr><td>${esc(p.address || '-')}</td><td>${when(p.paid_at)}</td><td>${short(p.package_id)}</td></tr>`));
+    const K = a.archive || [];
+    count('nArchive', K.length);
+    $('archive').innerHTML = table(['Listing', 'Package'], K.map(p => `<tr><td>${esc(p.address || '-')}</td><td>${short(p.package_id)}</td></tr>`))
+      + (K.length ? '<p class="empty" style="margin-top:8px">The 8 AM check copies these again. If one stays here, the package-archive function needs a look.</p>' : '');
+    const R = a.refunds || [];
+    count('nRefunds', R.length);
+    $('refunds').innerHTML = table(['When', 'Amount', 'Kind', 'Package'], R.map(p => `<tr><td>${when(p.refunded_at)}</td><td>$${(p.cents / 100).toFixed(2)}${p.livemode ? '' : ' (test)'}</td><td>${esc(p.kind)}${p.refund_reason ? ' · ' + esc(p.refund_reason) : ''}</td><td>${short(p.package_id)}</td></tr>`));
+    const D = a.requests || [];
+    count('nRequests', D.length);
+    $('requests').innerHTML = table(['Asked', 'State', 'Due'], D.map(d => `<tr><td>${when(d.at)}</td><td>${esc(d.status)}</td><td>${when(d.due_at)}</td></tr>`));
+
+    $('phone').innerHTML = a.pushTopic ? `<p class="sub" style="margin:0 0 10px">Install the free ntfy app on your phone, then open this page on the phone and tap the button. Held and failed orders, a stopped worker and the daily check then arrive as notifications.</p>
+      <div class="phone"><a class="sbtn go" href="ntfy://ntfy.sh/${encodeURIComponent(a.pushTopic)}">Get alerts on this phone</a>
+      <a class="sbtn" href="https://ntfy.sh/${encodeURIComponent(a.pushTopic)}" target="_blank" rel="noopener">Or in this browser</a></div>`
+      : '<p class="empty">Phone alerts aren\'t set up yet (the 11/29 database update hasn\'t run).</p>';
+
+    const M = a.notices || [];
+    const chan = c => Object.entries(c || {}).map(([k, v]) => `${esc(k)} <span class="${v === 'sent' ? '' : 'no'}">${esc(String(v).slice(0, 60))}</span>`).join(' · ');
+    $('notices').innerHTML = table(['When', 'What', 'Channels'], M.map(n => `<tr><td>${when(n.at)}</td><td>${esc(n.subject || n.key.split(':')[0])}<br><small class="ch">${esc(n.kind)}</small></td><td class="ch">${chan(n.channels)}</td></tr>`));
+  }
+
+  // ---------- start ----------
+  sb.auth.onAuthStateChange((event, session) => { if(event === 'SIGNED_IN' && session) enter(session); });
+  sb.auth.getSession().then(({ data }) => { if(data.session) enter(data.session); });
+})();
+</script>
+</body>
+</html>

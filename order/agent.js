@@ -2733,19 +2733,30 @@
       ? `<h2>Making your coloring page</h2><p>We're tracing your front photo and checking the lines. This usually takes a minute or two.</p><progress aria-label="Making your coloring page"></progress>`
       : `<h2>Making your print file</h2><p>We're setting your ${esc(short)} at full print size and checking every page.
       This usually takes two or three minutes.</p><progress aria-label="Making your print file"></progress>`);
+    let lastGood = null;
     for(let i = 0; i < 60 && !box.stopped; i++){
       const r = await callFiles({action: 'status', packageId: pkg.id});
       const s = r.pieces && r.pieces[lid];
       if(box.stopped) return;
       if(r.error || !r.pieces){ box.close(); return void await ask(`<h2>We couldn't reach your files</h2><p>Nothing is lost. Try again in a minute, or find them under your orders.</p>`, [['OK', 'ok']]); }
       if(!s){ box.close(); return void await ask(`<h2>Not part of this order</h2><p>Your ${esc(short)} isn't in what you paid for. Nothing was charged.</p>`, [['OK', 'ok']]); }
+      const linksOf = (cls) => Object.entries(s.links || {}).map(([name, url]) => {
+        const file = name.split('/').pop(), part = name.split('/')[0];
+        const side = /-(front|back)$/.test(part) && !coloring ? ` (${part.split('-').pop()})` : '';
+        return `<p><a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener" download>${esc((FILE_LABEL[file] || 'File') + side)}</a></p>`;
+      }).join('');
+      // your changes are still being made: keep waiting for them, not the earlier files (audit FB-25)
+      if(s.status === 'ready' && s.updating === 'waiting'){ lastGood = s; await new Promise(res => setTimeout(res, 6000)); continue; }
+      // your changes are being checked by a person: the earlier files stay yours meanwhile
+      if(s.status === 'ready' && s.updating){
+        box.close();
+        return void await ask(`<h2>One of us is checking your changes</h2><p>Something on the new version of your ${esc(short)} needs a person's eye before it prints.
+          We'll email you when it's ready, usually within one business day.</p><p>Until then, your earlier version is still here:</p>${linksOf('btn line')}
+          <p class="fine">These links work for 10 minutes.</p>`, [['OK', 'ok', 'line']]);
+      }
       if(s.status === 'ready'){
         box.close();
-        const links = Object.entries(s.links || {}).map(([name, url]) => {
-          const file = name.split('/').pop(), part = name.split('/')[0];
-          const side = /-(front|back)$/.test(part) && !coloring ? ` (${part.split('-').pop()})` : '';
-          return `<p><a class="btn" href="${esc(url)}" target="_blank" rel="noopener" download>${esc((FILE_LABEL[file] || 'File') + side)}</a></p>`;
-        }).join('');
+        const links = linksOf('btn');
         store.event(pkg.id, 'download', {piece: lid});
         // photos under 200 ppi at print size ship with a note (owner 11/2/2026, photo floor); wording a draft
         const n = (s.warnings || []).length;
@@ -2760,13 +2771,14 @@
       if(s.status === 'held' || s.status === 'failed'){
         box.close();
         return void await ask(`<h2>One of us is checking your ${esc(short)}</h2><p>Something on it needs a person's eye before it prints.
-          It'll be ready to download from your orders, usually within one business day. Nothing more to do on your side.</p>`, [['OK', 'ok']]);
+          We'll email you when it's ready to download, usually within one business day. Nothing more to do on your side.</p>`, [['OK', 'ok']]);
       }
       await new Promise(res => setTimeout(res, 6000));
     }
     if(box.stopped) return;
     box.close();
-    await ask(`<h2>Still making it</h2><p>Your ${esc(short)} is taking longer than usual. It'll be under your orders, ready to download, as soon as it's done.</p>`, [['OK', 'ok']]);
+    await ask(`<h2>Still making it</h2><p>Your ${esc(short)} is taking longer than usual. It'll be under your orders, ready to download, as soon as it's done.</p>`
+      + (lastGood ? `<p class="fine">Your earlier version is still under your orders meanwhile.</p>` : ''), [['OK', 'ok']]);
   }
   // download: signed in, the server's checked print file; the browser-only test opens the browser's print box instead
   async function printPiece(lid){
