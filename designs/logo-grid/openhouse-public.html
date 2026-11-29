@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="../engine/ohlib.css">
 <script src="../engine/ivory.js"></script>
 <script src="../engine/ohlib.js"></script>
+<script src="../engine/factrepeat.js"></script>
 <!--
   Logo Grid (from reference P13). Trim 612 x 792 pt. Public or REALTOR(R).
   The owner: instead of the price, put the broker's logo. A large house photo in a white mat, an inset room photo overlapping
@@ -20,7 +21,7 @@
   .band{position:absolute;left:0;width:612pt;background:var(--main);color:var(--on-main)}
   .band~.on{color:var(--on-main)}
   .lab{font:700 22pt/26pt 'Red Hat Display';letter-spacing:4pt;text-transform:uppercase;white-space:nowrap;overflow:hidden}
-  .wd{font:700 66pt/70pt 'Red Hat Display';letter-spacing:3pt;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+  .wd{font:700 74pt/78pt 'Red Hat Display';letter-spacing:3pt;text-transform:uppercase;white-space:nowrap;overflow:hidden}
   .ohl{font:700 34pt/40pt 'Red Hat Display';letter-spacing:5pt;text-transform:uppercase;white-space:nowrap;overflow:hidden;color:var(--main-on-paper)}
   .bul{font:600 13pt/17pt 'Red Hat Display';text-align:center;white-space:nowrap;overflow:hidden;color:var(--ink)}
   .brule{position:absolute;height:1pt;background:var(--main-on-paper);opacity:.45}
@@ -33,6 +34,8 @@
   .oh-agent-name{font-family:'Red Hat Display';font-weight:700}
   .oh-agent{font-family:'Red Hat Display'}
   .fine{font:500 6.6pt/8pt 'Red Hat Display';white-space:nowrap;opacity:.6}
+  .cap{font:500 9.5pt/11.5pt 'Red Hat Display';color:var(--ink);text-align:justify;hyphens:none;white-space:normal;overflow:hidden}
+  .cap .capn{font-weight:700;font-size:.86em;letter-spacing:.9pt;text-transform:uppercase;color:var(--main-on-paper);margin-right:.25em}
 </style>
 </head>
 <body>
@@ -53,17 +56,28 @@ OHL.start(['700 10pt "Red Hat Display"', '500 10pt "Red Hat Display"'], D => {
   h += `<div class="mat" style="left:30pt;top:118pt;width:${fr.w + 16}pt;height:${fr.h + 16}pt"></div>`;
   h += OHL.photo(D, hero, `left:38pt;top:126pt;width:${fr.w}pt;height:${fr.h}pt`);
   // 3-4 feature bullets right of the main photo, centered in the space above the inset room
-  const bx = 38 + fr.w + 24, bw = 612 - 30 - bx, bt0 = 118, bb0 = 290 - 14;
+  // public flyer (no refreshments or note): the logo sits in the band instead, so the facts run from the "Open House" line
+  // down and nothing floats up top (owner 11/29/2026, P13 review Q2/Q3)
+  const evOn = !!(E.refreshments || E.note);
+  const bx = 38 + fr.w + 24, bw = 612 - 30 - bx, bt0 = evOn ? 118 : 50, bb0 = 290 - 14;
   const six = OHL.factSix(L), bl = six.filter(([ic]) => ic !== 'lot' && ic !== 'stories').slice(0, 4);
   // lot size beats "one story" (The owner 10/30): the lot fills a short list first, "One story" only last and only if still short
   ['lot', 'stories'].forEach(k => { if(bl.length < 4) six.filter(([ic]) => ic === k).forEach(c => bl.push(c)); });
-  const bsp = 40, bh0 = (bl.length - 1)*bsp + 17, by0 = bt0 + (bb0 - bt0 - bh0)/2;
+  const bsp = evOn ? 40 : Math.min(58, (bb0 - bt0 - 17)/Math.max(1, bl.length - 1) - 4), bh0 = (bl.length - 1)*bsp + 17, by0 = bt0 + (bb0 - bt0 - bh0)/2;
   bl.forEach(([ic, t], i) => {
     h += `<div class="abs bul" style="left:${bx}pt;top:${by0 + i*bsp}pt;width:${bw}pt;height:17pt" data-fit="13,10" data-slot="fact.${i}" data-lines="1">${esc(t)}</div>`;
     if(i) h += `<div class="brule" style="left:${bx + bw/2 - 18}pt;top:${by0 + i*bsp - 12}pt;width:36pt"></div>`;
   });
   // the brokerage logo centered above the listed items, same height as before (owner 10/28/2026)
-  h += OHL.logo(D, 'light', `left:${bx + bw/2 - 75}pt;top:40pt;width:150pt;height:54pt;justify-content:center`);
+  // (owner 11/25/2026, logo-adrift): the logo's middle on the "Open House" line, its approved 150 pt, and the facts' own
+  // short rule under it, halfway to the first fact, so the logo heads the list and fills the space it has
+  if(evOn){
+    h += OHL.logo(D, 'light', `left:${bx + bw/2 - 75}pt;top:43pt;width:150pt;height:54pt;justify-content:center`);
+    h += `<div class="brule" style="left:${bx + bw/2 - 18}pt;top:${Math.round((70 + by0 + 8.5)/2)}pt;width:36pt"></div>`;
+  }
+  // the address sits in the open space between the house photo and the row of rooms, left of the inset (owner 11/29/2026)
+  const matB = 118 + fr.h + 16, ax0 = 30, ax1 = 386 - 8 - 10;
+  h += `<div class="abs addr" style="left:${ax0}pt;top:${matB + (458 - matB - 27)/2}pt;width:${ax1 - ax0}pt;height:27pt;text-align:center;color:var(--main-on-paper)" data-fit="22.5,12" data-slot="address" data-lines="1">${esc([L.address, OHL.place(L)].filter(Boolean).join(', '))}</div>`;
   // a room overlaps the house (the agent's headshot, when shown, is in the agent card)
   const iw = 196, ih = 150, ix = 386, iy = 290;
   h += `<div class="mat" style="left:${ix - 8}pt;top:${iy - 8}pt;width:${iw + 16}pt;height:${ih + 16}pt"></div>`;
@@ -74,21 +88,89 @@ OHL.start(['700 10pt "Red Hat Display"', '500 10pt "Red Hat Display"'], D => {
   const evOpt = {bg:'#fff', radius:2, scale:((D.openHouse||{}).box||{}).w, anchor:1, padX:12, padY:8};
   const ev = Ivory.eventBox(evLines, 300, 0, 276, 16, 3, evOpt);
   const rowH = Math.max(62, ev.h);
-  const gy = 458, gw = (552 - 20)/3, gh = 118 - Math.max(0, rowH - 62);
-  rooms.slice(1, 4).forEach((id, i) => h += OHL.photo(D, id, `left:${30 + i*(gw+10)}pt;top:${gy}pt;width:${gw}pt;height:${gh}pt`));
+  const BANDUP = 22;   // the address left the band (owner 11/29/2026): the room photos take its height
+  const gy = 458, gw = (552 - 20)/3, gh0 = 118 + BANDUP - Math.max(0, rowH - 62);
+  // every room photo carries its caption (owner 11/25/2026, "fix it": the row failed required-missing / heading-empty): the
+  // room's name, then the listing's own room lines, three full lines justified, every line 80%+ set ragged and the last 90%+;
+  // the three captions share their size and line count. The photos give up the height; the band stays where it was.
+  // the photos keep their order; one whose room has no lines of its own to fill a caption gives its place to the next room photo
+  const shown = bl.map(b => b[1]), RL = C.roomLines || {};
+  const linesOf = id => Object.keys(RL).filter(k => k === id || (k.length > 2 && id.startsWith(k)))   // kitchen2 -> kitchen, bed2b -> bed2
+    .sort((a, b) => b.length - a.length).flatMap(k => [].concat(RL[k].all || [], RL[k].long || [], RL[k].short || []));
+  const capLines = (fs, lh, html) => { const m = document.createElement('div'); m.className = 'cap';
+    m.style.cssText = `position:absolute;left:-9999pt;top:0;visibility:hidden;width:${gw}pt;font-size:${fs}pt;line-height:${lh}pt;text-align:left`;
+    m.innerHTML = html; document.body.appendChild(m); const box = m.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(m);
+    const rows = []; [...rg.getClientRects()].filter(q => q.width > .5).forEach(q => { const l = rows.find(x => Math.abs(x.top - q.top) < 3); if(l){ l.l = Math.min(l.l, q.left); l.r = Math.max(l.r, q.right); } else rows.push({top:q.top, l:q.left, r:q.right}); });
+    m.remove(); rows.sort((a, b) => a.top - b.top); return rows.map(r => (r.r - box.left)/box.width); };
+  const grams = t => { const w = String(t).toLowerCase().match(/[a-z0-9']+/g) || []; return w.slice(3).map((_, i) => w.slice(i, i + 4).join(' ')); };
+  // two lines that say the same thing (most of their words shared) or open the same way never sit in one caption
+  const cw = t => new Set((String(t).toLowerCase().match(/[a-z0-9'-]+/g) || []).filter(w => w.length > 3 && !/^(with|that|this|from|into|over|under|there|their|room|the)$/.test(w)));
+  const same = (a, b) => { const A = cw(a), B = cw(b), n = [...A].filter(w => B.has(w)).length;
+    return n >= .6*Math.min(A.size, B.size) || a.split(/\s+/).slice(0, 2).join(' ').toLowerCase() === b.split(/\s+/).slice(0, 2).join(' ').toLowerCase(); };
+  // no word said twice in one caption or box, the room's own name included ("pantry ... the pantry", "KITCHEN The kitchen")
+  const stem = w => w.replace(/(ies)$/, 'y').replace(/s$/, '');
+  const kw = t => [...new Set((String(t).toLowerCase().match(/[a-z]+/g) || []).filter(w => w.length > 3 && !/^(with|that|this|from|into|over|under|there|their|have|room|area|side|also|each|both|which|where|when|than|then|just)$/.test(w)).map(stem))];
+  const twice = items => { const seen = new Set(); for(const t of items) for(const w of kw(t)){ if(seen.has(w)) return true; seen.add(w); } return false; };
+  // a caption line with no verb reads as a fragment ("Custom 42-inch wood cabinets."): never in a caption (owner 11/29/2026; the
+  // build's fragment check, scripts/libsets/standards_check.py, whose verb list this is)
+  const VB = new Set(); 'add added age am anchor answer are back be been began begin being border bought braced bring brought build built call came can cap carry catch circle climb close come connect continue cook could cover cross did divide do does edge enclose end explain face feel felt fill finish finished fit flank flood floor found frame front gave get give glow go got greet guide had hang has have head hear held help hide hold hug hung include installed is join keep kept know laid lead leave led left let leveled lie lift light line list lit live look made make mark match matter may mean meet met might move must need offer open overlook painted pass peak plan point pour pull put raise ran reach read redone remodeled renovated replaced rest reworked ride ring rise roll rose run sat say seat see sell separate serve set shade shall share shine should show sit sits sleep slope slow sold span spill stand start stay step stood stop stretch suit surround take talk tell told took top trim tuck turn updated wait walk want warm was went were will work would wrap write'.split(' ').forEach(b => [b, b + 's', b + 'es', b + 'ed', b + 'd', b + 'ing', /y$/.test(b) ? b.slice(0, -1) + 'ies' : b, /e$/.test(b) ? b.slice(0, -1) + 'ing' : b].forEach(v => VB.add(v)));
+  ["there", "it's", "there's", "that's", "here's"].forEach(v => VB.add(v));
+  const hasVerb = t => (String(t).toLowerCase().replace(/\u2019/g, "'").match(/[a-z0-9][a-z0-9'\u00bd-]*/g) || []).some(w => VB.has(w)) || /\b(i|we|you)\b/i.test(t);
+  const capFor = (id, fs, lh, taken) => {
+    const c = Ivory.caption(D, id);
+    const pool = [...new Set(linesOf(id).map(t => String(t).trim()).filter(Boolean))]
+      .filter(t => hasVerb(t) && !taken.has(t) && !(window.FactRepeat && FactRepeat.repeats(t, shown).length))
+      .filter(t => !grams(t).some(g => [...taken].some(u => grams(u).includes(g)))).slice(0, 9);   // no phrase said twice on the row
+    const nm0 = String(c.name || '').replace(/\s*\d+[a-z]?$/i, ''), NM = {pbath: 'Primary bath', pbed: 'Primary bedroom', hbath: 'Hall bath', mbath: 'Primary bath', mbed: 'Primary bedroom'};
+    const nm = NM[nm0.toLowerCase()] || nm0;   // a second photo's tag ("kitchen2") names the room alone; short tags get their room's name
+    const head = nm ? `<b class="capn">${esc(nm)}</b> ` : '';
+    let best = null;
+    for(let mask = 1; mask < (1 << pool.length); mask++){
+      const pick = pool.filter((_, i) => mask & (1 << i));
+      if(/^(it|this|they|these|its)\b/i.test(pick[0]) || pick.some((a, i) => pick.slice(i + 1).some(b => same(a, b))) || twice(pick) || kw(pick[0].split(/\s+/).slice(0, 3).join(' ')).some(w => kw(nm).includes(w))) continue;
+      if(opens.has(pick[0].split(/\s+/).slice(0, 2).join(' ').toLowerCase())) continue;   // no two captions in the row open the same way
+      const html = head + esc(pick.join(' ')), f = capLines(fs, lh, html);
+      if(f.length !== 3 || f.slice(0, -1).some(x => x < .9)) continue;   // 90%+ set ragged keeps the justified word gaps tight
+      const last = f[f.length - 1], sc = (last >= .9 ? 10 : last >= .8 ? 5 : 0) + last + 2*Math.min(...f.slice(0, -1));
+      if(!best || sc > best.sc) best = {html, pick, sc, last};
+    }
+    return best;
+  };
+  let caps = null, row = rooms.slice(1, 4), cfs = 9.5, clh = 11.5;
+  // the approved photos first (any size, last line 90%+); only then may a photo with too few lines give its place
+  // to the next room photo, never to a second photo of a room already in the row
+  let opens = new Set();
+  const pickRow = (fs, lh, min, ids) => { const taken = new Set(), names = new Set(), out = []; opens = new Set();
+    for(const id of ids){ if(out.length === 3) break;
+      const nm = String(Ivory.caption(D, id).name || '').replace(/\s*\d+[a-z]?$/i, '').toLowerCase(); if(ids.length > 3 && names.has(nm)) continue;
+      const b = capFor(id, fs, lh, taken); if(!b || b.last < min){ if(ids.length <= 3) return null; continue; }
+      b.id = id; b.pick.forEach(t => taken.add(t)); opens.add(b.pick[0].split(/\s+/).slice(0, 2).join(' ').toLowerCase()); names.add(nm); out.push(b); }
+    return out.length === Math.min(3, rooms.length - 1) ? out : null; };
+  const SIZES = [[9.5, 11.5], [9.75, 11.75], [10, 12], [10.25, 12.25], [10.5, 12.5], [9.25, 11.25], [9, 11]];
+  search: for(const min of [.9, .8]) for(const ids of [rooms.slice(1, 4), rooms.slice(1)]) for(const [fs, lh] of SIZES){
+    const got = pickRow(fs, lh, min, ids); if(got){ caps = got; row = got.map(b => b.id); cfs = fs; clh = lh; break search; } }
+  const capH = caps ? 5 + 3*clh + 1 - 6 : 0, gh = gh0 - capH;   // the caption ends a line's room above the band (11 pt)
+  row.forEach((id, i) => {
+    const x = 30 + i*(gw+10);
+    h += OHL.photo(D, id, `left:${x}pt;top:${gy}pt;width:${gw}pt;height:${gh}pt`);
+    if(caps) h += `<div class="abs cap" style="left:${x}pt;top:${gy + gh + 5}pt;width:${gw}pt;height:${3*clh + 1}pt;font-size:${cfs}pt;line-height:${clh}pt" data-slot="room${i + 1}.caption" data-lines="3">${caps[i].html}</div>`;
+  });
   // the band
-  const bt = gy + gh + 16, bh = 792 - bt;
+  const bt = gy + gh0 + 16, bh = 792 - bt;
   h += `<div class="band" style="top:${bt}pt;height:${bh}pt"></div>`;
   let y = bt + 10;
-  h += `<div class="abs on wd" style="left:34pt;top:${y+2}pt;width:340pt;height:70pt" data-fit="66,26" data-slot="oh.weekday" data-lines="1">${esc(E.weekday || '')}</div>`;
-  h += `<div class="abs on addr" style="left:36pt;top:${y+75}pt;width:540pt;height:28pt" data-fit="22.5,12" data-slot="address" data-lines="1">${esc([L.address, OHL.place(L)].filter(Boolean).join(', '))}</div>`;
-  h += `<div class="vr on" style="left:384pt;top:${y+6}pt;height:64pt"></div>`;
-  h += `<div class="abs on md" style="left:400pt;top:${y+6}pt;width:180pt;height:34pt" data-fit="30,18" data-slot="oh.date" data-lines="1">${esc(E.weekday ? E.monthDay : E.long)}</div>`;
-  if(E.time) h += `<div class="abs on time" style="left:400pt;top:${y+46}pt;width:180pt;height:28pt" data-fit="23,18" data-slot="oh.time" data-lines="1">${esc(E.time)}</div>`;
-  y += 106;
+  // "Saturday" a little bigger (owner 11/29/2026); the date and time centered on it
+  h += `<div class="abs on wd" style="left:34pt;top:${y+2}pt;width:344pt;height:78pt" data-fit="74,26" data-slot="oh.weekday" data-lines="1">${esc(E.weekday || '')}</div>`;
+  h += `<div class="vr on" style="left:384pt;top:${y+8}pt;height:68pt"></div>`;
+  h += `<div class="abs on md" style="left:400pt;top:${y+8}pt;width:180pt;height:34pt" data-fit="30,18" data-slot="oh.date" data-lines="1">${esc(E.weekday ? E.monthDay : E.long)}</div>`;
+  if(E.time) h += `<div class="abs on time" style="left:400pt;top:${y+48}pt;width:180pt;height:28pt" data-fit="23,18" data-slot="oh.time" data-lines="1">${esc(E.time)}</div>`;
+  y += 106 - BANDUP;
   if(ev.h) h += Ivory.eventBox(evLines, 300, y, 276, 16, 3, evOpt).html;
-  // the agent card (the logo is up top)
-  h += OHL.contact(D, {x:36, y:y + (rowH - 62)/2, w:ev.h ? 256 : 540, h:62, logo:false, color:'var(--on-main)', nameSize:ev.h ? 16 : 18, nameFont:"'Red Hat Display'", nameWeight:700, bodyFont:"'Red Hat Display'"});
+  // no refreshments or note (the public flyer): the broker logo takes the band's right side, under the date and time, centered
+  // in its space (owner 11/29/2026, P13 review Q2: no white write-up box there)
+  if(!ev.h) h += OHL.logo(D, 'dark', `left:400pt;top:${y}pt;width:176pt;height:${rowH}pt;justify-content:center;align-items:center`);
+  // the agent card (the logo is up top, or beside it in the band on public flyers)
+  h += OHL.contact(D, {x:36, y:y + (rowH - 62)/2, w:ev.h ? 256 : 358, h:62, logo:false, color:'var(--on-main)', nameSize:ev.h ? 16 : 18, nameFont:"'Red Hat Display'", nameWeight:700, bodyFont:"'Red Hat Display'"});
   y += rowH + 2;
   const issues = y > 776 ? [{slot:'oh.note', kind:'overflow', detail:'the band runs off the page'}] : [];
   h += `<div class="abs on fine" style="left:36pt;top:778pt;width:540pt;height:8pt" data-slot="fineprint" data-lines="1" data-fine="1">${esc(C.fineprint || 'Information deemed reliable but not guaranteed.')}</div>`;
