@@ -1089,7 +1089,9 @@
     const S = d.sample || {};
     const fonts = fontsFor(pkg, fs);
     const kit = kitOverride !== undefined ? kitOverride : brandKit();
-    const brand = Object.assign({}, SAMPLE_BRAND, S.brokerage ? {brokerage: S.brokerage, logo: S.logo, web: S.web} : {}, kitBrand(kit), {accent: pkg.brand.accent},
+    // the sample brokerage's return address (as on our sample pieces), only while the brokerage is still the sample one (11/29)
+    const sampleAddr = !(S.brokerage || (kit && kit.brokerage)) ? {address: '1200 Heights Blvd, Houston, TX 77008'} : {};
+    const brand = Object.assign({}, SAMPLE_BRAND, sampleAddr, S.brokerage ? {brokerage: S.brokerage, logo: S.logo, web: S.web} : {}, kitBrand(kit), {accent: pkg.brand.accent},
       Object.keys(fonts).length ? {fonts} : {});
     const agent = Object.assign({}, SAMPLE_AGENT, profile ? {name: profile.display_name || SAMPLE_AGENT.name, mailerName: profile.mailer_name || null, phone: profile.cell || SAMPLE_AGENT.phone,
       email: profile.preferred_email || SAMPLE_AGENT.email} : {}, S.qrLabel ? {qrLabel: S.qrLabel, web: S.agentWeb || SAMPLE_AGENT.web} : {},

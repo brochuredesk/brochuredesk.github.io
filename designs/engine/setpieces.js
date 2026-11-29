@@ -333,7 +333,10 @@
       <div class="sp-mailg bar" data-z="1" style="left:${zB[0]}pt;top:${zB[1]}pt;width:${zB[2]}pt;height:${zB[3]}pt"><div class="g" style="left:10pt;top:17pt">Barcode strip · keep clear</div></div>`;
   };
   // the return address: the brokerage over its street lines
-  SP.returnLines = D => { const b = D.brand || {}; return [b.brokerage || ''].concat([].concat(b.returnAddress || b.address || []).flatMap(a => String(a).split('\n')).map(s => s.trim()).filter(Boolean).slice(0, 2)).filter(Boolean); };
+  SP.returnLines = D => { const b = D.brand || {}; let a = [].concat(b.returnAddress || b.address || []).flatMap(a => String(a).split('\n')).map(s => s.trim()).filter(Boolean);
+    // the account keeps the office address on one line ("1200 Heights Blvd, Houston, TX 77008"): street, then city line (11/29)
+    if(a.length === 1 && a[0].includes(',')){ const i = a[0].indexOf(','); a = [a[0].slice(0, i).trim(), a[0].slice(i + 1).trim()]; }
+    return [b.brokerage || ''].concat(a.slice(0, 2)).filter(Boolean); };
 
   // ---------- print checks ----------
   // the CopyRules gate (templates/_shared/copyrules.js, pipeline/copycheck.py): nothing about the home's condition or repairs
