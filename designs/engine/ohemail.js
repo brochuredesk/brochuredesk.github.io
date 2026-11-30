@@ -202,7 +202,17 @@
         });
         if(!b.skipLabel) yy += b.labelGap != null ? b.labelGap : 8;
         if(b.rule){ at.push(rect(align === 'center' ? ix + iw/2 - 30 : ix, yy - 2, 60, 1.6, `background:${acc}`)); yy += 10; }
-        if(E.long){   // the date: at least 30 pt (40 px); a weekday date too wide for one line goes to two
+        // b.dayBig (Logo Grid P13, owner 11/29/2026: "Saturday" bigger): the weekday alone in capitals, set large to the
+        // width it has, then the month and day as the date line
+        if(E.long && b.dayBig && E.weekday){
+          const dfam = L.dateFont || L.display, dwt = L.dateW || L.dw || 700, wd = String(E.weekday).toUpperCase(), tr = b.dayTrack != null ? b.dayTrack : 2;
+          const ysz = grow(wd, `700 @ ${dfam}`, b.daySize || 52, iw - tr*wd.length, b.dayGrow || 1.25), yh = ysz*1.16;
+          at.push(`<div class="abs nw" data-slot="oh.day" data-lines="1" data-fit="${ysz},30" data-bg="${fieldBg}" style="left:${ix}pt;top:${yy}pt;width:${iw}pt;height:${yh}pt;line-height:${yh}pt;font:700 ${ysz}pt ${dfam};letter-spacing:${tr}pt;color:${b.dayInk || b.dateInk || ink};${ta}">${esc(wd)}</div>`);
+          yy += yh;
+          const dsz = grow(E.monthDay, `${disp(dwt)} @ ${dfam}`, b.dateSize || 30, iw, b.dateGrow || 1.2), dh = dsz*1.25;
+          at.push(`<div class="abs nw" data-slot="oh.date" data-lines="1" data-fit="${dsz},24" data-bg="${fieldBg}" style="left:${ix}pt;top:${yy}pt;width:${iw}pt;height:${dh}pt;font:${disp(dwt)} ${dsz}pt ${dfam};line-height:${dsz*1.2}pt;color:${b.dateInk || ink};${ta}">${esc(E.monthDay)}</div>`);
+          yy += dh + 2;
+        } else if(E.long){   // the date: at least 30 pt (40 px); a weekday date too wide for one line goes to two
           const dfam = L.dateFont || L.display, dwt = L.dateW || L.dw || 700;
           const wide = E.weekday && textW(E.long, `${disp(dwt)} 30pt ${dfam}`) > iw - 2;
           const dbase = b.dateSize || 34, longer = [E.weekday + ',', E.monthDay].reduce((a, t) => String(t).length > a.length ? String(t) : a, '');
@@ -381,9 +391,10 @@
       for(let s = want; s <= Math.max(want, WU.max) + .01; s += .25){
         const lh = +(s*WU.lh).toFixed(2), wu = OHL.writeup(D, cls(s), CW, lh, maxL, null);
         if(!wu.text) return;
-        const r = {s, lh, wu, score: (wu.fill >= .75 ? 1000 : 0) + wu.n*10 - (s - want)};
+        // b.fill: the last line's goal for this look (default 75%; Logo Grid P13 90%, the write-up rule, 11/29/2026)
+        const goal = b.fill || .75, r = {s, lh, wu, score: (wu.fill >= goal ? 1000 : 0) + wu.n*10 - (s - want)};
         if(!best || r.score > best.score) best = r;
-        if(wu.fill >= .75 && wu.n >= maxL - 1) break;
+        if(wu.fill >= goal && wu.n >= maxL - 1) break;
       }
       const {s, lh, wu} = best;
       if(b.heading) B.heading({text: b.heading, ink: b.headInk, align: b.align});
@@ -659,7 +670,7 @@
     // ---- the event: label, date (one line, or the weekday over the month and day), time; what's served and the notes
     // o: {lines (subset of ALL), box: draw the box with padding, fillH: the box's height (content centered), maxLines}
     const eventB = (x, y, w, k, o) => {
-      const boxed = o.box && mode !== 'none', bp = boxed && !(mode === 'lines' && !evB.bg) ? r2(11*f*Math.min(k, 1.25)) : 0, iw = w - 2*bp, P = [];
+      const boxed = o.box && (mode !== 'none' || !!evB.band), bp = boxed && !(mode === 'lines' && !evB.bg) ? r2(11*f*Math.min(k, 1.25)) : 0, iw = w - 2*bp, P = [];
       let hh = 0, ok = true, dateS = 0;
       const add = (it, gap) => { const r = fit(it, iw); if(!r){ ok = false; return; } P.push([it, r, hh]); hh += hOf(it, r) + gap; return r; };
       { // the label keeps the flyer's letter-spacing where it fits, else sets tight
@@ -667,7 +678,11 @@
         add(fit(lab, iw) ? lab : Object.assign(lab, {face: s => F.label(s).replace(/letter-spacing:[\d.]+pt/, 'letter-spacing:0pt')}), 3*f*k);
       }
       const dt = {slot: 'oh.date', text: E.long, face: F.date, size: r2(FE*1.62*k), min: Math.max(FE + 1, FE*1.3), lhK: 1.16, lines: 1, color: inkOn(ev.date || ev.ink, ev.bg, ev.ink)};
-      if(E.long){
+      if(E.long && evB.dayBig && E.weekday){   // Logo Grid P13 (owner 11/29/2026): the weekday alone in capitals, set large
+        add({slot: 'oh.day', text: String(E.weekday).toUpperCase(), face: s => `font:700 ${s}pt ${L.dateFont || L.display};letter-spacing:${(s*.04).toFixed(2)}pt`, size: r2(FE*({square: 1.7, gbp: 2.1, post: 2.3, pin: 2.3}[shape] || 2.8)*k), min: FE*1.05, lhK: 1.1, lines: 1, color: inkOn(ev.date || ev.ink, ev.bg, ev.ink)}, 0);
+        const ry = P.length ? P[P.length - 1][1].s : 0;
+        const rr = add(Object.assign({}, dt, {text: E.monthDay, size: r2(FE*1.3*k), min: FE + 1}), 3*f*k); dateS = Math.max(ry, rr ? rr.s : 0);
+      } else if(E.long){
         const r = fit(dt, iw);
         if(r){ P.push([dt, r, hh]); hh += hOf(dt, r) + 3*f*k; dateS = r.s; }
         else if(E.weekday){   // two lines: "Wednesday," over "September 29"
@@ -994,10 +1009,10 @@
       // the event's own type grows to fill its box (up to 1.45 x the floors' scale)
       let kE = k; for(let t = Math.max(k, 1.45); t > k; t -= .025){ const e = eventB(lx + pad, 0, lW - 2*pad, t, {lines: o.lines, box: false, maxLines: 3}); if(e.ok && e.h <= band - 1.6*pad - (frame ? 8 + 4*f : 0)){ kE = t; break; } }
       // under a frame the lines spread between the photo and the frame's line (8 pt in from the bottom edge)
-      const fin = frame ? 8 + 4*f : 0;
-      h.push(...eventB(lx + pad, bandY, lW - 2*pad, kE, {lines: o.lines, box: false, maxLines: 3, fillH: band - fin - (L.squareFill ? .05*W : 0), spread: true}).html.slice(1));
+      const fin = frame ? 8 + 4*f : 0, SQI = L.squareFillInset != null ? L.squareFillInset*W : .05*W;   // P13: 0 (11/29/2026)
+      h.push(...eventB(lx + pad, bandY, lW - 2*pad, kE, {lines: o.lines, box: false, maxLines: 3, fillH: band - fin - (L.squareFill ? SQI : 0), spread: true}).html.slice(1));
       // a logo with no agent line beside it fills the free space (owner 11/8, logo-adrift): it grows by half the spare height, up to its width
-      const SQF = !!L.squareFill, logoOnly = SQF && (o.name === false || !A.name), ins = SQF ? .05*W : 0;
+      const SQF = !!L.squareFill, logoOnly = SQF && (o.name === false || !A.name), ins = SQF ? SQI : 0;
       const cc = logoOnly ? cardB(rx, 0, rw, k, Object.assign({name: o.name, stack: true, logoH: c.c.h + (band - (c.right - 14*f) - ins)*.5}, cardLook)) : c.c;
       const fcOn = o.facts && c.fc.ok, spare = band - ins - (c.right - 14*f) - (logoOnly ? cc.h - c.c.h : 0), g = spare/(fcOn ? 4 : 3);
       let y = bandY + g;
