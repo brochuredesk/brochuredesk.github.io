@@ -39,6 +39,8 @@
   const FINE_PRINT = 'Information deemed reliable but not guaranteed.';
   const PRICE = {full: 2500, essentials: 2000, single: 1000};
   const KIND_LABEL = {full: 'Full package', essentials: 'The Essentials', single: 'Single piece'};
+  // what each package buys, as one line: the same list on the homepage, the picker, checkout and Agent home (site/package.js, FB-17)
+  const pkgLine = kind => (window.BDPackage && window.BDPackage[kind] || {}).line || '';
   const PIECES = [
     {id: 'foldover', label: 'Fold-over brochure', short: 'brochure'},
     {id: 'open-house-flyer', label: 'Open House flyer', short: 'flyer'},
@@ -131,9 +133,10 @@
     },
     async event(id, event, detail = {}){
       if(window.bdTrack) window.bdTrack(event, Object.assign({browserOnly: !!localMode}, detail));   // site measurement (/site/track.js): numbers and labels only
-      if(localMode){ const l = lget(LEVENTS, []); l.push({at: new Date().toISOString(), package_id: id, event, detail}); lput(LEVENTS, l.slice(-200)); }
+      // the browser-only test keeps its events in this browser only; it never writes to the live database (FB-23)
+      if(localMode){ const l = lget(LEVENTS, []); l.push({at: new Date().toISOString(), package_id: id, event, detail}); lput(LEVENTS, l.slice(-200)); return; }
       if(!sb) return;
-      sb.from('package_events').insert(Object.assign({package_id: id, event, detail}, localMode ? {user_id: null} : {})).then(({error}) => { if(error) console.warn('event not logged', error.message); });
+      sb.from('package_events').insert({package_id: id, event, detail}).then(({error}) => { if(error) console.warn('event not logged', error.message); });
     }
   };
   let saveTimer = null;
@@ -170,9 +173,16 @@
     VIEWS.forEach(v => $('#' + v).hidden = v !== id);
     closePop();
     const hash = {vHome: 'home', vStart: 'start', vGallery: 'gallery', vLib: 'library', vRough: 'rough', vFinal: 'final', vSold: 'just-sold'}[id];
-    if(hash && location.hash !== '#' + hash) history.replaceState(null, '', '#' + hash);
+    if(pkg) lastPkg = pkg;
+    // each step is its own history entry, so the browser's Back and Forward move between steps (audit 11/28, FB-14);
+    // the first step shown, and a step reached by Back or Forward, replace the entry instead of adding one
+    if(hash && location.hash !== '#' + hash){
+      if(navStarted && !fromPop) history.pushState({step: hash}, '', '#' + hash); else history.replaceState({step: hash}, '', '#' + hash);
+    }
+    if(hash){ navStarted = true; fromPop = false; }
     window.scrollTo({top: 0, behavior: 'auto'});
   }
+  let navStarted = false, fromPop = false, lastPkg = null;
   document.addEventListener('click', e => {
     const go = e.target.closest('[data-go]'); if(!go) return;
     e.preventDefault();
@@ -303,10 +313,11 @@
     const past = list.filter(p => p.paid && (new Date() <= new Date(addDays(p.paid.at, 60)) || (vis[p.id] && new Date() <= new Date(vis[p.id]))));
     const row = (p, kind) => {
       const ps = piecesOf(p), done = ps.filter(id => p.approvals[id]).length, w = windows(p);
-      const next = p.stage === 'rough' || p.stage === 'writing' ? 'Rough draft: finalize when ready' : !p.paid ? 'Proof ready to review' : `${done} of ${ps.length} pieces approved`;
+      const next = p.stage === 'rough' || p.stage === 'writing' ? 'Rough draft: finalize when ready' : !p.paid ? 'Proof ready to review' : `${done} of ${ps.length} print pieces approved`;
       const cover = p.photos[0] ? photoUrlNow(p.photos[0].url) : '';
       return `<div class="pk">${cover ? `<img src="${esc(cover)}" alt="">` : '<img alt="">'}<div><b>${esc(p.listing.address || 'New listing')}</b>
         <small>${KIND_LABEL[p.order.kind]}${p.order.kind === 'single' ? ': ' + esc(pieceLabel(p.order.piece)) : ''} · ${esc(next)}</small>
+        ${p.order.kind !== 'single' && pkgLine(p.order.kind) ? `<small class="incl">Includes: ${esc(pkgLine(p.order.kind))}</small>` : ''}
         ${w ? `<small>${w.all ? 'Small fixes' : 'Fixes and approvals'} open until ${dayFmt(w.fixesUntil)}${w.ohUntil ? ` · Open house flyer updates until ${dayFmt(w.ohUntil)}` : ''}</small>` : ''}</div>
         <button class="btn ${kind === 'past' ? 'line' : ''}" type="button" data-open="${p.id}">${kind === 'past' ? 'Open' : 'Pick up'}</button></div>`;
     };
@@ -627,7 +638,7 @@
   function openStart(){
     pkg = null; lookup = null;
     $('#link').value = ''; $('#progress').hidden = true; $('#pickBox').hidden = true; $('#toGallery').disabled = true;
-    $('#upForm').reset(); $('#upForm').hidden = true; $('#upErr').textContent = ''; $('#upCount').textContent = ''; upFiles = [];
+    $('#upForm').reset(); $('#upForm').hidden = true; $('#upErr').textContent = ''; $('#upCount').textContent = ''; upFiles.forEach(x => URL.revokeObjectURL(x.thumb)); upFiles = []; upNote = ''; $('#upList').innerHTML = ''; $('#upList').hidden = true;
     $('#photoPick').hidden = true; $('#planBox').hidden = true;
     let h = null; try { h = localStorage.getItem('bd-home-link'); if(h) localStorage.removeItem('bd-home-link'); } catch(e) {}
     show('vStart');
@@ -734,13 +745,64 @@
   }
   $('#upOpen').onclick = () => { openUpload(); $('#upForm').scrollIntoView({behavior: 'smooth', block: 'start'}); };
   $('#upClose').onclick = () => { $('#upForm').hidden = true; $('#link').focus(); };
+  // the upload list (audit 11/28, FB-18): each photo shows with its size and a Remove button; the same photo added twice
+  // counts once; a file that won't open is named, never dropped silently; a photo too small for a sharp brochure cover says
+  // so with its own number against our 300 ppi standard (warn under 200 ppi; under 150 it can't be a cover; product.md)
+  const COVER_IN = 11;   // the long side of a fold-over cover panel, in inches: the biggest spot a photo fills
+  const fileKey = async f => {
+    try { const h = await crypto.subtle.digest('SHA-256', await f.arrayBuffer()); return [...new Uint8Array(h)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join(''); }
+    catch(e) { return [f.name, f.size, f.lastModified].join('|'); }
+  };
+  let upNote = '', upBusy = Promise.resolve();
   function setUpFiles(list){
-    const ok = [...list].filter(f => /^image\/(jpeg|png|webp)$/.test(f.type));
-    const skipped = list.length - ok.length;
-    upFiles = upFiles.concat(ok).slice(0, UP_MAX);
-    $('#upCount').textContent = (upFiles.length ? `${upFiles.length} photo${upFiles.length === 1 ? '' : 's'} added.` : '')
-      + (skipped ? ` ${skipped} file${skipped === 1 ? " wasn't a JPG or PNG" : "s weren't JPGs or PNGs"}, so we left ${skipped === 1 ? 'it' : 'them'} out.` : '');
+    const files = [...list];
+    upBusy = upBusy.then(() => addUpFiles(files)).catch(e => console.warn(e));
+    return upBusy;
   }
+  async function addUpFiles(files){
+    const notType = files.filter(f => !/^image\/(jpeg|png|webp)$/.test(f.type)), broken = [], dupes = [];
+    let full = 0;
+    for(const f of files.filter(f => /^image\/(jpeg|png|webp)$/.test(f.type))){
+      if(upFiles.length >= UP_MAX){ full++; continue; }
+      const key = await fileKey(f);
+      if(upFiles.some(x => x.key === key)){ dupes.push(f.name); continue; }
+      let w = 0, h = 0;
+      try { const bmp = await createImageBitmap(f); w = bmp.width; h = bmp.height; if(bmp.close) bmp.close(); } catch(e) { broken.push(f.name); continue; }
+      upFiles.push({file: f, key, w, h, thumb: URL.createObjectURL(f)});
+    }
+    const names = a => a.slice(0, 3).map(n => `"${n}"`).join(', ') + (a.length > 3 ? ` and ${a.length - 3} more` : '');
+    const notes = [];
+    if(broken.length) notes.push(`${broken.length === 1 ? "1 photo couldn't" : broken.length + " photos couldn't"} be opened, so we left ${broken.length === 1 ? 'it' : 'them'} out: ${names(broken)}.`);
+    if(notType.length) notes.push(`${notType.length === 1 ? "1 file wasn't a JPG or PNG" : notType.length + " files weren't JPGs or PNGs"}, so we left ${notType.length === 1 ? 'it' : 'them'} out: ${names(notType.map(f => f.name))}.`);
+    if(dupes.length) notes.push(`${dupes.length === 1 ? '1 photo was' : dupes.length + ' photos were'} already in the list, so we kept just one copy: ${names(dupes)}.`);
+    if(full) notes.push(`That's the limit of ${UP_MAX} photos, so ${full === 1 ? '1 photo was' : full + ' photos were'} left out.`);
+    upNote = notes.join(' ');
+    drawUpList();
+  }
+  function upQuality(x){
+    const ppi = Math.round(Math.max(x.w, x.h) / COVER_IN);
+    if(ppi >= 200) return '';
+    return `${x.w} x ${x.h} px is ${ppi} ppi on an ${COVER_IN}-inch brochure cover; our standard is 300 ppi. `
+      + (ppi < 150 ? "It's too small for a cover photo and may print soft anywhere large." : 'It may print a little soft in a large spot.')
+      + ' The full-size file from your photographer fixes it.';
+  }
+  function drawUpList(){
+    const low = upFiles.filter(upQuality).length;
+    $('#upCount').textContent = (upFiles.length ? `${upFiles.length} photo${upFiles.length === 1 ? '' : 's'} added.` : '')
+      + (low ? ` ${low === 1 ? '1 is' : low + ' are'} lower resolution than we print (see below).` : '') + (upNote ? ' ' + upNote : '');
+    $('#upList').innerHTML = upFiles.map((x, i) => { const q = upQuality(x);
+      return `<li class="${q ? 'low' : ''}"><img src="${esc(x.thumb)}" alt=""><span><b>${esc(x.file.name)}</b><small>${q ? esc(q) : `${x.w} x ${x.h} px`}</small></span>
+        <button type="button" class="link" data-upremove="${i}" aria-label="Remove ${esc(x.file.name)}">Remove</button></li>`; }).join('');
+    $('#upList').hidden = !upFiles.length;
+  }
+  $('#upList').addEventListener('click', e => {
+    const b = e.target.closest('[data-upremove]'); if(!b) return;
+    const at = +b.dataset.upremove, [x] = upFiles.splice(at, 1);
+    if(x) URL.revokeObjectURL(x.thumb);
+    upNote = ''; drawUpList();
+    const next = $('#upList').querySelectorAll('[data-upremove]')[Math.min(at, upFiles.length - 1)];
+    (next || $('#upFiles')).focus();
+  });
   $('#upFiles').onchange = e => { setUpFiles(e.target.files); e.target.value = ''; };
   const drop = $('#upDrop');
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
@@ -752,6 +814,12 @@
     const err = t => { $('#upErr').textContent = t; };
     const address = $('#upAddr').value.trim(), city = $('#upCity').value.trim(), state = $('#upState').value.trim(), zip = $('#upZip').value.trim();
     if(!address || !city || !state) return err('Add the street address, city and state.');
+    // a number box with words in it ("three") says so instead of going blank
+    const NUMS = [['#upBeds', 'Bedrooms', '3'], ['#upBaths', 'Full baths', '2'], ['#upHalf', 'Half baths', '1'], ['#upSqft', 'Square feet', '2,450'], ['#upYear', 'Year built', '1998'], ['#upStories', 'Stories', '2']];
+    const badNum = NUMS.find(([id]) => { const v = $(id).value.trim(); return v && !/^\d[\d,]*(\.\d+)?$/.test(v); });
+    $$('.upgrid input').forEach(i => i.setAttribute('aria-invalid', 'false'));
+    if(badNum){ $(badNum[0]).setAttribute('aria-invalid', 'true'); $(badNum[0]).focus(); return err(`${badNum[1]} needs a number, like ${badNum[2]}.`); }
+    await upBusy;
     if(upFiles.length < UP_MIN) return err(`Add at least ${UP_MIN} photos so every design has enough to fill its spots.`);
     err(''); $('#upGo').disabled = true; $('#go').disabled = true;
     $('#linkErr').textContent = ''; $('#progress').hidden = false; $('#pickBox').hidden = false; $('#toGallery').disabled = true;
@@ -762,10 +830,13 @@
       let next = 0, done = 0;
       const worker = async () => {
         while(next < upFiles.length){
-          const i = next++, f = upFiles[i];
+          const i = next++, f = upFiles[i].file;
           try {
             const screen = await shrink(f);
-            const url = canUpload() ? await storeListingPhoto(f, lid, i) : screen;   // the browser-only test keeps the screen copy
+            // the browser-only test keeps the screen copy in this browser's database, so a reload still has it (FB-15)
+            let url = screen;
+            if(canUpload()) url = await storeListingPhoto(f, lid, i);
+            else { url = `local:${lid}/${i}`; await localPhotos.put(url, await fetch(screen).then(r => r.blob())); }
             photoSrc.set(url, screen);
             photos[i] = {n: i, url, desc: '', room: ''};
           } catch(e) { photos[i] = null; }
@@ -999,8 +1070,25 @@
   const isOwnUpload = url => typeof url === 'string' && url.startsWith(UPLOAD_BASE);
   const uploadPath = url => decodeURIComponent(url.slice(UPLOAD_BASE.length).split('?')[0]);
   const stableUpload = url => isOwnUpload(url) ? url.split('?')[0] : url;
+  // The browser-only try-out keeps uploaded photos in this browser's own database (IndexedDB), under "local:<listing>/<n>",
+  // so they are still there after a reload; they used to be blob: links that died with the page while it said "Saved"
+  // (audit 11/28, FB-15). Signed in, photos go to the account's storage as before.
+  const localPhotos = (() => {
+    let db = null;
+    const open = () => db || (db = new Promise((res, rej) => { const r = indexedDB.open('bd-tryout-photos', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+    const tx = (mode, fn) => open().then(d => new Promise((res, rej) => { const t = d.transaction('photos', mode), q = fn(t.objectStore('photos'));
+      t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+    return {put: (k, blob) => tx('readwrite', o => o.put(blob, k)), get: k => tx('readonly', o => o.get(k))};
+  })();
   async function loadPhoto(url, viaReader, direct){
     if(photoSrc.has(url)) return photoSrc.get(url);
+    if(url.startsWith('local:')){
+      const blob = await localPhotos.get(url);
+      if(!blob) throw new Error('photo');
+      const bm = await createImageBitmap(blob); photoSize.set(url, {w: bm.width, h: bm.height}); if(bm.close) bm.close();
+      const u = URL.createObjectURL(blob); photoSrc.set(url, u); return u;
+    }
     if(!viaReader && url.startsWith('/')){ photoSrc.set(url, url);
       await new Promise(r => { const im = new Image(); im.onload = () => { photoSize.set(url, {w: im.naturalWidth, h: im.naturalHeight}); r(); }; im.onerror = r; im.src = url; });
       return url; }
@@ -1058,7 +1146,9 @@
     const m = photoMap(ex, ids);
     return {copy: mapIds(ex.copy, m), companion: mapIds(ex.companion || {}, m)};
   }
-  const fontSpec = id => fontSpecs[id] || (fontSpecs[id] = fetch(`/designs/${id}/fonts.json`).then(r => r.ok ? r.json() : null).catch(() => null));
+  // only designs whose designs.json entry says they have a fonts.json ask for it (60 of them 404'd on every gallery load, FB-13)
+  const fontSpec = id => fontSpecs[id] || (fontSpecs[id] = !(designs.find(d => d.id === id) || {}).fonts ? Promise.resolve(null)
+    : fetch(`/designs/${id}/fonts.json`).then(r => r.ok ? r.json() : null).catch(() => null));
   // The parts one logical piece is drawn from, in this design (null when the design doesn't have the piece).
   function partsFor(S, lid, p){
     const by = Object.fromEntries(S.pieces.map(x => [x.id, x]));
@@ -1192,14 +1282,64 @@
     // a front's highlights open on the house's main facts; the back's boxes go on from where the last box stopped
     const ownList = (v, key) => { const caps = v.every(x => x === x.toUpperCase()), out = [], front = /^(highlights|tags|coverFacts|featuresShort|frontTags)$/.test(key), at0 = front ? 0 : ownAt;
       for(let i = 0; i < v.length && i < own.length; i++){ const t = own[(at0 + i) % own.length]; out.push(caps ? t.toUpperCase() : t); }
-      if(!front) ownAt += out.length; return out.length ? out : v.map(() => 'To come'); };
+      if(!front) ownAt += out.length; return out.length ? out : v.map(() => ownFact()); };
+    // a short fact slot with nothing of this listing's to show takes the listing's next own fact (never a "To come" tag, FB-16)
+    let factAt = 0;
+    const ownFact = () => own.length ? own[factAt++ % own.length] : PT.heading('room');
+    // Places from the example's neighborhood (its parks, cafes, "Around the East End") never show on another listing (FB-16,
+    // 11/29): a row of nearby places shows what kind of place goes there, and the distance waits for the writer.
+    // Draft wording, not yet the owner's.
+    const PLACE_FILL = ['Nearest park', 'Closest grocery', 'Coffee nearby', 'Nearest school', 'Closest freeway', 'Dining nearby', 'Shopping nearby', 'Nearest hospital'];
+    const PLACE_MILES = 'Miles away';
+    const PLACEARR = /^(places|nearby\d*|near|around|rows|spots)$/, PLACENAME = /^(n|place|name|p|label|t|title)$/, PLACEDIST = /^(d|dist|miles|mi|time|note)$/;
+    const DISTANCE = /^\s*\d+(\.\d+)?\s*(mi|miles|min|minutes)\b/i;
+    const hood = L.neighborhood || L.city || '';
+    const placeLine = [L.neighborhood, [[L.city, L.state].filter(Boolean).join(', '), L.zip].filter(Boolean).join(' ')].filter(Boolean).join('  ·  ');
+    // the example house's own place words: its rows of places, and the sample houses' neighborhoods; this listing's own stay
+    const mine = [L.neighborhood, L.city, L.zip, L.address].filter(Boolean).join(' ').toLowerCase();
+    const exPlaces = new Set(['East End', 'Eastwood', 'Houston', 'Navigation Esplanade', 'Heights', '77023', '77008']);
+    (function scan(v, key, inPlaces){
+      if(Array.isArray(v)) return v.forEach(x => scan(x, key, typeof key === 'string' && PLACEARR.test(key)));
+      if(v && typeof v === 'object') return Object.entries(v).forEach(([k, x]) => { if(inPlaces && typeof x === 'string' && PLACENAME.test(k) && x.length < 40) exPlaces.add(x.trim()); else scan(x, k, false); });
+    })(ex.copy, 'copy', false);
+    const foreign = [...exPlaces].filter(w => w && !mine.includes(w.toLowerCase()));
+    const isForeign = t => typeof t === 'string' && foreign.some(w => t.includes(w));
+    const unforeign = (t, key) => /^around\b/i.test(t) ? (hood ? `Around ${hood}` : 'Around the neighborhood')
+      : /^(location|kicker|eyebrow|cityLine|place|area)$/i.test(key || '') || /\b\d{5}\b/.test(t) ? (placeLine || hood)
+      : (hood && t.length > hood.length + 4 ? hood : ownFact());
+    let placeAt = 0;
+    const placeRow = (x, path, group) => {
+      if(!x || typeof x !== 'object' || Array.isArray(x)) return walk(x, path, group);
+      const o = {};
+      for(const [k, val] of Object.entries(x)){
+        if(typeof val !== 'string'){ o[k] = walk(val, path.concat(k), group); continue; }
+        // a row that keeps the unit apart ({d: '0.3', u: 'miles'}) shows a dash for the number, then its own unit
+        if(DISTANCE.test(val) || PLACEDIST.test(k) && val.length < 16) o[k] = 'u' in x && k === 'd' ? '—' : PLACE_MILES;
+        else if(PLACENAME.test(k) && val.length < 40) o[k] = PLACE_FILL[placeAt++ % PLACE_FILL.length];
+        else if(val.length >= 24) o[k] = PT.line('location', val.length, seed);
+        else o[k] = isForeign(val) ? unforeign(val, k) : val;
+      }
+      return o;
+    };
     function walk(v, path, group){
       const key = path[path.length - 1], b = at(base, path);
-      if(typeof key === 'string' && KEEP.test(key)) return b !== undefined ? b : v;
+      if(typeof key === 'string' && KEEP.test(key)){ const r = b !== undefined ? b : v; return isForeign(r) ? unforeign(r, key) : r; }
       if(Array.isArray(v)){
         if(v.every(x => typeof x === 'string') && /photos$/i.test(key)) return b !== undefined ? b : v.filter(x => ids.includes(x));
+        if(typeof key === 'string' && PLACEARR.test(key) && (key !== 'rows' || /around|near|place/i.test(String(path[path.length - 2]))) && v.length && v.every(x => x && typeof x === 'object' && !Array.isArray(x)))
+          return v.map((x, i) => placeRow(x, path.concat(i), group));
         if(typeof key === 'string' && FACTLIST.test(key) && b === undefined && v.length && v.every(x => typeof x === 'string' && x.length < 40 && !/[.!?]$/.test(x) && !ids.includes(x))) return ownList(v, key);
         const arr = v.map((x, i) => walk(x, path.concat(i), group));
+        // a list of items ({t, d}, {title, body} ...): the same field of two items never shows the same preview line (FB-16, 11/29:
+        // Logo Grid's six list items all read "Getting around from this address.")
+        if(arr.length > 1 && arr.every(x => x && typeof x === 'object' && !Array.isArray(x))){
+          for(const k of new Set(arr.flatMap(Object.keys))){
+            const at = arr.map((x, i) => typeof x[k] === 'string' && PT.isPreview(x[k]) ? i : -1).filter(i => i >= 0);
+            if(at.length < 2) continue;
+            const d = PT.distinct(at.map(i => arr[i][k]), seed, true);
+            at.forEach((i, j) => { if(typeof d[j] === 'string') arr[i][k] = d[j]; });
+          }
+        }
         // a sentence list (or a list of [long, short] variants) never repeats a line (11/28)
         return arr.every(x => typeof x === 'string' || Array.isArray(x) && x.every(y => typeof y === 'string')) ? PT.distinct(arr, seed) : arr;
       }
@@ -1229,9 +1369,14 @@
       // a short label stays; a short fact from the example's house (a size, "Never flooded", "New roof") never shows on this one,
       // and neither does a short sentence from it ("The yard is fenced." showed on other listings' previews, 11/28)
       if(!t && b === undefined && !ids.includes(v) && v.length < 24 && /\s/.test(v) && /[.!?]$/.test(v)) return PT.line('feature', len, seed);
-      if(!t) return b !== undefined ? b : ids.includes(v) ? v : v.length < 24 ? (FACTY.test(v) ? 'To come' : v) : PT.line('feature', len, seed) || 'To come';
+      if(!t){
+        if(b !== undefined) return b;
+        if(ids.includes(v)) return v;
+        if(v.length < 24) return FACTY.test(v) || DISTANCE.test(v) ? ownFact() : isForeign(v) ? unforeign(v, key) : v;
+        return PT.line('feature', len, seed) || ownFact();
+      }
       if(t.startsWith('heading:')) return t.slice(8);
-      if(t === 'kicker') return v;
+      if(t === 'kicker') return isForeign(v) ? unforeign(v, key) : v;
       return PT.line(t, len, seed);
     }
     return {copy: walk(ex.copy, ['copy']), companion: Object.assign({fineprint: FINE_PRINT}, walk(ex.companion || {}, ['companion'])), turn: seed};
@@ -1435,6 +1580,31 @@
     }
     return out;
   }
+  // draw a card's live pieces once it comes near the screen, a few at a time; a card scrolled past before its turn waits
+  let galleryRun = 0, galleryKey = '';
+  const drawQueue = [], DRAW_AT_ONCE = 2;
+  let drawing = 0;
+  const seenIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+    const job = e.target.__draw; if(!job) return;
+    job.near = e.isIntersecting;
+    if(e.isIntersecting){ if(!job.queued){ job.queued = true; drawQueue.push(job); } pump(); }
+  }), {rootMargin: '300px 0px'}) : null;
+  function whenSeen(el, fn){
+    const job = {el, fn, near: false, queued: false};
+    el.__draw = job;
+    if(seenIO) seenIO.observe(el); else { job.queued = true; drawQueue.push(job); pump(); }
+  }
+  function pump(){
+    while(drawing < DRAW_AT_ONCE && drawQueue.length){
+      // cards on screen now go first; one scrolled away waits until it comes back
+      const i = drawQueue.findIndex(j => j.near || !seenIO);
+      if(i < 0) return;
+      const [job] = drawQueue.splice(i, 1);
+      if(seenIO) seenIO.unobserve(job.el);
+      job.el.__draw = null; drawing++;
+      Promise.resolve().then(job.fn).catch(e => console.warn('gallery draw', e)).finally(() => { drawing--; pump(); });
+    }
+  }
   async function openGallery(){
     show('vGallery');
     const ps = piecesOf(pkg);
@@ -1444,8 +1614,15 @@
     $('#personal').innerHTML = `<div class="offer"><h3>Want your own design?</h3><p>We'll build a full matching set around your brand and keep it in your account.</p>
       <p><a href="/own-design/?as=agent">See how it works</a></p></div>`;
     const list = await eligible(true);
+    // Back (or Forward) to the gallery of the same package shows the cards already drawn instead of drawing them all again
+    // (redrawing tore down frames still loading, FB-13 / FB-14)
+    const key = JSON.stringify([pkg.id, pkg.order, pkg.brand, pkg.arrangements, pkg.colors, pkg.photos.map(x => x.url), (pkg.floorPlan || {}).active, list.map(x => x.d.id)]);
+    if(key === galleryKey && $('#sets').children.length) return;
+    galleryKey = key;
     $('#sets').innerHTML = list.map(({d, live, later}) => `<div class="dset${live.length ? '' : ' grayed'}" data-design="${d.id}"><div class="row"><h3>${esc(d.name)}${d.test ? '<span class="badge">test</span>' : ''}</h3>
-      <button class="btn" type="button" data-use="${d.id}"${live.length ? '' : ' disabled'}>Use this design</button></div><div class="minis${live.length + later.length === 1 ? ' one' : ''}"></div>
+      <button class="btn" type="button" data-use="${d.id}"${live.length ? '' : ' disabled'}>Use this design</button></div>
+      <div class="gwrap"><div class="gthumb"><img src="${esc(d.thumb || `/designs/${d.id}/thumb.jpg`)}" alt="${esc(d.name)}, shown on a sample house" loading="lazy" decoding="async"><small>Sample house. Yours draws in a moment.</small></div>
+      <div class="minis drawing${live.length + later.length === 1 ? ' one' : ''}"></div></div>
       ${later.length ? `<p class="fine soonline">Coming soon in this design: ${later.map(pieceLabel).join(', ')}</p>` : ''}</div>`).join('')
       || '<p class="empty">No design has this piece yet.</p>';
     // buttons work right away, not after every design has drawn (70 designs took ~9 min headless, 11/18/2026)
@@ -1456,12 +1633,19 @@
       el.querySelector('.row').insertAdjacentHTML('beforeend', `<button type="button" class="link" data-why="${d.id}">Why is this grayed out?</button>`); }
     $$('[data-why]').forEach(b => b.onclick = () => ask('<h2>Made for a floor plan</h2><p>This design is built around the floor plan. Add your floor plan on the listing step to use it.</p>', [['OK', 'ok', 'line']]));
     $$('[data-use]').forEach(b => b.onclick = () => { pkg.design = b.dataset.use; save(); openRough(); });
+    // each card shows the design's thumbnail at once; its pieces draw with the agent's photos only once the card is in view,
+    // two cards at a time (all 73 drew at once and left the page blank and frozen for minutes, FB-13)
+    const myGallery = ++galleryRun;
     for(const {d, S, live, later} of list){
       const ids = wanted(pkg, d.id).filter(lid => live.includes(lid) || later.includes(lid));
       const parts = ids.map(lid => live.includes(lid) ? partsFor(S, lid, pkg)[0] : {piece: {file: null}, soon: true});
-      const box = $(`.dset[data-design="${d.id}"] .minis`);
-      drawParts(box, d.id, parts.map((pt, i) => Object.assign({}, pt, {label: pieceLabel(ids[i])})), await dataFor(d.id, false));
-      box.querySelectorAll('figcaption').forEach((c, i) => c.textContent = pieceLabel(ids[i]));
+      const card = $(`.dset[data-design="${d.id}"]`), box = card.querySelector('.minis');
+      whenSeen(card, async () => {
+        if(myGallery !== galleryRun || $('#vGallery').hidden) return;
+        await drawParts(box, d.id, parts.map((pt, i) => Object.assign({}, pt, {label: pieceLabel(ids[i])})), await dataFor(d.id, false));
+        box.querySelectorAll('figcaption').forEach((c, i) => c.textContent = pieceLabel(ids[i]));
+        box.classList.remove('drawing'); const th = card.querySelector('.gthumb'); if(th) th.remove();
+      });
     }
     // the Just Listed / Just Sold library: pieces picked one by one (test)
     const lib = designs.find(d => d.library);
@@ -1478,7 +1662,8 @@
       $('#ohList').innerHTML = items.map(({d, p}, i) => `<div class="dset"><div class="minis one" data-oh="${i}"></div><div class="row"><small>${esc(p.title || p.label)} <span class="badge">test</span></small>
         <button class="link" type="button" data-pickoh="${i}">${pkg.ohFlyer && pkg.ohFlyer.piece === p.id ? 'Picked' : 'Use this one'}</button></div></div>`).join('')
         + '<p class="fine">More flyers from our Open House library: pick one on your proof (Open House flyer, "Pick from the Open House library").</p>';
-      for(const [i, {d, p}] of items.entries()) drawParts($(`[data-oh="${i}"]`), d.id, [{piece: p, label: p.title}], await dataFor(d.id, false));
+      for(const [i, {d, p}] of items.entries()){ const el = $(`[data-oh="${i}"]`);
+        whenSeen(el, async () => { if(myGallery === galleryRun) await drawParts(el, d.id, [{piece: p, label: p.title}], await dataFor(d.id, false)); }); }
       $$('[data-pickoh]').forEach(b => b.onclick = () => { const it = items[b.dataset.pickoh]; pkg.ohFlyer = {design: it.d.id, piece: it.p.id}; pkg.design = it.d.id; save(); openRough('open-house-flyer'); });
     }
   }
@@ -1729,7 +1914,10 @@
   $('#roughPiece').onchange = e => { roughPiece = e.target.value; drawRough(); };
   async function designTabs(){
     const l = await eligible();
-    $('#designFlip').innerHTML = l.map(({d}) => `<button type="button" role="tab" aria-selected="${d.id === pkg.design}" data-flip="${d.id}">${esc(d.name)}${d.test ? ' (test)' : ''}</button>`).join('');
+    // one scrolling row, the current design first (73 wrapped buttons pushed the proof three screens down on a phone, FB-27)
+    const cur = l.filter(({d}) => d.id === pkg.design).concat(l.filter(({d}) => d.id !== pkg.design));
+    $('#designFlip').innerHTML = `<span class="flipnote">Design</span>` + cur.map(({d}) => `<button type="button" role="tab" aria-selected="${d.id === pkg.design}" data-flip="${d.id}">${esc(d.name)}${d.test ? ' (test)' : ''}</button>`).join('');
+    $('#designFlip').scrollLeft = 0;
     $$('[data-flip]').forEach(b => b.onclick = async () => { pkg.design = b.dataset.flip; save(); await designTabs(); drawStrip(); await fontBox(); drawRough(); drawExtras('extrasRough'); });
   }
   function swatches(){
@@ -2552,7 +2740,7 @@
         const p = PIECES.find(x => x.id === finalPiece);
         // both postcard sizes add $1 to either choice that has the postcard
         const one = money(PRICE.single + (finalPiece === 'postcard' && pkg.order.size === 'both' ? 100 : 0)), all = money(PRICE.full + (pkg.order.size === 'both' ? 100 : 0));
-        const v = await ask(`<h2>Just need this ${p.short}?</h2><p>Get it alone for ${one}, or the full package for ${all}.</p>`,
+        const v = await ask(`<h2>Just need this ${p.short}?</h2><p>Get it alone for ${one}, or the full package for ${all}.</p><p class="fine">The full package: ${esc(pkgLine('full'))}</p>`,
           [[`Just this ${p.short}, ${one}`, 'single'], [`The full package, ${all}`, 'full', 'line'], ['Cancel', 'cancel', 'line']]);
         if(v === 'cancel' || !v) return;
         if(v === 'single'){ pkg.order = Object.assign({}, pkg.order, {kind: 'single', piece: finalPiece}); }
@@ -2581,7 +2769,8 @@
   async function checkout(){
     const extra = bothSizes(pkg) ? 100 : 0, c = PRICE[pkg.order.kind] + extra;
     const what = pkg.order.kind === 'single' ? pieceLabel(pkg.order.piece) : KIND_LABEL[pkg.order.kind];
-    const line = `<p>${esc(what)}${extra ? ', postcard in both sizes' : ''} for ${esc(pkg.listing.address)}, in ${esc((designs.find(d => d.id === pkg.design) || {}).name || pkg.design)}.</p>`;
+    const line = `<p>${esc(what)}${extra ? ', postcard in both sizes' : ''} for ${esc(pkg.listing.address)}, in ${esc((designs.find(d => d.id === pkg.design) || {}).name || pkg.design)}.</p>`
+      + (pkg.order.kind !== 'single' && pkgLine(pkg.order.kind) ? `<p class="fine">Includes: ${esc(pkgLine(pkg.order.kind))}</p>` : '');
     if(!localMode){
       const credits = window.Account && pkg.order.kind === 'full' ? await Account.credits().catch(() => 0) : 0;
       const btns = credits > 0 ? [[`Use a 5-pack credit${extra ? ` (+${money(extra)})` : ''}`, 'credit'], [`Pay ${money(c)}`, 'pay', 'line'], ['Cancel', 'cancel', 'line']]
@@ -2605,7 +2794,7 @@
     pkg.paid = {at: new Date().toISOString(), cents: c, kind: pkg.order.kind, test: true, ...(extra ? {extras: {bothSizes: true}} : {})};
     pkg.brandAtOrder = brandKit();
     pkg.stage = 'ordered';
-    store.event(pkg.id, 'order', {cents: c, kind: pkg.order.kind, piece: pkg.order.piece, test: true});
+    // no 'order' event from the page: orders are counted from payments, which only the checkout function writes (FB-23, C-16)
     save(true);
     return true;
   }
@@ -2887,10 +3076,21 @@
     });
   }
 
-  window.addEventListener('hashchange', () => {
+  // Back and Forward (and a hash typed by hand): open the step the entry names. A step that needs a package uses the one
+  // being worked on (or the last one, after Back to the start page); with none, Agent home.
+  window.addEventListener('popstate', () => {
     const h = location.hash.slice(1);
-    if(h === 'home') openHome();
-    else if(h === 'start') openStart();
+    if(!navStarted || !h) return;
+    const dlg = $('#dlg'); if(dlg && dlg.open) dlg.dispatchEvent(new Event('cancel'));   // an open question closes as "Cancel"
+    fromPop = true;
+    const p = pkg || lastPkg;
+    if(h === 'home') return void openHome();
+    if(h === 'start') return void openStart();
+    if(!p) return void openHome();
+    pkg = p;
+    const go = h === 'gallery' ? openGallery() : h === 'library' ? openLib() : h === 'just-sold' ? openSold(p)
+      : h === 'rough' ? openRough() : h === 'final' ? openFinal(finalPiece) : openHome();
+    Promise.resolve(go).catch(e => console.error(e));
   });
   boot().catch(e => { console.error(e); show('vSignin'); });
 })();

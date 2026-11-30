@@ -294,3 +294,33 @@ dialog .opts .btn{text-align:left}
 .tu-c{margin-top:16px}
 .tu-cq{font-weight:700;margin:0 0 6px}
 @media (max-width:560px){.tu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tu-acts .btn{width:100%}}
+/* upload list (audit 11/28, FB-18): each photo with its size, a low-resolution note and Remove */
+.uplist{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:6px;max-height:340px;overflow:auto}
+.uplist li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px 6px 6px}
+.uplist li.low{border-color:#d9a19b;background:#fdf4f3}
+.uplist img{width:56px;height:42px;object-fit:cover;border-radius:4px;background:var(--marble)}
+.uplist span{display:grid;gap:1px;min-width:0}.uplist b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uplist small{font-size:12px;color:var(--slate)}.uplist li.low small{color:var(--red)}
+.upgrid input[aria-invalid=true]{border-color:var(--red);outline:2px solid #f0c9c5}
+.incl{display:block;color:var(--slate)}
+/* gallery (audit 11/28, FB-13): the design's thumbnail shows first; its pieces draw underneath and replace it when ready */
+.gwrap{position:relative}
+.gthumb{display:grid;gap:4px;justify-items:start}
+.gthumb img{width:min(100%,260px);height:auto;aspect-ratio:900/1165;object-fit:cover;border:1px solid var(--line);border-radius:6px;background:var(--marble)}
+.gthumb small{font-size:12px;color:var(--slate)}
+.minis.drawing{position:absolute;inset:0 0 auto 0;visibility:hidden;pointer-events:none}
+/* phones and laptops (audit 11/28, FB-27): the design switch is one scrolling row, so the proof starts on the first screen;
+   on a phone the Approve button stays on screen at the bottom */
+.designflip{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:6px;-webkit-overflow-scrolling:touch;align-items:center}
+.designflip button{flex:0 0 auto;white-space:nowrap}
+.flipnote{flex:0 0 auto;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--slate)}
+@media (max-width:760px){
+  #vRough .studio>.proofwrap{order:-1}
+  #vFinal .ctl.approve{position:fixed;left:0;right:0;bottom:0;z-index:15;border-radius:0;border-width:1px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.12);
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px}
+  #vFinal .ctl.approve .pstate{font-size:13px}
+  #vFinal .ctl.approve .btn{grid-column:2;grid-row:1/span 3;padding:12px 16px;font-size:15px}
+  #vFinal .ctl.approve .gray,#vFinal .ctl.approve .fine{font-size:11px;margin:0}
+  #vFinal{padding-bottom:120px}
+}
+@media (max-width:760px){body:has(#vFinal:not([hidden])) #bdh-btn{bottom:calc(112px + env(safe-area-inset-bottom))!important}}

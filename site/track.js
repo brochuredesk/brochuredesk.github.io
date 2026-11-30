@@ -5,6 +5,8 @@
  *  - session recordings mask every typed field (inputs, text boxes, selects, the proof editor's editable text)
  *    and never record payment parts of the page (Stripe frames, anything marked data-payment);
  *  - no ad cookies, no ad pixels, no person profiles (events stay anonymous; we never send names or emails).
+ *  - nothing loads and nothing is sent until the visitor presses "Allow" on the cookie notice; "No thanks" keeps it off
+ *    (operational audit 11/28, FB-23; the choice is kept in this browser as bd-consent = yes / no).
  * KEY is PostHog's public, write-only project key (safe in page code); empty it to turn tracking off.
  * Pages call window.bdTrack(event, props) for steps; it does nothing when tracking is off.
  */
@@ -13,7 +15,7 @@
   var KEY = 'phc_AkDA7iNGxY3qpVgBumBHakFxyd4iiLTUtMnKY7pDikyo';   // PostHog public project key (US cloud, free plan); '' = tracking off
   var HOST = 'https://us.i.posthog.com';
   var LIB = 'https://cdn.jsdelivr.net/npm/posthog-js@1.440.0/dist/array.full.js';
-  var NOTICE = 'bd-cookie-notice';
+  var CONSENT = 'bd-consent';
 
   function storageOk(){
     try {
@@ -29,7 +31,11 @@
     var v = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
     return v === '1' || v === 'yes' || navigator.globalPrivacyControl === true;
   }
-  var allowed = !!KEY && !dnt() && storageOk();
+  function choice(){ try { return localStorage.getItem(CONSENT); } catch(e) { return null; } }
+  // possible: tracking could run here; allowed: it can, and the visitor said yes. Steps before the answer wait in the queue
+  // (only on this page) and go out if the answer is yes; on "No thanks" they are dropped.
+  var possible = !!KEY && !dnt() && storageOk();
+  var allowed = possible && choice() === 'yes';
   var queue = [];
   // only plain numbers, true/false and short labels go out; never typed text, names, emails or addresses
   function clean(props){
@@ -42,13 +48,15 @@
     return out;
   }
   window.bdTrack = function(event, props){
-    if(!allowed || !/^[\w-]{1,60}$/.test(event || '')) return;
-    if(window.posthog && window.posthog.__loaded) window.posthog.capture(event, clean(props));
-    else queue.push([event, clean(props)]);
+    if(!possible || choice() === 'no' || !/^[\w-]{1,60}$/.test(event || '')) return;
+    if(allowed && window.posthog && window.posthog.__loaded) window.posthog.capture(event, clean(props));
+    else if(queue.length < 50) queue.push([event, clean(props)]);
   };
   window.bdTracking = function(){ return allowed; };
 
-  if(allowed){
+  function start(){
+    if(!allowed || start.done) return;
+    start.done = true;
     var s = document.createElement('script');
     s.src = LIB; s.async = true; s.crossOrigin = 'anonymous';
     s.onload = function(){
@@ -80,11 +88,17 @@
     };
     document.head.appendChild(s);
   }
+  start();
 
-  // ---------- the cookie notice: one slim line, dismissible, never blocks the page ----------
-  function seen(){ try { return localStorage.getItem(NOTICE) === '1'; } catch(e) { return false; } }
+  // ---------- the cookie notice: one slim line, Allow or No thanks, never blocks the page ----------
+  function answer(v){
+    try { localStorage.setItem(CONSENT, v); } catch(e) {}
+    if(v === 'yes'){ allowed = possible; start(); } else queue.length = 0;
+    var bar = document.getElementById('bdCookie'); if(bar) bar.remove();
+  }
   function notice(){
-    if(seen() || document.getElementById('bdCookie')) return;
+    // nothing to ask when tracking can't run here (Do Not Track, storage blocked, tracking off) or it's already answered
+    if(!possible || choice() || document.getElementById('bdCookie')) return;
     var st = document.createElement('style');
     st.textContent = '#bdCookie{position:fixed;left:12px;bottom:12px;z-index:45;max-width:min(560px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;'
       + 'padding:8px 8px 8px 14px;background:rgba(20,19,18,.94);color:#f1ede4;border:1px solid rgba(241,237,228,.18);border-radius:4px;'
@@ -97,10 +111,11 @@
     document.head.appendChild(st);
     var bar = document.createElement('div');
     bar.id = 'bdCookie';
-    if(document.querySelector('script[src*="help-bot"]')) bar.className = 'lift';   // stays clear of the Help button bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Cookie notice');
-    bar.innerHTML = '<span>We use cookies to see how the site is used and fix problems. No ads, nothing sold. <a href="/privacy/#on-your-device">Privacy</a></span>'
-      + '<button type="button" aria-label="Close the cookie notice">OK</button>';
-    bar.querySelector('button').onclick = function(){ try { localStorage.setItem(NOTICE, '1'); } catch(e) {} bar.remove(); };
+    if(document.querySelector('script[src*="help-bot"]')) bar.className = 'lift';   // stays clear of the Help button
+    bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Cookie notice');
+    bar.innerHTML = '<span>May we use cookies to see how the site is used and fix problems? No ads, nothing sold. <a href="/privacy/#on-your-device">Privacy</a></span>'
+      + '<button type="button" data-consent="yes">Allow</button><button type="button" data-consent="no">No thanks</button>';
+    bar.querySelectorAll('[data-consent]').forEach(function(b){ b.onclick = function(){ answer(b.getAttribute('data-consent')); }; });
     document.body.appendChild(bar);
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notice); else notice();
