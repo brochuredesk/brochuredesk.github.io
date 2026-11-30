@@ -26,9 +26,9 @@
     ['next-day-flyers', 'Next Day Flyers'], ['printplace', 'PrintPlace'], ['smartpress', 'Smartpress'], ['overnight-prints', 'Overnight Prints'],
     ['psprint', 'PsPrint'], ['wise-pelican', 'Wise Pelican'], ['xpress-docs', 'Xpress Docs']];
   const MAX_PHOTOS = 16, PHOTO_W = 900, ALL_PHOTOS = 60;
-  // photo picker (brief preview-and-lookup-10-24): about 13 photos go in the package; the rest wait in the lower box
-  // (owner asked 11/29/2026 for 17; FXS-14 and Poster fold-overs crash past 13 photos, so it stays 13 until they are fixed)
-  const PICK_CAP = 13;
+  // photo picker (brief preview-and-lookup-10-24): about 17 photos go in the package; the rest wait in the lower box
+  // (owner 11/29/2026: 13 -> 17; FXS-14, Poster and Lifted Photo backs needed a card fallback for it the same day)
+  const PICK_CAP = 17;
   const PICK_FULL = 'You need to remove an active photo to pull in a new photo.';   // the owner's wording; don't change without asking
   const PICK_LABELS = {upper: 'In your package', lower: 'More listing photos'};     // draft wording
   // the line under the preview plan (C04 F01 and F02, approved 11/13/2026, in the "we" voice; worded to the 11/10 rule that

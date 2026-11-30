@@ -413,7 +413,7 @@
       // two columns, then the three-photo row, then the paper card (two lists and Nearby in ink)
       const need = 16 + 20 + Math.max(nb*20, 3*33) + 12, capH = 25 + 3*13.5, TH = Math.min((P.flyerTH || 300) - 70, BOXB - need - 14 - 114 - capH - 16 - (A0 - 8));
       if(hasPlan){ let pc = FO.planBox(D, X1, A0 - 8, TH, 340); const over = pc.bottom - (A0 - 8 + TH); if(over > 0.5) pc = FO.planBox(D, X1, A0 - 8, TH - over, 340); h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; rw = pc.w; rBottom = pc.bottom; }
-      else { rw = 268; const c = FXS.cardFor(D, topId), ph = Math.max(96, TH - 30 - capH); h += FXS.captioned(D, c, X1 - rw, A0, rw, ph, 3, 'back.top', {fs: 10.5, lh: 13.5, min: 3}); rBottom = A0 + ph + capH; }
+      else { rw = 268; const c = FXS.cardFor(D, topId) || FXS.cards(D, [])[0], ph = Math.max(96, TH - 30 - capH); h += FXS.captioned(D, c, X1 - rw, A0, rw, ph, 3, 'back.top', {fs: 10.5, lh: 13.5, min: 3}); rBottom = A0 + ph + capH; }
       const aw = CW - rw - G, sp = rBottom - A0, n = Math.floor(sp/16), lh = +(sp/n).toFixed(3);
       h += FO.rag(FO.wu(keep(f2.concat(f1)), X0, A0, aw, n*lh + 0.01, 'back.about', 11, lh, 'body')).replace('data-slot="back.about"', `data-slot="back.about" data-span="${sp.toFixed(2)}"${P.pool ? ` data-pool="${P.pool}"` : ''}`);
       const y0 = rBottom + 16, n3 = rowCards.length, gap = 10, tw = (CW - (n3 - 1)*gap)/n3, PHh = Math.max(110, Math.min(200, BOXB - need - 14 - y0 - capH));
@@ -428,7 +428,7 @@
     } else {
       const NBH = 70, colsB = BOXB - NBH - 12, boxNeed = 15 + 20 + nb*21 + 10, capH = 25 + 3*14;
       if(hasPlan){ const pc = FO.planBox(D, X1, A0 - 8, colsB - Math.max(boxNeed, 208) - 14 - A0 + 8, 330); h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; rw = pc.w; rBottom = pc.bottom; }
-      else { rw = 312; const c = FXS.cardFor(D, topId), ph = colsB - Math.max(boxNeed, 190) - 16 - A0 - capH; h += FXS.captioned(D, c, X1 - rw, A0, rw, ph, 3, 'back.top', {fs: 11, lh: 14, min: 3}); rBottom = A0 + ph + capH; }
+      else { rw = 312; const c = FXS.cardFor(D, topId) || FXS.cards(D, [])[0], ph = colsB - Math.max(boxNeed, 190) - 16 - A0 - capH; h += FXS.captioned(D, c, X1 - rw, A0, rw, ph, 3, 'back.top', {fs: 11, lh: 14, min: 3}); rBottom = A0 + ph + capH; }
       const aw = CW - rw - G, by = rBottom + 16, BH = colsB - by, rx = X1 - rw;
       h += FO.rag(FO.wu(keep(f2.concat(f1)), X0, A0, aw, rBottom - A0, 'back.about', 11.5, 17, 'body')).replace('data-slot="back.about"', `data-slot="back.about"${P.pool ? ` data-pool="${P.pool}"` : ''}`);
       h += FXS.captioned(D, rowCards[0], X0, by, aw, BH - capH, 3, 'back.photo1', {fs: 11, lh: 14, min: 3});

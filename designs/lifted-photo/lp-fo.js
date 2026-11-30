@@ -389,7 +389,7 @@
       if(c0) h += FXS.captioned(D, c0, ax, midB - ph - capH, aw, ph, 3, 'back.photo1', {fs: 10, lh: 13.5, min: 3});
     } else {
       // no plan: the outdoor print large on the left with its caption, the write-up and a second captioned print beside it
-      const lw = 300, c = FXS.cardFor(D, topId), capH = 25 + 3*14, tph = midB - y - capH;
+      const lw = 300, c = FXS.cardFor(D, topId) || FXS.cards(D, [])[0], capH = 25 + 3*14, tph = midB - y - capH;
       h += FXS.captioned(D, c, X0, y, lw, tph, 3, 'back.top', {fs: 10.5, lh: 14, min: 3});
       const ax = X0 + lw + 21, aw = X1 - ax; h += FO.vhair(ax - 11, y, midB - y);
       h += FO.k(L.stories > 1 ? 'Floor by floor' : 'Room by room', ax, y, aw, 'back.floors.k');

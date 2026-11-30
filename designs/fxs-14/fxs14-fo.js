@@ -173,7 +173,7 @@
     let h = '', top, leftW;
     const TH = flyer ? (P.flyerTH || 312) : 292;   // flyerTH: a tall multi-floor plan gives the lists below room
     if(hasPlan){ const pc = FO.planBox(D, 22, 22, TH, 380); h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; top = pc.bottom; leftW = Math.round(parseFloat(/width:([\d.]+)pt/.exec(pc.html)[1])); }
-    else { leftW = 372; const c = FXS.cardFor(D, topId); h += FXS.captioned(D, c, 22, 22, leftW, 230, 3, 'back.top', {fs: 9.5, lh: 12.5, min: 3}); top = 22 + 230 + 25 + 3*12.5; }
+    else { leftW = 372; const c = FXS.cardFor(D, topId) || FXS.cards(D, [])[0]; h += FXS.captioned(D, c, 22, 22, leftW, 230, 3, 'back.top', {fs: 9.5, lh: 12.5, min: 3}); top = 22 + 230 + 25 + 3*12.5; }
     const BX = KB.boxes || {}, SF = FXS.sellingFacts(D), c1 = ((BX.inside && BX.inside.items) || SF.inside.filter(t => !/^Built in|story|bedrooms|square feet/i.test(t))).slice(0, 6), c2 = ((BX.outside && BX.outside.items) || SF.outside).slice(0, 6), t1 = (BX.inside && BX.inside.title) || 'New and updated';
     const used = FO.cards(D, [topId].filter(Boolean).concat(rowIds));
     const stem = w => w.replace(/^hardwood$/, 'wood').replace(/s$/, ''), saysBox = a => [...c1, ...c2].some(t => { const bw = (String(t).toLowerCase().match(/[a-z0-9'-]+/g) || []).filter(w => !['new','a','the','and','of','with'].includes(w)).map(stem), xw = new Set((String(a).toLowerCase().match(/[a-z0-9'-]+/g) || []).map(stem)); return bw.length > 0 && bw.every(w => xw.has(w)); });
