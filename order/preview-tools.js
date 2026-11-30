@@ -89,15 +89,33 @@
   const pools = () => [...Object.entries(LIB.rooms), ...Object.entries(LIB.sections)];
   const keyOf = t => (pools().find(([, a]) => a.some(x => t.includes(x.slice(0, 28)))) || ['room'])[0];
   // growing a slot takes a line no other section of the package shows yet, when there is one
-  const more = (t, key, seen) => { const a = (LIB.rooms[group(key)] || LIB.sections[key] || []).concat(LIB.rooms.room, LIB.sections.feature);
-    const fresh = x => !t.includes(x.slice(0, 28)), next = a.find(x => fresh(x) && !seen.has(x)) || a.find(fresh);
+  const more = (t, key, seen, face) => { const a = (LIB.rooms[group(key)] || LIB.sections[key] || []).concat(LIB.rooms.room, general());
+    const fresh = x => !t.includes(x.slice(0, 28)) && !(face && face.has(x)), next = a.find(x => fresh(x) && !seen.has(x)) || a.find(fresh);
     if(next) seen.add(next); return next ? t + ' ' + next : t; };
   PT.fitPreview = (doc, turn) => {
     if(!LIB || !doc) return;
     const seen = (turn && turn.used) || new Set();
     const fillers = (LIB.fillers || []).slice().sort((x, y) => y.length - x.length);
+    // one face of a piece (a fold-over's outside or its inside spread, a card's side) never shows a preview line twice: the
+    // package rotation runs out on designs with many text boxes (FXS-09's back showed one line in five boxes, 11/29).
+    // A repeat takes a line this face hasn't shown, about as long, or goes; a box keeps at least one line.
+    const faces = {}, faceOf = el => { const pg = el.closest('.page'), id = String((pg && pg.dataset.page) || 'page');
+      return faces[/^(left|right|top|bottom|inside)/.test(id) ? 'inside' : /^(front|back|cover|outside)$/.test(id) ? 'outside' : id] ||= new Set(); };
+    const genAll = general();
+    for(const el of doc.querySelectorAll('[data-slot]')){
+      if(el.children.length || !PT.isPreview(el.textContent)) continue;
+      const face = faceOf(el), out = [];
+      for(const x of sents(el.textContent)){
+        if(!face.has(x)){ out.push(x); face.add(x); continue; }
+        const alt = genAll.filter(y => !face.has(y) && !out.includes(y)).sort((p, q) => Math.abs(p.length - x.length) - Math.abs(q.length - x.length))[0];
+        if(alt && Math.abs(alt.length - x.length) <= Math.max(12, x.length * 0.35)){ out.push(alt); face.add(alt); }
+      }
+      if(!out.length){ const alt = genAll.find(y => !face.has(y)); out.push(alt || sents(el.textContent)[0]); if(alt) face.add(alt); }
+      el.textContent = out.join(' ');
+    }
     for(const el of doc.querySelectorAll('[data-slot]')){
       if(el.children.length || !el.getClientRects().length || !PT.isPreview(el.textContent)) continue;   // hidden panels wait for their own frame
+      const face = faceOf(el);
       const want = +el.dataset.fill || 0, max = +el.dataset.lines || 99, key = keyOf(el.textContent);
       const lines = () => { const r = doc.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].filter(q => q.width > 1).map(q => Math.round(q.top))).size; };
       // the template's own overflow rule: one-line slots by width, wrapping slots by height
@@ -105,16 +123,16 @@
       const over = () => (one ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 1) || lines() > max;
       let parts = el.textContent.split(/(?<=[.!?])\s+/);
       const set = a => { el.textContent = a.join(' '); };
-      for(let i = 0; want && i < 8 && lines() < want && !over(); i++){ const t = more(parts.join(' '), key, seen); if(t === parts.join(' ')) break; parts = t.split(/(?<=[.!?])\s+/); set(parts); }
+      for(let i = 0; want && i < 8 && lines() < want && !over(); i++){ const t = more(parts.join(' '), key, seen, face); if(t === parts.join(' ')) break; parts = t.split(/(?<=[.!?])\s+/); set(parts); parts.forEach(x => face.add(x)); }
       while(over() && parts.length > 1){ parts.pop(); set(parts); }
       for(let round = 0; want && round < 3 && lines() < want; round++){   // top up the last line with the longest closing line that fits
-        const f = fillers.find(x => !parts.includes(x) && (set(parts.concat(x)), !over()));
+        const f = fillers.find(x => !parts.includes(x) && !face.has(x) && (set(parts.concat(x)), !over())); if(f) face.add(f);
         if(!f){ set(parts); break; }
         parts.push(f);
       }
       set(parts);
       if(over()){   // one long sentence in a small box: a shorter whole line first; cut at a word only if no whole line fits (11/28)
-        const fits = shortLines().concat(general()).filter((x, i, a) => a.indexOf(x) === i).sort((x, y) => y.length - x.length).find(x => (set([x]), !over()));   // the longest whole line that fits
+        const fits = shortLines().concat(general()).filter((x, i, a) => a.indexOf(x) === i).sort((x, y) => (face.has(x) - face.has(y)) || y.length - x.length).find(x => (set([x]), !over()));   // the longest whole line that fits, one this face hasn't shown first
         if(fits) continue;
         while(over() && el.textContent.length > 12) el.textContent = el.textContent.replace(/\s+\S+$/, '');
         el.textContent = el.textContent.replace(/[\s,;:]+$/, '').replace(/([^.!?])$/, '$1.');

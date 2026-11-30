@@ -202,7 +202,7 @@ Ivory.whenFonts(function(){
     h += `<div class="abs" data-under="1" style="left:-9pt;top:-9pt;width:${zP[0] - 6 + 9}pt;height:13pt;background:var(--accent)"></div>`;
     h += `<div class="abs pc-status" style="left:${X}pt;top:22pt;width:${lw}pt;height:14pt" data-slot="status" data-lines="1"><span class="st">${esc(statusWord)}</span><span class="ln"></span><span class="ad">${esc(short)}</span></div>`;
     // the return address beside the postage box
-    h += `<div class="abs pc-ret" style="left:${rx}pt;top:13pt;width:${rW}pt;height:32pt" data-slot="return" data-lines="3"><b>${esc(b.brokerage || '')}</b>${[].concat(b.returnAddress || b.address || []).flatMap(a => String(a).split('\n')).map(s => s.trim()).filter(Boolean).slice(0, 2).map(a => '<br>' + esc(a)).join('')}</div>`;
+    h += `<div class="abs pc-ret" style="left:${rx}pt;top:13pt;width:${rW}pt;height:32pt" data-slot="return" data-lines="3"><b>${esc(b.brokerage || '')}</b>${((a => a.length === 1 && a[0].includes(',') ? [a[0].slice(0, a[0].indexOf(',')).trim(), a[0].slice(a[0].indexOf(',') + 1).trim()] : a)([].concat(b.returnAddress || b.address || []).flatMap(a => String(a).split('\n')).map(s => s.trim()).filter(Boolean))).slice(0, 2).map(a => '<br>' + esc(a)).join('')}</div>`;   // a one-line office address prints as street, then city (11/29)
     const rooms = Ivory.roomRows(L, 5);
     if(!sold){
       const n = big ? 3 : 2, gw = 13.5, pw = (lw - gw*(n - 1))/n, ps = backPool.slice(0, n);

@@ -115,7 +115,11 @@
   .cc .cc-lock{font-weight:600;line-height:1.15;color:${V('ink', 'ink')};white-space:nowrap}`;
   const addCss = () => { if(document.getElementById('cc-css')) return; const st = document.createElement('style'); st.id = 'cc-css'; st.textContent = css; document.head.appendChild(st); };
 
-  const addrLines = b => [].concat(b.address || []).flatMap(a => String(a).split('\n')).map(s => s.trim()).filter(Boolean).slice(0, 2);
+  const addrLines = b => { let a = [].concat(b.address || []).flatMap(a => String(a).split('\n')).map(s => s.trim()).filter(Boolean);
+    // the account keeps the office address on one line ("1200 Heights Blvd, Houston, TX 77008"): street, then city line, so it
+    // never runs past the brokerage panel (11/29)
+    if(a.length === 1 && a[0].includes(',')){ const i = a[0].indexOf(','); a = [a[0].slice(0, i).trim(), a[0].slice(i + 1).trim()]; }
+    return a.slice(0, 2); };
 
   C.html = (box, agent, brand, opts) => {
     addCss();

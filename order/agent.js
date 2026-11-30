@@ -27,6 +27,7 @@
     ['psprint', 'PsPrint'], ['wise-pelican', 'Wise Pelican'], ['xpress-docs', 'Xpress Docs']];
   const MAX_PHOTOS = 16, PHOTO_W = 900, ALL_PHOTOS = 60;
   // photo picker (brief preview-and-lookup-10-24): about 13 photos go in the package; the rest wait in the lower box
+  // (owner asked 11/29/2026 for 17; FXS-14 and Poster fold-overs crash past 13 photos, so it stays 13 until they are fixed)
   const PICK_CAP = 13;
   const PICK_FULL = 'You need to remove an active photo to pull in a new photo.';   // the owner's wording; don't change without asking
   const PICK_LABELS = {upper: 'In your package', lower: 'More listing photos'};     // draft wording
@@ -75,7 +76,10 @@
       ['dining', 'dining room, beamed ceiling'], ['sunroom', 'sunroom, French doors'], ['primary', 'primary bedroom'],
       ['primary-bath', 'primary bath, double vanity, glass shower'], ['bedroom-p2', 'bedroom two'], ['pool', 'fenced pool and pavilion'],
       ['barn-outside', 'barn and fenced paddock'], ['oaks', 'backyard, live oaks, acreage']]
-      .map(([f, c], n) => ({n, url: `/designs/samples/live-oak-bend/${f}.jpg`, desc: c})),
+      // the sample skips photo tagging: its front photo carries the house box tagging would give it (measured 11/29), so the
+      // whole-house crops (sign-in sheet, feedback card) frame the real house, not a guess
+      .map(([f, c], n) => Object.assign({n, url: `/designs/samples/live-oak-bend/${f}.jpg`, desc: c},
+        f === 'cover' ? {role: 'front', exterior: true, house: {left: 0.07, top: 0.24, right: 0.97, bottom: 0.56}} : {})),
     spares: [['family-2', 'family room, beams, fireplace'], ['bedroom3', 'bedroom three'], ['bedroom4', 'bedroom four'], ['bedroom5', 'bedroom five'],
       ['bath2', 'bath two'], ['bath3', 'bath three'], ['bath4', 'bath four, jetted tub'], ['closet', 'primary walk-in closet'], ['porch', 'front porch'],
       ['barn', 'barn stalls'], ['garage', 'detached three-car garage']]
@@ -709,7 +713,7 @@
       const houston = /^(har|matrix|zillow|realtor|redfin|trulia|homes|movoto)$/.test(l.source || '') || l.readFrom === 'har';
       lookup = {link, listing: Object.assign({}, l, {address: l.address, neighborhood: l.neighborhood || '', city: l.city || (houston ? 'Houston' : ''), state: houston ? 'Texas' : (l.state || ''), zip: l.zip || '',
         beds: l.beds, baths: l.baths, halfBaths: l.halfBaths || 0, sqft: l.sqft, yearBuilt: l.yearBuilt || l.year, stories: l.stories || null, description: l.description || ''}),
-        photos: keep.map(p => ({n: p.n, url: p.url, desc: p.desc || '', room: PT.roomKey(p.room || p.desc)})), upper: upper.map(p => p.url),
+        photos: keep.map(p => Object.assign({n: p.n, url: p.url, desc: p.desc || '', room: PT.roomKey(p.room || p.desc)}, p.house ? {role: p.role, exterior: p.exterior, house: p.house} : {})), upper: upper.map(p => p.url),
         floorPlan: {source: fp.source, files: fp.files, stories: fp.stories, active: false, art: null, asked: null}, moves: 0, id: lid, tags: {}};
       stepTo('done', 100, `Found ${lookup.listing.address}: ${keep.length} photos. Pick what you'd like below.`);
       $('#toGallery').disabled = false;
@@ -1032,11 +1036,16 @@
   function photoMap(ex, ids){
     const words = s => String(s || '').toLowerCase().match(/[a-z]+/g) || [], used = new Set(), out = {};
     const info = id => { const ph = pkg.photos[+String(id).slice(1)] || {}; return ' ' + words([ph.role, ph.room, ph.desc].join(' ')).join(' ') + ' '; };
-    for(const [eid, t] of Object.entries((ex && ex.photos) || {})){
+    // the photos the example's copy places come first, in the order it places them: an example lists 30-60 photos, a listing
+    // brings fewer, and every one past the last free photo took the first photo, so the cover and back showed it twice (11/29)
+    const txt = JSON.stringify([(ex && ex.copy) || {}, (ex && ex.companion) || {}]), at = eid => { const i = txt.indexOf('"' + eid + '"'); return i < 0 ? Infinity : i; };
+    const order = Object.entries((ex && ex.photos) || {}).sort((x, y) => at(x[0]) - at(y[0]));
+    let wrap = 0;
+    for(const [eid, t] of order){
       const key = words(String(t).split(',')[0]).filter(w => !/^(room|area|the|of|and|view|a|an)$/.test(w));
       const free = ids.filter(id => !used.has(id));
       const hit = (key.length && (free.find(id => key.every(w => info(id).includes(' ' + w))) || free.find(id => info(id).includes(' ' + key[0]))))
-        || free[0] || ids[0];
+        || free[0] || ids[wrap++ % ids.length];   // past the last free photo: go round again, never pile onto the first
       used.add(hit); out[eid] = hit;
     }
     return out;
@@ -1108,10 +1117,12 @@
   }
   async function dataFor(designId, final){
     const d = designs.find(x => x.id === designId) || {}, fs = await fontSpec(designId);
-    const arr = arrangement(pkg, designId), ids = arr.map(i => 'p' + i);
+    // the approved templates are built for at most 16 photos; a 17th broke eight fold-overs (11/29), so a piece gets the first 16
+    const arr = arrangement(pkg, designId).slice(0, MAX_PHOTOS), ids = arr.map(i => 'p' + i);
     const P = {};
     // w and h: the flyers size the hero from the photo's shape; without them the photo rows collapsed to slivers (11/14/2026)
-    arr.forEach(i => { const ph = pkg.photos[i]; P['p' + i] = Object.assign({src: photoUrlNow(ph.url), tags: [ph.desc || '', ph.note || ''].filter(Boolean).join(', '), role: ph.role, exterior: ph.exterior, house: ph.house, fullHouse: ph.house ? true : undefined}, photoSize.get(ph.url) || {}); });
+    arr.forEach(i => { const ph = pkg.photos[i]; P['p' + i] = Object.assign({src: photoUrlNow(ph.url), tags: [ph.desc || '', ph.note || ''].filter(Boolean).join(', '), role: ph.role, exterior: ph.exterior, house: ph.house, fullHouse: ph.house ? true : undefined,
+      box: ph.house ? [ph.house.left, ph.house.top, ph.house.right, ph.house.bottom] : undefined}, photoSize.get(ph.url) || {}); });   // FXS-09 and the print renderer read the outline as box [l, t, r, b] (11/29)
     // a template may name the sample house's photos itself (a default 'front' hero): each such name shows the package's
     // photo it maps to (the same match as the example copy)
     const exP = await example(designId);
@@ -1196,7 +1207,8 @@
         if('walls' in v || 'rooms' in v && 'w' in v) return null;   // the sample's drawn plan: never shown for another listing
         // a photo's own fields take its room; any other object is a section that collects the rooms placed in it
         const o = {}, g = {rooms: []};
-        if(typeof v.photo === 'string'){ o.photo = first ? ids[0] : rest[n++ % rest.length]; first = false; g.room = roomOf(o.photo); if(group) group.rooms.push(g.room); }
+        // a photo the example's match already placed keeps it (two hand-outs put one photo in two spots, 11/29)
+        if(typeof v.photo === 'string'){ o.photo = ids.includes(v.photo) ? v.photo : first ? ids[0] : rest[n++ % rest.length]; first = false; g.room = roomOf(o.photo); if(group) group.rooms.push(g.room); }
         for(const [k, x] of Object.entries(v)) if(k !== 'photo' || typeof x !== 'string') o[k] = walk(x, path.concat(k), g);
         // a section's kicker names the rooms in it (after its photos are placed)
         if(typeof o.kicker === 'string' && g.rooms.length) o.kicker = [...new Set(g.rooms.map(PT.heading))].slice(0, 2).join(' + ');
@@ -1209,7 +1221,9 @@
       const len = v.length, room = group && group.room;
       if(room && key === 'caption') return '';   // the heading sits over the copy; a caption would only repeat it
       if(room && /^(title|q|label|name)$/.test(key)) return PT.heading(room);
-      if(room && key === 'lead') return '';
+      // a lead written as the room's label with its size ("Kitchen, 8'1\" x 11'10\".", Logo Grid's photo labels) keeps the room's
+      // name; any other lead goes, since the heading already names the room (11/29: Logo Grid's labels came out empty)
+      if(room && key === 'lead') return /\d+'/.test(v) ? PT.heading(room) + '.' : '';
       if(room && /^(body|a|detail|notes)$/.test(key)) return PT.line(room, len, seed);
       const t = TEXT[key];
       // a short label stays; a short fact from the example's house (a size, "Never flooded", "New roof") never shows on this one,
