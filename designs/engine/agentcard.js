@@ -235,7 +235,7 @@
     const lo = card.querySelector('.cc-lab-over');
     if(lo && card.dataset.inline){ const ph = lo.nextElementSibling; lo.classList.remove('cc-lab-over');
       lo.style.cssText += `;display:inline;margin-right:6pt;vertical-align:1.5pt`; ph.style.marginTop = '0'; ph.prepend(lo); }
-    n.textContent = name; card.classList.remove('two-line'); if(web) web.style.display = ''; if(brkweb) brkweb.style.display = '';
+    n.textContent = name; card.classList.remove('two-line'); if(web) web.style.display = ''; if(brkweb) brkweb.style.display = ''; card.querySelectorAll('[data-slot="broker.address"]').forEach(e => e.style.display = '');
     const top0 = card.dataset.top0 ? +card.dataset.top0 : parseFloat(card.style.top); card.dataset.top0 = top0;
     card.style.top = top0 + 'pt'; card.style.height = card.dataset.h + 'pt';
 
@@ -283,6 +283,9 @@
     if(brkweb && panelOver()){ brkweb.style.display = 'none'; steps.push('brokerage web dropped'); }
     if(img && panelOver()){ let mh = parseFloat(img.style.maxHeight);
       while(panelOver() && mh > start * 0.85 + 1){ mh -= 1; img.style.maxHeight = mh + 'pt'; img.parentElement.style.height = mh + 'pt'; } }
+    // a short card (sign-in sheet, feedback card) whose office address still runs past the brokerage panel: the address goes,
+    // the logo and office phone stay (11/30: 42 designs' feedback cards overflowed with the two-line sample office address)
+    if(panelOver()){ const ads = [...card.querySelectorAll('[data-slot="broker.address"]')]; if(ads.length){ ads.forEach(e => e.style.display = 'none'); steps.push('brokerage address dropped'); } }
 
     // the name: shrink to the floor, then drop the website, then break at the hyphen (or first over last)
     const setSize = s => { n.style.fontSize = s + 'pt'; n.style.lineHeight = (s * 1.12) + 'pt'; };

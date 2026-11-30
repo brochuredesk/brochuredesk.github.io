@@ -1350,6 +1350,9 @@
         // a photo the example's match already placed keeps it (two hand-outs put one photo in two spots, 11/29)
         if(typeof v.photo === 'string'){ o.photo = ids.includes(v.photo) ? v.photo : first ? ids[0] : rest[n++ % rest.length]; first = false; g.room = roomOf(o.photo); if(group) group.rooms.push(g.room); }
         for(const [k, x] of Object.entries(v)) if(k !== 'photo' || typeof x !== 'string') o[k] = walk(x, path.concat(k), g);
+        // a photo whose lead was cleared and that has no title of its own: the lead names the room, since most templates build the
+        // photo's label from its lead (11/30: 270 empty photo labels on the rough drafts)
+        if(g.room && o.lead === '' && !['title', 'q', 'label', 'name'].some(k => typeof o[k] === 'string' && o[k])) o.lead = PT.heading(g.room) + '.';
         // a section's kicker names the rooms in it (after its photos are placed)
         if(typeof o.kicker === 'string' && g.rooms.length) o.kicker = [...new Set(g.rooms.map(PT.heading))].slice(0, 2).join(' + ');
         // sibling text slots (hl.1, hl.2 ...) don't show the same preview line either; a slot is never emptied (11/28)

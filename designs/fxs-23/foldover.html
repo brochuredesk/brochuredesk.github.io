@@ -149,7 +149,7 @@ window.brochureReady = (async function(){
   }
   // one physical space once: the same photo or the same room under another number never shows twice on the sheet
   { const ids = h => [...String(h).matchAll(/data-photo="([^"]+)"/g)].map(m => m[1]), seen = new Map();
-    Object.entries(panels).forEach(([pn, h]) => ids(h).forEach(id => { const k = SW.famOf(id).replace(/\d+[a-z]?$/, ''); if(seen.has(k) && !(L.stories == 1 && k === 'front')) issues.push({slot: 'spread.' + pn, kind: 'same-space-twice', detail: `${id} and ${seen.get(k)} show one space`}); else seen.set(k, id); })); }
+    Object.entries(panels).forEach(([pn, h]) => ids(h).forEach(id => { const k = /^p\d+$/.test(id) ? SW.famOf(id) : SW.famOf(id).replace(/\d+[a-z]?$/, ''); if(seen.has(k) && !(L.stories == 1 && k === 'front')) issues.push({slot: 'spread.' + pn, kind: 'same-space-twice', detail: `${id} and ${seen.get(k)} show one space`}); else seen.set(k, id); })); }
   document.getElementById('pages').innerHTML = html;
   await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
   SW.fill();
