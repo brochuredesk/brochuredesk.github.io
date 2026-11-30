@@ -1382,7 +1382,20 @@
       if(t === 'kicker') return isForeign(v) ? unforeign(v, key) : v;
       return PT.line(t, len, seed);
     }
-    return {copy: walk(ex.copy, ['copy']), companion: Object.assign({fineprint: FINE_PRINT}, walk(ex.companion || {}, ['companion'])), turn: seed};
+    // one preview line never shows twice anywhere in the copy: separate lists (Plan and Rooms' room notes, whose fitter keeps
+    // each list's shortest lines) and short label slots used to land on the same line (FB-16, 11/30)
+    const once = new Set();
+    const onceOver = v => {
+      if(Array.isArray(v)){
+        if(v.length && v.every(x => typeof x === 'string' || Array.isArray(x) && x.every(y => typeof y === 'string')) && v.some(x => PT.isPreview([].concat(x).join(' '))))
+          return PT.distinct(v, seed, true, once);
+        return v.map(onceOver);
+      }
+      if(v && typeof v === 'object'){ for(const k of Object.keys(v)) v[k] = onceOver(v[k]); return v; }
+      return typeof v === 'string' && PT.isPreview(v) ? PT.distinct([v], seed, true, once)[0] : v;
+    };
+    const copy = onceOver(walk(ex.copy, ['copy'])), companion = onceOver(Object.assign({fineprint: FINE_PRINT}, walk(ex.companion || {}, ['companion'])));
+    return {copy, companion, turn: seed};
   }
 
   // ---------- drawing a part into a sheet ----------

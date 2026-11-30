@@ -61,9 +61,10 @@
   // (lines the package hasn't shown first), about the same length. An entry with nothing new left is dropped, never repeated.
   // An entry can also be a set of variants of one sentence ([long, short], as Logo Grid's): each variant is kept clear of the
   // entries before it (not of its own siblings), and all its sentences count as seen for the entries after it.
-  PT.distinct = (arr, turn, keepAll) => {
+  // `shared` (optional): a set of lines already shown elsewhere in the same copy, kept clear of and added to (11/30)
+  PT.distinct = (arr, turn, keepAll, shared) => {
     if(!LIB || !Array.isArray(arr)) return arr;
-    const seen = new Set(), used = (turn && turn.used) || new Set(), pool = general();
+    const seen = shared || new Set(), used = (turn && turn.used) || new Set(), pool = general();
     const order = pool.filter(s => !used.has(s)).concat(pool.filter(s => used.has(s)));
     const fix = (t, before) => {   // t with no sentence from `before`; null when nothing new is left
       if(typeof t !== 'string' || !PT.isPreview(t)) return t;
@@ -102,16 +103,23 @@
     const faces = {}, faceOf = el => { const pg = el.closest('.page'), id = String((pg && pg.dataset.page) || 'page');
       return faces[/^(left|right|top|bottom|inside)/.test(id) ? 'inside' : /^(front|back|cover|outside)$/.test(id) ? 'outside' : id] ||= new Set(); };
     const genAll = general();
-    for(const el of doc.querySelectorAll('[data-slot]')){
-      if(el.children.length || !PT.isPreview(el.textContent)) continue;
-      const face = faceOf(el), out = [];
-      for(const x of sents(el.textContent)){
+    const dedupe = (text, face, tight) => { const out = [];   // tight: a swap is never longer, so a laid-out box can't overflow
+      for(const x of sents(text)){
+        if(!PT.isPreview(x)){ out.push(x); continue; }
         if(!face.has(x)){ out.push(x); face.add(x); continue; }
-        const alt = genAll.filter(y => !face.has(y) && !out.includes(y)).sort((p, q) => Math.abs(p.length - x.length) - Math.abs(q.length - x.length))[0];
+        const alt = genAll.filter(y => !face.has(y) && !out.includes(y) && (!tight || y.length <= x.length)).sort((p, q) => Math.abs(p.length - x.length) - Math.abs(q.length - x.length))[0];
         if(alt && Math.abs(alt.length - x.length) <= Math.max(12, x.length * 0.35)){ out.push(alt); face.add(alt); }
       }
-      if(!out.length){ const alt = genAll.find(y => !face.has(y)); out.push(alt || sents(el.textContent)[0]); if(alt) face.add(alt); }
-      el.textContent = out.join(' ');
+      if(!out.length){ const alt = genAll.find(y => !face.has(y)); out.push(alt || sents(text)[0]); if(alt) face.add(alt); }
+      return out.join(' '); };
+    for(const el of doc.querySelectorAll('[data-slot]')){
+      if(!PT.isPreview(el.textContent) || el.querySelector('[data-slot]')) continue;
+      const face = faceOf(el);
+      if(!el.children.length){ el.textContent = dedupe(el.textContent, face); continue; }
+      // a box with a bold lead or other markup (Plan and Rooms, FXS-09, 11/30): the same rule in each of its text runs
+      const w = doc.createTreeWalker(el, 4), runs = []; for(let n; (n = w.nextNode());) runs.push(n);
+      for(const n of runs){ const t = n.textContent, body = t.trim(); if(!body || !PT.isPreview(body)) continue;
+        n.textContent = t.match(/^\s*/)[0] + dedupe(body, face) + t.match(/\s*$/)[0]; }
     }
     for(const el of doc.querySelectorAll('[data-slot]')){
       if(el.children.length || !el.getClientRects().length || !PT.isPreview(el.textContent)) continue;   // hidden panels wait for their own frame
@@ -132,11 +140,25 @@
       }
       set(parts);
       if(over()){   // one long sentence in a small box: a shorter whole line first; cut at a word only if no whole line fits (11/28)
-        const fits = shortLines().concat(general()).filter((x, i, a) => a.indexOf(x) === i).sort((x, y) => (face.has(x) - face.has(y)) || y.length - x.length).find(x => (set([x]), !over()));   // the longest whole line that fits, one this face hasn't shown first
-        if(fits) continue;
+        // the longest whole line that fits and this face hasn't shown; none new fits: a new line cut at a word, never a repeat (11/30)
+        const pool = shortLines().concat(general()).filter((x, i, a) => a.indexOf(x) === i && !face.has(x));
+        const fits = pool.slice().sort((x, y) => y.length - x.length).find(x => (set([x]), !over()));
+        if(fits){ face.add(fits); continue; }
+        if(pool.length){ const x = pool.slice().sort((p, q) => p.length - q.length)[0]; set([x]); face.add(x); }
         while(over() && el.textContent.length > 12) el.textContent = el.textContent.replace(/\s+\S+$/, '');
         el.textContent = el.textContent.replace(/[\s,;:]+$/, '').replace(/([^.!?])$/, '$1.');
       }
+    }
+    // last sweep (11/30): growing a box can add a line another box on the face showed first; each face shown once more,
+    // in page order, keeps the first and swaps the rest for a line about as long, or drops it when the box has more
+    for(const k of Object.keys(faces)) faces[k] = new Set();
+    for(const el of doc.querySelectorAll('[data-slot]')){
+      if(!PT.isPreview(el.textContent) || el.querySelector('[data-slot]')) continue;
+      const face = faceOf(el);
+      if(!el.children.length){ el.textContent = dedupe(el.textContent, face, true); continue; }
+      const w = doc.createTreeWalker(el, 4), runs = []; for(let n; (n = w.nextNode());) runs.push(n);
+      for(const n of runs){ const t = n.textContent, body = t.trim(); if(!body || !PT.isPreview(body)) continue;
+        n.textContent = t.match(/^\s*/)[0] + dedupe(body, face, true) + t.match(/\s*$/)[0]; }
     }
   };
   PT.isPreview = text => {

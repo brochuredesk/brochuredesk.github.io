@@ -97,7 +97,9 @@ window.brochureReady = (async function(){
   const cardFor = id => { const w = ownCards[id]; return w && (w.s || []).length > 2 ? richer(w) : spareCap(id) || w; };
   const STRIP = (PL.strip || []).slice(0, 4);
   // marketing fix (11/7): the 1-story inside-left nook says the light once (the living-and-dining caption has it)
-  const leftCard = id => id === 'nook' && +L.stories === 1 ? Object.assign({}, cardFor(id), {lead: 'Breakfast nook.', s: ['Windows run along two walls, and the nook opens to the deck.'].concat((((D.companion||{}).roomLines||{}).nook||{}).all || []).filter(t => !/^Windows run along two walls\.?$/.test(t) && !/pantry|backyard/.test(t))}) : cardFor(id);
+  // only on the sample house whose copy has that line: another listing never gets the sample's nook sentence (11/30)
+  const leftCard = id => { const c = cardFor(id), own = c && (c.s || []).some(t => /^Windows run along two walls/.test(String([].concat(t)[0])));
+    return id === 'nook' && +L.stories === 1 && own ? Object.assign({}, c, {lead: 'Breakfast nook.', s: ['Windows run along two walls, and the nook opens to the deck.'].concat((((D.companion||{}).roomLines||{}).nook||{}).all || []).filter(t => !/^Windows run along two walls\.?$/.test(t) && !/pantry|backyard/.test(t))}) : c; };
   K.left = Object.assign({}, K.left, {photos: (PL.left || []).map(leftCard).filter(Boolean)});
   K.right = Object.assign({}, K.right, {rows: [(PL.right || []).map(cardFor).filter(Boolean)]});
   const bandBg = `<div class="bg-paper"></div><div class="bg-band"></div>`;
