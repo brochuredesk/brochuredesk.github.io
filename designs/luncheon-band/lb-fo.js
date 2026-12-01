@@ -347,7 +347,7 @@
     const BAND_Y = tall ? 572 : 420, BAND_H = tall ? 88 : 76, ZB = BAND_Y - 18;
     let leftW;
     if(hasPlan){ const pc = FO.planBox(D, X0 - 14, TOP + 4, ZB - TOP - 4 - 36, tall ? 300 : 352); h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; leftW = Math.round(parseFloat(/width:([\d.]+)pt/.exec(pc.html)[1])) - 14; }
-    else { leftW = 300; const c = FXS.cardFor(D, topId), ph = ZB - TOP - 4 - 25 - 4*13.5; h += FXS.captioned(D, c, X0, TOP + 4, leftW, ph, 4, 'back.top', {fs: 10, lh: 13.5, min: 3}); }
+    else { leftW = 300; const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]), ph = ZB - TOP - 4 - 25 - 4*13.5; h += FXS.captioned(D, c, X0, TOP + 4, leftW, ph, 4, 'back.top', {fs: 10, lh: 13.5, min: 3}); }
     const BX = KB.boxes || {}, SF = FXS.sellingFacts(D), c1 = ((BX.inside && BX.inside.items) || SF.inside.filter(t => !/^Built in|story|bedrooms|square feet/i.test(t))).slice(0, 6), c2 = ((BX.outside && BX.outside.items) || SF.outside).slice(0, 6), t1 = (BX.inside && BX.inside.title) || 'New and updated';
     const used = FO.cards(D, [topId].filter(Boolean).concat(rowIds));
     const stem = w => w.replace(/^hardwood$/, 'wood').replace(/s$/, ''), saysBox = a => [...c1, ...c2].some(t => { const bw = (String(t).toLowerCase().match(/[a-z0-9'-]+/g) || []).filter(w => !['new','a','the','and','of','with'].includes(w)).map(stem), xw = new Set((String(a).toLowerCase().match(/[a-z0-9'-]+/g) || []).map(stem)); return bw.length > 0 && bw.every(w => xw.has(w)); });

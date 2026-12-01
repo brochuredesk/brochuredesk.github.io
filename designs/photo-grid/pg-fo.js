@@ -414,7 +414,7 @@
       top = ay + AH; }
     else { const leftW = pc ? pc.w : 330, px = flyer ? X1 - leftW : X0, ax = flyer ? X0 : X0 + leftW + G, aw = CW - leftW - G;
       if(pc){ pc = FO.planBox(D, px, TOP, TH, 340); h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; top = pc.bottom; }
-      else { const c = FXS.cardFor(D, topId); h += FO.print(D, c, px, TOP, leftW, TH, 3, 'back.top', {fs: 10.5, lh: 14}); top = TOP + TH; }
+      else { const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]); h += FO.print(D, c, px, TOP, leftW, TH, 3, 'back.top', {fs: 10.5, lh: 14}); top = TOP + TH; }
       h += aboutTile(D, ax, TOP, aw, top - TOP, hd, list, pool); }
     const y0 = top + G;
     if(flyer){

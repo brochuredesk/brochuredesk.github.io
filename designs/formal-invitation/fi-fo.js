@@ -340,7 +340,7 @@
     if(hasPlan){ let pc = FO.planBox(D, R0, TOP, flyer ? 202 : 296, 300, 200);
       if(pc.natural > 300){ mode = (!flyer && pc.natural > 600) ? 'full' : 'card'; pc = mode === 'full' ? FO.planBox(D, R0, TOP, 228, R0 - L0, R0 - L0) : FO.planBox(D, R0, TOP, flyer ? 226 : 318, 350, 300); }
       h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; aBot = pc.bottom; rw = pc.w; rx = R0 - rw; }
-    else { rw = 300; rx = R0 - rw; const ph = flyer ? 158 : 236, c = FXS.cardFor(D, topId); h += pcap(c, rx, rw, TOP, ph, 'back.top'); aBot = TOP + ph + 25 + 3*14; }
+    else { rw = 300; rx = R0 - rw; const ph = flyer ? 158 : 236, c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]); h += pcap(c, rx, rw, TOP, ph, 'back.top'); aBot = TOP + ph + 25 + 3*14; }
     const lw = rx - 20 - L0, y0 = aBot + 20, BH = BEND - y0;
     if(mode === 'side') h += aboutBlock(L0, lw, TOP, aBot).html;
     if(mode === 'card') t += FO.backCard(t1, c1, c2, L0, TOP, lw, aBot - TOP);

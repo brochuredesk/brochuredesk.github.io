@@ -410,7 +410,7 @@
       const BB = 512, BE = FO.CARD_Y - 14, TOPB = BB - 18;
       let pw = 300, planB = TOP;
       if(hasPlan){ const TH = Math.min(320, TOPB - 14 - 120 - 25 - 3*13.5 - TOP - 48); /* the plan card adds its note under the drawing (up to 48 pt) */ pw = Math.round(parseFloat(/width:([\d.]+)pt/.exec(FO.planBox(D, 0, TOP, TH, 330).html)[1])); const pc = FO.planBox(D, R0 - pw, TOP, TH, 330); h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; planB = pc.bottom; }
-      else { const c = FXS.cardFor(D, topId); h += FXS.captioned(D, c, R0 - pw, TOP, pw, 168, 3, 'back.top', {fs: 10.25, lh: 13.5, min: 3}); planB = TOP + 168 + 25 + 3*13.5; }
+      else { const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]); h += FXS.captioned(D, c, R0 - pw, TOP, pw, 168, 3, 'back.top', {fs: 10.25, lh: 13.5, min: 3}); planB = TOP + 168 + 25 + 3*13.5; }
       const RW = Math.max(pw, 280), RX = R0 - RW, LW = Math.min(R0 - pw, RX) - 24 - L0;
       const py = planB + 14, ph = TOPB - py - 25 - 3*13.5; if(ph < 100) issues.push({slot: 'back.photo1', kind: 'overlap', detail: 'the outdoor photo has under 100 pt under the plan'});
       h += FXS.captioned(D, rowCards[0], RX, py, RW, ph, 3, 'back.photo1', {fs: 10.25, lh: 13.5, min: 3});
@@ -431,7 +431,7 @@
       const TH = Math.min(236, (P.flyerTH || 300) - 10), PB0 = TOP + TH + 12;
       let b = '', pw = 300, bandB = PB0;
       if(hasPlan){ pw = Math.round(parseFloat(/width:([\d.]+)pt/.exec(FO.planBox(D, 0, TOP, TH, 360).html)[1])); const pc = FO.planBox(D, R0 - pw, TOP, TH, 360); b += pc.html.replace('class="card"', 'class="card" data-paper="1"'); issues.push(...pc.issues); window.planIssues = pc.issues; bandB = Math.max(bandB, pc.bottom + 14); }
-      else { const c = FXS.cardFor(D, topId); b += FXS.captioned(D, c, R0 - pw, TOP, pw, 180, 3, 'back.top', {fs: 10.5, lh: 13.5, min: 3}); bandB = TOP + 180 + 25 + 3*13.5 + 14; }
+      else { const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]); b += FXS.captioned(D, c, R0 - pw, TOP, pw, 180, 3, 'back.top', {fs: 10.5, lh: 13.5, min: 3}); bandB = TOP + 180 + 25 + 3*13.5 + 14; }
       const LW = R0 - pw - 22 - L0, AH = FO.addrHead((D.listing || {}).address, L0 - 1, TOP - 4, LW, 32, 20, 'back.head');
       b += AH.html.replace(/class="ep-hl ac" style="/g, 'class="ep-hl ac" style="color:var(--ep-box-line);');
       const ky = AH.y + 12; b += FO.kick('Room by room', L0, ky, 'back.about.title');

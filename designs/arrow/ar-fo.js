@@ -401,7 +401,7 @@
         h += FO.full(FO.wu(keep(f2.concat(f1)), ax, AY, aw, n*lh + 0.01, 'back.about', 11, lh, 'body')).replace('data-slot="back.about"', `data-slot="back.about"${aw < 240 ? ' data-rag="1"' : ''} data-span="${(aEnd - AY).toFixed(2)}"${P.pool ? ` data-pool="${P.pool}"` : ''}`);
       }
     } else {   // the big outdoor photo in the arrow, its caption under it at full width
-      const c = FXS.cardFor(D, topId), AH = P.arBackAH || 250, aw = Math.round((R0 - L0)*0.62), cx = L0 + aw + 28, cw2 = R0 - cx, clh = 15, nl = Math.floor((AH - 23)/clh);
+      const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]), AH = P.arBackAH || 250, aw = Math.round((R0 - L0)*0.62), cx = L0 + aw + 28, cw2 = R0 - cx, clh = 15, nl = Math.floor((AH - 23)/clh);
       h += AR.arrow(D, topId, L0, AY, aw, AH, 'back.top', {d: 40});
       h += `<div data-csnug="${AY}|${AH}" style="display:none"></div>` + FO.heroCap(D, c, cx, AY, cw2, nl, 'back.topcap', {lh: clh, fs: 11}).replace(/data-try="[^"]*"/, `data-try="${Array.from({length: Math.max(1, nl - 2)}, (_, i) => nl - i).join(',')}"`).replace('data-slot="back.topcap"', 'data-slot="back.topcap" data-rag="1"'); aEnd = AY + AH + 12;
     }

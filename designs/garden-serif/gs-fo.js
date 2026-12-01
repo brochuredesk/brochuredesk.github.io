@@ -586,7 +586,7 @@
         h += FO.roomTableHtml(RT, X1 - tw, pc.bottom + 10, tw, tH2, nc);
         if(wide) wuB = pc.bottom;   // the full-width table: the write-up ends level with the plan's foot
         colX = X0; colW = X1 - pw - 22 - X0; } }
-    else { const c = FXS.cardFor(D, topId), pw = 288, tph = ZB - TOP - 8 - 3*13; h += FO.capT(D, c, X1 - pw, TOP, pw, tph, 3, 'back.top', {fs: 10, lh: 13, min: 3}); colX = X0; colW = X1 - pw - 22 - X0; }
+    else { const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]), pw = 288, tph = ZB - TOP - 8 - 3*13; h += FO.capT(D, c, X1 - pw, TOP, pw, tph, 3, 'back.top', {fs: 10, lh: 13, min: 3}); colX = X0; colW = X1 - pw - 22 - X0; }
     // the row of captioned photos
     { const g = 16, pw = (CW - (n - 1)*g)/n; rowCards.forEach((c, i) => { h += FO.capT(D, c, X0 + i*(pw + g), RY, pw, RH, CL, 'back.photo' + i, {fs: n > 2 ? 9.25 : 10, lh: clh, min: 3}); }); }
     // the column: eyebrow, headline, short champagne rule, the write-up filling to the plan's foot

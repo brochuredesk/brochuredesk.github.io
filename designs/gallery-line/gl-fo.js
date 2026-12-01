@@ -406,7 +406,7 @@
     const BX0 = KB.boxes || {}, SF0 = FXS.sellingFacts(D), n1 = ((BX0.inside && BX0.inside.items) || SF0.inside.filter(t => !/^Built in|story|bedrooms|square feet/i.test(t))).slice(0, 5).length, n2 = ((BX0.outside && BX0.outside.items) || SF0.outside).slice(0, 5).length, LT0 = FO.CARD_Y - 20 - (22 + Math.max(n1, n2, 3)*22);
     const TH = flyer ? Math.min((P.flyerTH || 300) - 10, LT0 - 18 - 67.5 - 112 - 32 - TOP - 36) : 282;
     if(hasPlan){ const pc = FO.planBox(D, L0, TOP, TH, 336); h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; top = pc.bottom; leftW = Math.round(parseFloat(/width:([\d.]+)pt/.exec(pc.html)[1])); }
-    else { leftW = 330; const c = FXS.cardFor(D, topId); h += FXS.captioned(D, c, L0, TOP, leftW, 200, 3, 'back.top', {fs: 11, lh: 14, min: 3}); top = TOP + 200 + 25 + 3*14; }
+    else { leftW = 330; const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]); h += FXS.captioned(D, c, L0, TOP, leftW, 200, 3, 'back.top', {fs: 11, lh: 14, min: 3}); top = TOP + 200 + 25 + 3*14; }
     const nx = L0 + leftW + 26, nw = R0 - nx, nh = 22 + 3*46;
     if(flyer && (K.roomLists || []).length) h += FO.roomCol(D, K.roomLists, nx, TOP, nw, top - TOP);   // owner 11/16 (Book 3 p5): the rooms floor by floor with their sizes, Nearby smaller under them
     else h += nearRows(D, nx, TOP + Math.max(0, (top - TOP - nh)/2), nw, {rowH: 46, d: 24, p: 8.6, stack: true, top: 22});

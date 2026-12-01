@@ -186,7 +186,7 @@
       // re-place the plan card at the right edge of the wide column (FO.planBox drew it at WX): redraw there
       const pc2 = px === WX ? pc : FO.planBox(D, px, TOP, TH, WW); issues.push(...pc2.issues); window.planIssues = pc2.issues; top = pc2.bottom;
       h += AS.blk(px, TOP, cw, top - TOP, OFF) + pc2.html + AS.tri(px, TOP, TRI); PXL = px; }
-    else { const c = FXS.cardFor(D, topId), ph = TH - OFF - 24 - 3*15.5; h += FO.capBlk(D, c, WX, TOP, WW - OFF, ph, 'back.top', {fs: 11.5, lh: 15.5}) + AS.tri(WX, TOP, TRI); top = TOP + TH; }
+    else { const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]), ph = TH - OFF - 24 - 3*15.5; h += FO.capBlk(D, c, WX, TOP, WW - OFF, ph, 'back.top', {fs: 11.5, lh: 15.5}) + AS.tri(WX, TOP, TRI); top = TOP + TH; }
     // the narrow column: eyebrow, stacked title, the write-up down to the plan's foot
     const used = FO.cards(D, [topId, footId].filter(Boolean));
     const stem = w => w.replace(/^hardwood$/, 'wood').replace(/s$/, ''), saysBox = a => [...c1, ...c2].some(t => { const bw = (String(t).toLowerCase().match(/[a-z0-9'-]+/g) || []).filter(w => !['new','a','the','and','of','with'].includes(w)).map(stem), xw = new Set((String(a).toLowerCase().match(/[a-z0-9'-]+/g) || []).map(stem)); return bw.length > 0 && bw.every(w => xw.has(w)); });

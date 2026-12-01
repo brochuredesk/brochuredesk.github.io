@@ -363,7 +363,7 @@
     const BX = KB.boxes || {}, SF = FXS.sellingFacts(D), c1 = ((BX.inside && BX.inside.items) || SF.inside.filter(t => !/^Built in|story|bedrooms|square feet/i.test(t))).slice(0, 6), c2 = ((BX.outside && BX.outside.items) || SF.outside).slice(0, 6), t1 = (BX.inside && BX.inside.title) || 'New and updated';
     if(!hasPlan){   // the big outdoor photo: as tall as leaves the row under it a full-size photo
       const nb0 = Math.max(Math.min(c1.length, 5), Math.min(c2.length, 5), 3), room = FO.CARD_Y - 14 - (16 + 20 + nb0*22 + 12) - 14 - (25 + 3*13.5) - 18 - (25 + 3*14) - TOP, tph = Math.max(150, Math.min(214, room - 122));
-      leftW = Math.round(336*Math.max(0.86, tph/214)); const c = FXS.cardFor(D, topId); h += FXS.captioned(D, c, L0, TOP, leftW, tph, 3, 'back.top', {fs: 11, lh: 14, min: 3}); top = TOP + tph + 25 + 3*14; }
+      leftW = Math.round(336*Math.max(0.86, tph/214)); const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]); h += FXS.captioned(D, c, L0, TOP, leftW, tph, 3, 'back.top', {fs: 11, lh: 14, min: 3}); top = TOP + tph + 25 + 3*14; }
     const used = FO.cards(D, [topId].filter(Boolean).concat(rowIds));
     const stem = w => w.replace(/^hardwood$/, 'wood').replace(/s$/, ''), saysBox = a => [...c1, ...c2].some(t => { const bw = (String(t).toLowerCase().match(/[a-z0-9'-]+/g) || []).filter(w => !['new','a','the','and','of','with'].includes(w)).map(stem), xw = new Set((String(a).toLowerCase().match(/[a-z0-9'-]+/g) || []).map(stem)); return bw.length > 0 && bw.every(w => xw.has(w)); });
     const keep = list => { const k = list.filter(x => ![].concat(x).some(saysBox) && !used.some(c => (c.s || []).some(s => [].concat(s).some(b => [].concat(x).some(a => SW.sameFact(a, b)))))); return k.length >= 3 ? k : list; };

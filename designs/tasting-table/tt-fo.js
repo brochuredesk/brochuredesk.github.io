@@ -349,7 +349,7 @@
     if(hasPlan){ const pc = FO.planBox(D, X1, PTOP, TH, tall ? 300 : flyer ? 360 : 340); h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; top = pc.bottom; rx = pc.x; }
     const BX = KB.boxes || {}, SF = FXS.sellingFacts(D), c1 = ((BX.inside && BX.inside.items) || SF.inside.filter(t => !/^Built in|story|bedrooms|square feet/i.test(t))).slice(0, 6), c2 = ((BX.outside && BX.outside.items) || SF.outside).slice(0, 6), t1 = (BX.inside && BX.inside.title) || 'New and updated';
     if(!hasPlan){ const nb0 = Math.max(Math.min(c1.length, 5), Math.min(c2.length, 5), 3), room = FO.CARD_Y - 30 - (16 + 22 + nb0*22 + 16) - 20 - (27 + 3*13.5) - 22 - (27 + 3*14) - PTOP, tph = Math.max(170, Math.min(236, room - 100));
-      const pw = 300; rx = X1 - pw; const c = FXS.cardFor(D, topId);
+      const pw = 300; rx = X1 - pw; const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]);
       h += `<div class="tt-plate" style="left:${rx - FO.PLATE}pt;top:${PTOP - FO.PLATE}pt;width:${pw + 2*FO.PLATE}pt;height:${tph + 2*FO.PLATE}pt"></div>` + FXS.captioned(D, c, rx, PTOP, pw, tph, 3, 'back.top', {fs: 10.5, lh: 14, min: 3}); top = PTOP + tph + 27 + 3*14; }
     const used = FO.cards(D, [topId].filter(Boolean).concat(rowIds));
     const stem = w => w.replace(/^hardwood$/, 'wood').replace(/s$/, ''), saysBox = a => [...c1, ...c2].some(t => { const bw = (String(t).toLowerCase().match(/[a-z0-9'-]+/g) || []).filter(w => !['new','a','the','and','of','with'].includes(w)).map(stem), xw = new Set((String(a).toLowerCase().match(/[a-z0-9'-]+/g) || []).map(stem)); return bw.length > 0 && bw.every(w => xw.has(w)); });

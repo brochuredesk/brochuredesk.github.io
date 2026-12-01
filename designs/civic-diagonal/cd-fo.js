@@ -515,7 +515,7 @@
     const BX0 = KB.boxes || {}, SF0 = FXS.sellingFacts(D), n1 = Math.min(4, ((BX0.inside && BX0.inside.items) || SF0.inside).length), n2 = Math.min(4, ((BX0.outside && BX0.outside.items) || SF0.outside).length);
     const RB0 = FO.CARD_Y - 26 - 12 - 48 - 16, listH = 2*19 + 10 + (n1 + n2)*18 + 26, maxBot = SXv => RB0 - listH - FO.GAP - 18 - CD.S*(SXv - X0);
     if(hasPlan){ const mw = tall ? 250 : 300, p0 = FO.planBox(D, 0, TOP, tall ? 300 : 262, mw), TH = Math.min(tall ? 300 : 262, maxBot(R0 - p0.w - 22) - TOP - 36); const p1 = FO.planBox(D, 0, TOP, TH, mw); rx = R0 - p1.w; const pc = FO.planBox(D, rx, TOP, TH, mw); rw = pc.w; h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; rBot = pc.bottom; }
-    else { rw = 290; rx = R0 - rw; const c = FXS.cardFor(D, topId), ph = 168; h += FXS.captioned(D, c, rx, TOP, rw, ph, 3, 'back.top', {fs: 10.25, lh: 13.5, min: 3}); rBot = TOP + ph + 25 + 3*13.5; }
+    else { rw = 290; rx = R0 - rw; const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]), ph = 168; h += FXS.captioned(D, c, rx, TOP, rw, ph, 3, 'back.top', {fs: 10.25, lh: 13.5, min: 3}); rBot = TOP + ph + 25 + 3*13.5; }
     // the slab: from the left bleed to 22 pt short of the plan; its foot on the slant, low enough under the write-up at the slab's right end
     const SX = rx - 22, ax = X0, aw = SX - 24 - ax;
     const kickT = +(D.listing || {}).stories > 1 ? 'Floor by floor' : 'Room by room', ht = String((hasPlan ? (KB.plan || {}).title : (KB.noplan || {}).title) || '').replace(/\.$/, '').toUpperCase();

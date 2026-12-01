@@ -1127,7 +1127,14 @@
     // the photos the example's copy places come first, in the order it places them: an example lists 30-60 photos, a listing
     // brings fewer, and every one past the last free photo took the first photo, so the cover and back showed it twice (11/29)
     const txt = JSON.stringify([(ex && ex.copy) || {}, (ex && ex.companion) || {}]), at = eid => { const i = txt.indexOf('"' + eid + '"'); return i < 0 ? Infinity : i; };
-    const order = Object.entries((ex && ex.photos) || {}).sort((x, y) => at(x[0]) - at(y[0]));
+    // the fold-over's own photo spots come first, then the flyer's, postcards', no-plan and room-list names: an example names
+    // more photos than a listing brings, and the fold-over's later spots went round to photos it already showed (11/30)
+    const rank = {}, side = /^(pc|flyer|companion|allow|spaces|noplan|photosnoplan|backnoplan|flyer\w*)$/i;
+    const walk = (v, r) => { if(typeof v === 'string'){ if(ex.photos[v] && !(rank[v] <= r)) rank[v] = r; }
+      else if(Array.isArray(v)) v.forEach(x => walk(x, r)); else if(v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, r || (side.test(k) ? 1 : 0))); };
+    if(ex && ex.photos){ walk((ex && ex.copy) || {}, 0); walk((ex && ex.companion) || {}, 1); }
+    const rk = eid => rank[eid] == null ? 2 : rank[eid];
+    const order = Object.entries((ex && ex.photos) || {}).sort((x, y) => rk(x[0]) - rk(y[0]) || at(x[0]) - at(y[0]));
     let wrap = 0;
     for(const [eid, t] of order){
       const key = words(String(t).split(',')[0]).filter(w => !/^(room|area|the|of|and|view|a|an)$/.test(w));
@@ -1289,8 +1296,9 @@
     // Places from the example's neighborhood (its parks, cafes, "Around the East End") never show on another listing (FB-16,
     // 11/29): a row of nearby places shows what kind of place goes there, and the distance waits for the writer.
     // Draft wording, not yet the owner's.
-    const PLACE_FILL = ['Nearest park', 'Closest grocery', 'Coffee nearby', 'Nearest school', 'Closest freeway', 'Dining nearby', 'Shopping nearby', 'Nearest hospital'];
+    const PLACE_FILL = ['Nearest park', 'Closest grocery', 'Coffee nearby', 'Nearest library', 'Closest freeway', 'Dining nearby', 'Shopping nearby', 'Nearest hospital'];
     const PLACE_MILES = 'Miles away';
+    const PLACE_SHORT = ['Park', 'Grocery', 'Coffee', 'Library', 'Freeway', 'Dining', 'Shopping', 'Hospital'];   // for a short name slot
     const PLACEARR = /^(places|nearby\d*|near|around|rows|spots)$/, PLACENAME = /^(n|place|name|p|label|t|title)$/, PLACEDIST = /^(d|dist|miles|mi|time|note)$/;
     const DISTANCE = /^\s*\d+(\.\d+)?\s*(mi|miles|min|minutes)\b/i;
     const hood = L.neighborhood || L.city || '';
@@ -1314,8 +1322,10 @@
       for(const [k, val] of Object.entries(x)){
         if(typeof val !== 'string'){ o[k] = walk(val, path.concat(k), group); continue; }
         // a row that keeps the unit apart ({d: '0.3', u: 'miles'}) shows a dash for the number, then its own unit
-        if(DISTANCE.test(val) || PLACEDIST.test(k) && val.length < 16) o[k] = 'u' in x && k === 'd' ? '—' : PLACE_MILES;
-        else if(PLACENAME.test(k) && val.length < 40) o[k] = PLACE_FILL[placeAt++ % PLACE_FILL.length];
+        // a short distance ("0.4 mi", "5 min") keeps its unit and its width: "Miles away" ran out of those slots (11/30)
+        if(DISTANCE.test(val) || PLACEDIST.test(k) && val.length < 16) o[k] = 'u' in x && k === 'd' ? '—'
+          : val.length < 10 && /\b(mi|miles|min|minutes)\b/i.test(val) ? val.replace(/\d+(\.\d+)?/, '—') : PLACE_MILES;
+        else if(PLACENAME.test(k) && val.length < 40){ const i = placeAt++ % PLACE_FILL.length; o[k] = val.length < 12 ? PLACE_SHORT[i] : PLACE_FILL[i]; }
         else if(val.length >= 24) o[k] = PT.line('location', val.length, seed);
         else o[k] = isForeign(val) ? unforeign(val, k) : val;
       }
@@ -1725,8 +1735,10 @@
     const logos = Object.fromEntries(['black', 'gold', 'white', 'forest', 'color', 'gold-on-dark'].map(k => [k, `/designs/samples/any-brokerage/AnyBrokerage_${k}.png`]));
     // the agent's brand kit when saved (a brokerage switch rebrands these sets the same way); else the sample brand
     const kit = kitOverride !== undefined ? kitOverride : brandKit();
-    const brand = kit && kit.logo ? {brokerage: kit.brokerage, address: kit.officeAddress || '', logo: kit.logo, logoKnockout: kit.logoOnDark || null, logos: {}}
-      : {brokerage: 'Any Brokerage', address: '1200 Heights Blvd, Houston, TX 77008', sample: true, logo: logos.black, logoKnockout: logos.white, logos};
+    // a one-line office address splits after the street, as the print files carry it: the 6 x 11 backs' return address box is narrow (11/30)
+    const twoLine = a => !a || /\n/.test(a) ? a : String(a).replace(/,\s*/, '\n');
+    const brand = kit && kit.logo ? {brokerage: kit.brokerage, address: twoLine(kit.officeAddress || ''), logo: kit.logo, logoKnockout: kit.logoOnDark || null, logos: {}}
+      : {brokerage: 'Any Brokerage', address: '1200 Heights Blvd\nHouston, TX 77008', sample: true, logo: logos.black, logoKnockout: logos.white, logos};
     return {template: LIB, sample: true, fontBase: '/fonts/pool/', agent, listing: pkg.listing, photos: P, photoOrder: order, mailVendor: null,
       brand,
       companion: {justListed: s.copy || {}, justSold: libSold(s.sold)}};

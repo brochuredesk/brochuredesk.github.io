@@ -79,6 +79,9 @@
   const shrink = () => document.querySelectorAll('[data-shrink]').forEach(el => {
     const floor = +el.dataset.shrink; let s = parseFloat(el.style.fontSize);
     while(el.scrollWidth > el.clientWidth + 1 && s > floor){ s = Math.max(floor, s - 0.5); el.style.fontSize = s + 'pt'; el.style.lineHeight = s * 1.2 + 'pt'; }
+    // a spaced-capitals line (a city and ZIP) still too long at its floor: the letter spacing tightens, never under 0.2 pt (11/30: sign-in place lines)
+    if(el.scrollWidth > el.clientWidth + 1 && !/^q\./.test(el.dataset.slot || '')){ let ls = parseFloat(getComputedStyle(el).letterSpacing) || 0;
+      while(el.scrollWidth > el.clientWidth + 1 && ls > 0.27){ ls = Math.max(0.2*96/72, ls - 0.4); el.style.letterSpacing = ls + 'px'; } }
     // an agent's own feedback question (owner 11/2) that is still too long at the floor drops the capitals and wide spacing
     if(el.scrollWidth > el.clientWidth + 1 && /^q\./.test(el.dataset.slot || '')) el.dataset.relax = '1';
   });

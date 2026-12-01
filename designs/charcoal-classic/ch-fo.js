@@ -374,7 +374,7 @@
     const ZB = BT - 24;   // the top zone ends here
     const wide = hasPlan && (D.plan.levels || []).length >= 3;   // three or four floors: the plan takes the whole top zone; the lists move under the band beside the write-up
     if(hasPlan){ const pc = FO.planBox(D, L0, TOP, ZB - TOP, wide ? CW : 330); h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; leftW = Math.round(parseFloat(/width:([\d.]+)pt/.exec(pc.html)[1])); }
-    else { const c = FXS.cardFor(D, topId), tph = ZB - TOP - 10 - 3*13.5; leftW = 300; h += FO.capT(D, c, -9, -9, leftW + 9 + L0, tph + TOP + 9, 3, 'back.top', {tx: 22, tw: leftW + L0 - 22, fs: 10.5, lh: 13.5, min: 3}); }
+    else { const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]), tph = ZB - TOP - 10 - 3*13.5; leftW = 300; h += FO.capT(D, c, -9, -9, leftW + 9 + L0, tph + TOP + 9, 3, 'back.top', {tx: 22, tw: leftW + L0 - 22, fs: 10.5, lh: 13.5, min: 3}); }
     const BX = KB.boxes || {}, SF = FXS.sellingFacts(D), c1 = ((BX.inside && BX.inside.items) || SF.inside.filter(t => !/^Built in|story|bedrooms|square feet/i.test(t))).slice(0, 6), c2 = ((BX.outside && BX.outside.items) || SF.outside).slice(0, 6), t1 = (BX.inside && BX.inside.title) || 'New and updated';
     const used = FO.cards(D, [topId].filter(Boolean).concat(rowIds));
     const stem = w => w.replace(/^hardwood$/, 'wood').replace(/s$/, ''), saysBox = a => [...c1, ...c2].some(t => { const bw = (String(t).toLowerCase().match(/[a-z0-9'-]+/g) || []).filter(w => !['new','a','the','and','of','with'].includes(w)).map(stem), xw = new Set((String(a).toLowerCase().match(/[a-z0-9'-]+/g) || []).map(stem)); return bw.length > 0 && bw.every(w => xw.has(w)); });

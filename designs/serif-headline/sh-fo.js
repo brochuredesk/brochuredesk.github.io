@@ -470,7 +470,7 @@
     const ZT = y, ZH = ZB - ZT; let pw = 300, py = ZT, pbh = ZH;
     if(hasPlan){ const PM = (D.plan.levels || []).length >= 3 ? 320 : 300, pc0 = FO.planBox(D, X0, ZT, ZH - 36, PM); pw = Math.round(parseFloat(/width:([\d.]+)pt/.exec(pc0.html)[1])); pbh = pc0.bottom - ZT; py = ZT + Math.max(0, (ZH - pbh)/2); const pc = FO.planBox(D, MID - pw/2, py, ZH - 36, PM);
       h += pc.html; issues.push(...pc.issues); window.planIssues = pc.issues; }
-    else { const c = FXS.cardFor(D, topId); pw = 300; t += FO.capT(D, c, MID - pw/2, ZT, pw, ZH - 8 - 3*13, 3, 'back.top', {fs: 10, lh: 13, min: 3}); }
+    else { const c = (FXS.cardFor(D, topId) || FXS.cards(D, [])[0]); pw = 300; t += FO.capT(D, c, MID - pw/2, ZT, pw, ZH - 8 - 3*13, 3, 'back.top', {fs: 10, lh: 13, min: 3}); }
     // the zone is as tall as its tallest part (the plan box, or the facts and distances columns); the row of photos grows up into the rest
     { const need = Math.max(hasPlan ? pbh : ZH, 196); if(need < ZH - 4){ const d = ZH - need; ZB = ZT + need; RY = ZB + 16; RH = RH0 + d; SEAM = RY + 44; if(hasPlan) h = h.replace(/top:([\d.]+)pt/g, (m, v) => Math.abs(+v - py) < 0.6 || +v > py ? `top:${(+v - (py - ZT - (need - pbh)/2)).toFixed(2)}pt` : m); } }
     const ZH2 = ZB - ZT, FW = (CW - pw)/2 - 18, fx0 = X0, fx1 = X1 - FW;
