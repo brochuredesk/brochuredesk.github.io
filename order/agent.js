@@ -1409,6 +1409,7 @@
   }
 
   // ---------- drawing a part into a sheet ----------
+  const GONE = {};   // a design frame removed before it finished loading
   const SLOT = '<script id="brochure-data" type="application/json">{}</' + 'script>';
   function srcdoc(designId, html, data, panel, keepBg, fold){
     const hide = panel ? `.page:not([data-page="${panel}"]){display:none!important}` : '';
@@ -1468,11 +1469,14 @@
       if(!fr){ fr = document.createElement('iframe'); fr.setAttribute('scrolling', 'no'); fr.tabIndex = -1; s.appendChild(fr); ro.observe(s); }
       fr.title = pt.label;
       fr.onload = () => { const w = fr.contentWindow;
-        Promise.resolve(w.brochureReady).then(() => fr.contentDocument.fonts ? fr.contentDocument.fonts.ready : 0)
-          .then(() => addressFit(fr)).then(() => { if(d.preview){ PT.fitPreview(fr.contentDocument, data.lineTurn); PT.watch(fr.contentDocument); }
+        // a sheet that turned "Coming soon" or was redrawn mid-load drops its frame: stop quietly, nothing left to finish (12/1)
+        const here = () => { if(!fr.isConnected || !fr.contentDocument) throw GONE; };
+        Promise.resolve(w.brochureReady).then(() => { here(); return fr.contentDocument.fonts ? fr.contentDocument.fonts.ready : 0; })
+          .then(() => { here(); return addressFit(fr); }).then(() => { if(d.preview){ PT.fitPreview(fr.contentDocument, data.lineTurn); PT.watch(fr.contentDocument); }
             // the fold-over's background and plan box colors, over the design's own (pieces.json); text flips by contrast
             if(pt.piece.kind === 'foldover' && d.colors && w.FoldColors) w.FoldColors.apply(Object.assign({}, d.colors, {planBox: undefined}), pt.piece.colors || {});
-            return planBox(fr, d); }).then(() => { keepMap(w); fit(s); if(onReady) onReady(fr, s, pt); }).finally(done); fit(s); };
+            return planBox(fr, d); }).then(() => { here(); keepMap(w); fit(s); if(onReady) onReady(fr, s, pt); })
+          .catch(e => { if(e !== GONE) throw e; }).finally(done); fit(s); };
       fr.srcdoc = srcdoc(designId, html[pt.piece.file], d, pt.panel, false, pt.piece.kind === 'foldover');
     });
     await Promise.all(ready);
@@ -1920,7 +1924,7 @@
     const fr = document.createElement('iframe');
     fr.className = 'bd-print'; fr.setAttribute('aria-hidden', 'true');
     fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:900px;border:0';
-    fr.onload = () => Promise.resolve(fr.contentWindow.brochureReady).then(() => setTimeout(() => fr.contentWindow.print(), 300));
+    fr.onload = () => Promise.resolve(fr.contentWindow.brochureReady).then(() => setTimeout(() => fr.isConnected && fr.contentWindow.print(), 300));
     document.body.appendChild(fr);
     fr.srcdoc = html;
   }
@@ -3071,8 +3075,8 @@
     fr.className = 'bd-print'; fr.setAttribute('aria-hidden', 'true');
     fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:900px;border:0';
     fr.onload = () => Promise.resolve(fr.contentWindow.brochureReady)
-      .then(() => fr.contentDocument.fonts ? fr.contentDocument.fonts.ready : 0)
-      .then(() => { if(fold && data.colors && fr.contentWindow.FoldColors) fr.contentWindow.FoldColors.apply(data.colors, pt.piece.colors || {}); })
+      .then(() => fr.contentDocument && fr.contentDocument.fonts ? fr.contentDocument.fonts.ready : 0)
+      .then(() => { if(!fr.isConnected) return; if(fold && data.colors && fr.contentWindow.FoldColors) fr.contentWindow.FoldColors.apply(data.colors, pt.piece.colors || {}); })
       .then(() => setTimeout(() => fr.contentWindow.print(), 300));
     document.body.appendChild(fr);
     fr.srcdoc = html;
