@@ -71,7 +71,9 @@
         const under = union(all.filter(o => o.text && /^agent\./.test((o.el.closest('[data-slot]') || {dataset: {}}).dataset.slot || '') && o.b <= T.t + 1 && T.t - o.b < P.h*.25 && o.r > T.l && o.l < T.r).map(o => ({left: o.l, right: o.r, top: o.t, bottom: o.b})));   // a logo under the agent's lines centers under them
         const Z = zone(T, all, P, inLogo), fv = (T.t - Z.t) + (Z.b - T.b), fl = T.l - Z.l, fr = Z.r - T.r;
         if(fv > Math.max(th*1.3, P.h*.06)) out.push({slot: `${id}:logo`, kind: 'logo-adrift', detail: `the logo (${Math.round(th)} px tall) has ${Math.round(fv)} px of empty space above and below it: grow it to fill the space and center it`});
-        else if(under && Math.abs((T.l + T.r)/2 - (under.l + under.r)/2) > .12*(under.r - under.l)) out.push({slot: `${id}:logo`, kind: 'logo-adrift', detail: `the logo is not centered side to side in its space (its middle ${Math.round((T.l + T.r)/2 - (under.l + under.r)/2)} px off the middle of the agent's lines)`});
+        // a logo the owner placed by name (data-logo-place: Garden Serif post, square and GBP, 11/29/2026: on the column's left edge, or lined up with
+        // the heading) keeps the fill test above but not this side-to-side one
+        else if(under && !lg.closest('[data-logo-place]') && Math.abs((T.l + T.r)/2 - (under.l + under.r)/2) > .12*(under.r - under.l)) out.push({slot: `${id}:logo`, kind: 'logo-adrift', detail: `the logo is not centered side to side in its space (its middle ${Math.round((T.l + T.r)/2 - (under.l + under.r)/2)} px off the middle of the agent's lines)`});
       }
       let ev = [...page.querySelectorAll('[data-slot]')].filter(el => /^oh\.(label|weekday|day|date|time|refreshments|note)$/.test(el.dataset.slot) && vis(el));
       // a label set as the page's heading (far above the date, or other text or a photo between them, e.g. FXS-28 sideways Open House) is not part of the block

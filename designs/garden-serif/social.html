@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>garden-serif social set</title>
+<link rel="stylesheet" href="gs-tokens.css">
+<script src="../engine/baths.js"></script>
+<script src="../engine/ivory.js"></script>
+<script src="../engine/ohlib.js"></script>
+<script src="../engine/ohemail.js"></script>
+<script src="../engine/carousel.js"></script>
+<script src="../engine/factrepeat.js"></script>
+<script src="../engine/socialset.js"></script>
+<!-- Just Listed and Just Sold social sets in Garden Serif's look (templates/_shared/socialset.js); the look is in socials.json.
+     The page in the agent's main color, Libre Baskerville bold italic capitals, Instrument Sans details in champagne caps, and the
+     set's signature from its postcards: the rail, the moment and the neighborhood repeated up a thin rule along the outer edge.
+     No round photo (owner 11/24/2026: off the Just Listed fronts). Brand colors set the field and accents, as on the set's other pieces. -->
+<script>
+(function(){
+  const esc = s => Ivory.esc(s);
+  const rect = (x, y, w, h, css) => `<div class="abs" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${h}pt;${css}"></div>`;
+  // the rail as on the postcards: a thin rule with the words set up it in tracked Instrument Sans caps, reading bottom to top
+  window.GSRail = (x, y0, y1, words, size) => {
+    const len = y1 - y0, s = size || 7.5, ink = 'var(--ss-railink)';
+    let h = rect(x + s*1.9, y0, .8, len, 'background:var(--ss-rule)');
+    h += `<div class="abs nw gs-rail" data-slot="rail" data-small="1" style="left:${x + s*.95 - len/2}pt;top:${y0 + len/2 - s*.75}pt;width:${len}pt;height:${s*1.5}pt;line-height:${s*1.5}pt;transform:rotate(-90deg);font:500 ${s}pt 'Instrument Sans';letter-spacing:${(s*.32).toFixed(2)}pt;text-transform:uppercase;color:${ink};text-align:center">${esc(words)}</div>`;
+    return h;
+  };
+  const railWords = D => { const M = D.piece.moment === 'js' ? 'Just Sold' : 'Just Listed', p = (window.GS_HOOD || '').trim(); return p ? `${M}  ·  ${p}` : M; };
+  window.GSRailWords = railWords;
+  // this set's own carousel slide (owner 11/23/2026 rule: hints of the main design on every slide): the field in the main color,
+  // the rail up the left edge, the room photo in a white hairline frame, the moment in bold italic tracked capitals in champagne,
+  // and the street in Libre bold italic, sized to run the column
+  const SS = window.SocialSet;
+  SS.slide = (D, L, W, H) => {
+    const id = D.piece.photo, addr = String(D.listing.address), rx = 10, lx = 48, rm = 22, tw = W - lx - rm;
+    const cv = document.createElement('canvas').getContext('2d');
+    cv.font = `italic 700 100px ${L.display}`;
+    const as = Math.max(20, Math.min(36, Math.floor(tw*.97/(cv.measureText(addr).width/100)))), ah = Math.round(as*1.4);
+    const word = D.piece.moment === 'js' ? 'Just Sold' : 'Just Listed';
+    cv.font = `italic 700 100px ${L.display}`;
+    const wtr = .14, ws = Math.max(16, Math.min(24, Math.floor(tw*.9/((cv.measureText(word.toUpperCase()).width/100) + wtr*word.length)))), wh = Math.round(ws*1.3);
+    const top = 22, ay = H - 26 - ah, wy = ay - 2 - wh, ph = wy - 18 - top;
+    let h = rect(0, 0, W, H, `background:${L.page}`);
+    h += GSRail(rx, top, H - 26, railWords(D), 10.8);
+    h += OHL.photo(D, id, `left:${lx}pt;top:${top}pt;width:${tw}pt;height:${ph}pt`);
+    h += rect(lx + 7, top + 7, tw - 14, ph - 14, 'border:.8pt solid rgba(255,255,255,.88);box-sizing:border-box;pointer-events:none');
+    h += `<div class="abs nw" data-slot="moment" data-lines="1" data-fit="${ws},14" style="left:${lx}pt;top:${wy}pt;width:${tw}pt;height:${wh}pt;font:italic 700 ${ws}pt/${wh}pt ${L.display};text-transform:uppercase;letter-spacing:${(ws*wtr).toFixed(2)}pt;color:var(--ss-acc)">${esc(word)}</div>`;
+    h += `<div class="abs nw" data-slot="address" data-lines="1" data-fit="${as},17.5" style="left:${lx}pt;top:${ay}pt;width:${tw}pt;height:${ah}pt;font:italic 700 ${as}pt/${ah}pt ${L.display};color:${L.ink}">${esc(addr)}</div>`;
+    return h;
+  };
+
+  // ---------- Google Business Profile (owner 11/29/2026, Garden Serif socials review: "redesign") ----------
+  // The set's postcard fronts at 4:3. Just Listed: the rail up the left edge; JUST / LISTED in big tracked bold italic capitals, the
+  // street in Libre italic, the facts in champagne, the writer's lines when there is room, a champagne rule, the agent, the logo on the
+  // left under the agent (centered top to bottom in the space under the agent, as on the post); the house over a room photo down the
+  // right edge. Just Sold: mirrored (photos on the left, the rail up the right edge), every line centered: JUST SOLD over the street, a
+  // champagne rule, "Thinking about selling?" in champagne italic, the note on the pale card, the agent and the logo. No house features.
+  const baseLand = SS.landscape;
+  SS.landscape = (D, L, W, H, shape) => shape === 'gbp' ? gbp(D, L, W, H) : baseLand(D, L, W, H, shape);
+  function gbp(D, L, W, H){
+    const A = D.agent || {}, Li = D.listing, sold = D.piece.moment === 'js', DS = L.display, BO = L.body;
+    const f = W/360*1.03, FE = Math.ceil(16*f*2)/2, FB = Math.ceil(12*f*2)/2, FS = Math.ceil(10*f*2)/2, r2 = v => Math.round(v*2)/2;
+    const meas = document.createElement('div'); document.body.appendChild(meas);
+    const size = (html, css, w) => { meas.style.cssText = `position:absolute;left:-9999pt;top:0;visibility:hidden;${w ? `width:${w}pt;white-space:normal` : 'white-space:nowrap'};${css}`; meas.innerHTML = html; const q = meas.getBoundingClientRect(); return {w: q.width*.75, h: q.height*.75}; };
+    // the last line's share of the measure (a paragraph's lines, as the shared kit reads them)
+    const lastFill = (html, css, w) => { meas.style.cssText = `position:absolute;left:-9999pt;top:0;visibility:hidden;width:${w}pt;white-space:normal;${css}`; meas.innerHTML = html;
+      const rg = document.createRange(); rg.selectNodeContents(meas); const rows = [];
+      [...rg.getClientRects()].forEach(b => { if(b.width < .5) return; const r = rows.find(x => Math.abs(x.t - b.top) < b.height*.5); if(r){ r.l = Math.min(r.l, b.left); r.r = Math.max(r.r, b.right); } else rows.push({t: b.top, l: b.left, r: b.right}); });
+      rows.sort((a, b) => a.t - b.t); const z = rows[rows.length - 1]; return z ? (z.r - z.l)*.75/w : 0; };
+    const FACE = {
+      word: [s => `font:italic 700 ${s}pt ${DS};text-transform:uppercase;letter-spacing:${(s*.12).toFixed(2)}pt`, 1.04],
+      addr: [s => `font:italic 700 ${s}pt ${DS}`, 1.18], ask: [s => `font:italic 700 ${s}pt ${DS}`, 1.2],
+      facts: [s => `font:600 ${s}pt ${BO}`, 1.3], text: [s => `font:400 ${s}pt ${BO}`, 1.38],
+      name: [s => `font:italic 700 ${s}pt ${DS}`, 1.15], phone: [s => `font:700 ${s}pt ${BO}`, 1.25],
+      tag: [s => `font:600 ${s}pt ${BO};text-transform:uppercase;letter-spacing:${(s*.14).toFixed(2)}pt`, 1.3],
+    };
+    // one text item at the largest size from max down to min that sets in at most `lines` lines inside w (no word broken)
+    const fit = (o, w) => {
+      const [fc, lk] = FACE[o.face];
+      for(let s = Math.max(r2(o.max), o.min); s >= o.min - .01; s -= .5){
+        const css = `${fc(s)};line-height:${s*lk}pt`, one = size(o.html, css);
+        if(one.w <= w*.98){ const n = Math.max(1, Math.round(one.h/(s*lk))); if(n <= (o.lines || 1)) return {s, n, h: n*s*lk, w: one.w}; continue; }
+        if((o.lines || 1) < 2 || /<br>/.test(o.html)) continue;
+        const words = o.html.split(/\s+/); if(Math.max(...words.map(t => size(t, css).w)) > w*.98) continue;
+        const wr = size(o.html, css, w*.98), n = Math.round(wr.h/(s*lk));
+        if(n <= o.lines && (!o.fill || o.fill(css, w*.98, n))) return {s, n, h: n*s*lk, w: w*.98};
+      }
+      return null;
+    };
+    const put = (o, r, x, y, w, align) => { const [fc, lk] = FACE[o.face];
+      return `<div class="abs ${r.n > 1 && !/<br>/.test(o.html) ? 'wr' : 'nw'}" data-slot="${o.slot}" data-lines="${r.n}"${o.small ? ' data-small="1"' : ''} style="left:${x}pt;top:${y}pt;width:${w}pt;height:${r.h + (r.n > 1 ? r.s*.12 : 0)}pt;${fc(r.s)};line-height:${r.s*lk}pt;color:${o.color};text-align:${align}">${o.html}</div>`; };
+
+    // the photos: the house over a room photo, down the outer edge (the house alone when its frame can run the full height)
+    const id = OHL.hero(D, ''), HP = D.photos[id] || {}, pAR = HP.w && HP.h ? HP.w/HP.h : 1.5, hb = HP.house && Ivory.fullHouse(D, id) ? HP.house : null;
+    const pw = Math.round(W*(sold ? .42 : .45)), g = r2(4*f), px = sold ? 0 : W - pw;
+    const hmax = Math.ceil(hb ? Math.max(pw/pAR, pw/((hb.right - hb.left + .05)*pAR)) : pw/pAR), hmin = Math.min(OHL.minFrameH(D, id, pw, 99999), Math.ceil(pw/pAR));
+    const rooms = OHL.photos(D).filter(p => p !== id && !Ivory.fullHouse(D, p)), tg = p => String((D.photos[p] || {}).tags || p);
+    const sup = rooms.find(p => /living|family|great|kitchen|open|dining/i.test(tg(p))) || rooms.find(p => !/walk|side|meter|garage|laundry|powder|closet|utility/i.test(tg(p))) || rooms[0];   // a main room first (reviewer 11/29: not the side walkway)
+    let hh = hmax >= H*.97 || !sup ? Math.min(H, hmax) : Math.max(hmin, Math.min(hmax, Math.round(H*.56)));
+    if(sup && hh < H && H - hh - g < H*.25) hh = Math.max(hmin, Math.round(H*.75 - g));
+    if(hb && hh > pw/pAR){ const nat = hh*pAR, vis = pw/nat, cx = (hb.left + hb.right)/2, lft = Math.max(0, Math.min(1 - vis, cx - vis/2)); HP.focusX = Math.round(lft/(1 - vis)*1000)/10; }
+    let h = `<style>.ss .gs-logo .logo{width:100%;height:100%;display:flex;align-items:center;justify-content:${sold ? 'center' : 'flex-start'}}
+      .ss .gs-logo img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block}
+      .ss .gs-logo .text{font:700 ${r2(FB*1.15)}pt/1.15 ${BO};color:inherit;text-align:${sold ? 'center' : 'left'}}
+      .ss .gs-hs{position:absolute;overflow:hidden}.ss .gs-hs img{width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block}</style>`;
+    h += OHL.photo(D, id, `left:${px}pt;top:0;width:${pw}pt;height:${hh}pt`);
+    if(sup && H - hh - g >= H*.12) h += OHL.photo(D, sup, `left:${px}pt;top:${hh + g}pt;width:${pw}pt;height:${H - hh - g}pt`);
+
+    // the rail up the outer edge of the words' side, the full height (as on the postcards)
+    const rs = Math.max(9, Math.ceil(10.4*W/360*2)/2), rx = sold ? W - 8 - rs*1.9 - 1 : 8;
+    const cv = document.createElement('canvas').getContext('2d'); cv.font = `500 ${rs*4/3}px ${BO}`;
+    const railLen = t => cv.measureText(t.toUpperCase()).width*.75 + t.length*rs*.32 + 24;
+    const words = [GSRailWords(D), SS.M].find(t => H - 28 >= railLen(t));
+    if(words) h += GSRail(rx, 14, H - 14, words, rs);
+    const x0 = sold ? pw + r2(14*f) : rx + rs*1.9 + r2(10*f), x1 = sold ? rx - r2(9*f) : W - pw - r2(14*f), cw = x1 - x0, al = sold ? 'center' : 'left';
+
+    // the words, largest first; the writer's lines (Just Listed) only where they still leave the type large
+    const ink = 'var(--ss-ink)', acc = 'var(--ss-acc)', hsOn = OHL.cardMode(D) === 'headshot' && !!A.headshot, nar = A.nar || /realtor/i.test(A.designation || '');
+    const facts = OHL.factSix(Li).map(([ic, t]) => ic === 'bed' ? t.replace('bedroom', 'bed') : ic === 'bath' ? t.replace(' full bath', ' bath') : ic === 'area' ? t.replace(' square feet', ' sq ft') : ic === 'cal' ? t.replace('Built in', 'Built') : t)
+      .filter(t => !/stor(y|ies)/i.test(t)).slice(0, 4);
+    const pool = sold ? [] : SS.sentences(D, Ivory.facts(Li)).slice(0, 6);
+    const minGap = r2(9*f);
+    const build = (k, wl) => {
+      const it = [];
+      const two = {slot: 'moment', html: esc(SS.M).replace(/\s+/, '<br>'), face: 'word', max: FE*2.3*k, min: FE, lines: 2, color: ink};
+      if(sold){
+        const one = {slot: 'moment', html: esc(SS.M), face: 'word', max: FE*2.3*k, min: FE, lines: 1, color: ink}, r1 = fit(one, cw), rt = fit(two, cw);
+        if(!r1 && !rt) return null; it.push(r1 && (!rt || r1.s >= rt.s*.8) ? [one, r1] : [two, rt]);
+      } else { const r = fit(two, cw); if(!r) return null; it.push([two, r]); }
+      // the street on one line; a long one breaks once, at the word that best balances its two lines
+      let ad = {slot: 'address', html: esc(Li.address), face: 'addr', max: FE*1.35*k, min: FE, lines: 1, color: ink}, ra = fit(ad, cw);
+      if(!ra){ const wd = String(Li.address).split(/\s+/), cut = wd.map((_, i) => i).slice(1).sort((a, b) => Math.abs(wd.slice(0, a).join(' ').length - wd.slice(a).join(' ').length) - Math.abs(wd.slice(0, b).join(' ').length - wd.slice(b).join(' ').length))[0];
+        if(cut){ ad = Object.assign({}, ad, {html: esc(wd.slice(0, cut).join(' ')) + '<br>' + esc(wd.slice(cut).join(' ')), lines: 2}); ra = fit(ad, cw); } }
+      if(!ra) return null; it.push([ad, ra]);
+      const pl = {slot: 'place', html: esc(OHL.place(Li)), face: 'tag', max: FS*1.1*k, min: FS, lines: 1, small: 1, color: 'var(--ss-muted)'}, rpl = fit(pl, cw); if(rpl) it.push([pl, rpl]);
+      if(!sold){
+        let rf = null, fo = null;
+        for(let n = facts.length; n >= Math.min(2, facts.length) && !rf; n--){ fo = {slot: 'facts', html: facts.slice(0, n).map(t => esc(t).replace(/ /g, '&nbsp;')).join(' · '), face: 'facts', max: FB*1.12*k, min: FB, lines: 2, color: acc}; rf = fit(fo, cw); }
+        if(rf) it.push([fo, rf]);
+        if(wl){
+          let best = null;
+          for(let m = 1; m < (1 << pool.length); m += 2){
+            const t = pool.filter((_, i) => m & (1 << i)).join(' '), o = {slot: 'writeup', html: esc(t), face: 'text', max: FB, min: FB, lines: wl, color: ink,
+              fill: (css, w, n) => n < 2 || lastFill(esc(t), css, w) >= .77};
+            const r = fit(o, cw); if(r && (!best || r.n*100 + t.length/100 > best[1].n*100 + best[0].html.length/100)) best = [o, r];
+          }
+          if(!best) return null; it.push(best);
+        }
+      }
+      it.push(['rule', {h: .8}]);
+      if(sold){
+        const ask = {slot: 'sold.ask', html: 'Thinking about selling?', face: 'ask', max: FB*1.35*k, min: FB, lines: 1, color: acc}, rq = fit(ask, cw); if(!rq) return null; it.push([ask, rq]);
+        const pd = r2(9*f), note = SS.soldLine(D) || SS.SOLD_POST, no = {slot: 'sold.note', html: esc(note), face: 'text', max: FB*1.08*k, min: FB, lines: 4, color: 'var(--ss-cardink)',
+          fill: (css, w, n) => n < 2 || lastFill(esc(note), css, w) >= .6};
+        const rn = fit(no, cw - 2*pd); if(!rn) return null; it.push(['card', {h: rn.h + 2*pd + rn.s*.12, pd, o: no, r: rn}]);
+      }
+      // the agent: the name in Libre italic, REALTOR(R) in champagne caps, the phone; the headshot beside them
+      const nm = {slot: 'agent.name', html: esc(A.name || ''), face: 'name', max: FB*1.5*k, min: FB, lines: 1, color: ink};
+      const dsg = {slot: 'agent.desig', html: 'REALTOR®', face: 'tag', max: FS*1.05*k, min: FS, lines: 1, small: 1, color: acc};
+      const ph = {slot: 'agent.phone', html: esc(A.phone || ''), face: 'phone', max: FB*1.2*k, min: FB, lines: 1, color: ink};
+      const est = FB*1.5*k*1.15 + (nar ? FS*1.3 + 2 : 0) + FB*1.2*k*1.25 + 3, hsW = hsOn ? Math.round(est*.8) : 0, tw = cw - (hsOn ? hsW + r2(8*f) : 0);
+      const rnm = A.name ? fit(nm, tw) : null, rd = nar ? fit(dsg, tw) : null, rp = A.phone ? fit(ph, tw) : null;
+      if((A.name && !rnm) || (A.phone && !rp) || (nar && !rd)) return null;
+      const th = (rnm ? rnm.h : 0) + (rd ? rd.h + 2 : 0) + (rp ? rp.h + 3 : 0);
+      it.push(['agent', {h: Math.max(th, hsOn ? hsW*1.25 : 0), th, hsW, tw, parts: [[nm, rnm, 0], [dsg, rd, 2], [ph, rp, 3]].filter(p => p[1])}]);
+      const lh = r2(Math.max(FB*2.6, (rnm ? rnm.s : FB)*1.9)*Math.min(k, 1.2));
+      it.push(['logo', {h: lh}]);
+      const sum = it.reduce((s, [, r]) => s + r.h, 0), gaps = it.length + 1;
+      const gap = (H - sum - Math.max(0, H*.08 - (H - sum)/gaps))/gaps;
+      return {it, gap, top: Math.max(gap, H*.08), ok: gap >= minGap};
+    };
+    let B = null;
+    for(const [wl, kmin] of sold ? [[0, .6]] : [[3, 1.15], [2, 1.15], [0, .6]]){
+      for(let k = 1.6; k >= kmin - .001 && !(B && B.ok); k -= .05){ const b = build(k, wl); if(b && b.ok) B = b; }
+      if(B && B.ok) break;
+    }
+    B = B || build(.6, 0);
+    if(!B){ meas.remove(); return h; }
+    let y = B.top;
+    B.it.forEach(([o, r]) => {
+      if(o === 'rule'){ const rw = Math.round(cw*.34); h += `<div class="abs" style="left:${sold ? x0 + (cw - rw)/2 : x0}pt;top:${y}pt;width:${rw}pt;height:.8pt;background:${acc};opacity:.8"></div>`; }
+      else if(o === 'card'){
+        const kw = Math.min(cw, r.r.w + 2*r.pd + 4), kx = x0 + (cw - kw)/2;
+        h += `<div class="abs" style="left:${kx}pt;top:${y}pt;width:${kw}pt;height:${r.h}pt;background:var(--ss-card)"></div>`;
+        h += `<div class="abs" style="left:${kx + 3.5}pt;top:${y + 3.5}pt;width:${kw - 7}pt;height:${r.h - 7}pt;border:.8pt solid #ffffff;box-sizing:border-box"></div>`;
+        h += put(r.o, r.r, kx + r.pd, y + r.pd, kw - 2*r.pd, 'center');
+      } else if(o === 'agent'){
+        const tw = Math.max(...r.parts.map(([, q]) => q.w)), grp = (r.hsW ? r.hsW + r2(8*f) : 0) + tw, gx = sold ? x0 + (cw - grp)/2 : x0, ty = y + (r.h - r.th)/2;
+        if(r.hsW) h += `<div class="abs gs-hs" style="left:${gx}pt;top:${y}pt;width:${r.hsW}pt;height:${r.h}pt"><img src="${esc(A.headshot)}" alt=""></div>`;
+        const tx = gx + (r.hsW ? r.hsW + r2(8*f) : 0), ta = r.hsW || !sold ? 'left' : 'center';
+        let yy = ty; r.parts.forEach(([p, q, gp]) => { yy += gp; h += put(p, q, ta === 'center' ? x0 : tx, yy, ta === 'center' ? cw : r.tw, ta); yy += q.h; });
+      } else if(o === 'logo'){
+        h += `<div class="abs gs-logo" data-logo-place="${sold ? 'heading' : 'left'}" style="left:${x0}pt;top:${y}pt;width:${sold ? cw : Math.min(cw*.8, r.h*4.2)}pt;height:${r.h}pt;color:${ink}">${OHL.logo(D, 'dark', '')}</div>`;
+      } else h += put(o, r, x0, y, cw, al);
+      y += r.h + B.gap;
+    });
+    meas.remove();
+    return h;
+  }
+})();
+</script>
+</head>
+<body>
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+// the neighborhood, read before the engine blanks it (the rail carries it, as on the postcards)
+try { const d = JSON.parse(document.getElementById('brochure-data').textContent || '{}'); window.GS_HOOD = ((d.listing || {}).neighborhood || '').trim(); } catch(e){ window.GS_HOOD = ''; }
+SocialSet.start(D => {
+  const b = D.brand || {}, c = b.colors || {}, r = document.documentElement.style;
+  const rgb = h => { h = String(h||'').replace('#',''); if(h.length===3) h = h.split('').map(x=>x+x).join(''); const n = parseInt(h,16); return [n>>16&255, n>>8&255, n&255]; };
+  const hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, z, k) => { const p = rgb(a), q = rgb(z); return hex(p.map((v, i) => v*k + q[i]*(1 - k))); };
+  const lum = h => { const v = rgb(h).map(q => { q/=255; return q <= .03928 ? q/12.92 : Math.pow((q+.055)/1.055, 2.4); }); return .2126*v[0] + .7152*v[1] + .0722*v[2]; };
+  const con = (a, z) => { const x = lum(a), y = lum(z); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
+  const on = bg => con(bg, '#ffffff') >= con(bg, '#161616') ? '#ffffff' : '#161616';
+  const read = (fg, bg, k) => con(fg, bg) >= k ? fg : on(bg);
+  // Garden Serif's field is the brand's main color (GS.brand in gs.js); the P20 sample kit's plum and champagne otherwise
+  // X (wide): no rail (too short an edge at the phone floor), so no room kept for one
+  if(D.piece && D.piece.shape === 'wide') D.socialLook = Object.assign({}, D.socialLook, {rail: 0});
+  const K = {main: c.main || '#4a2c4f', accent: c.accent || '#e3c08d'};
+  const page = K.main, band = K.main, ink = on(page), light = ink === '#ffffff';
+  r.setProperty('--ss-page', page); r.setProperty('--ss-ink', ink); r.setProperty('--ss-acc', read(K.accent, page, 3));
+  r.setProperty('--ss-muted', mix(ink, page, .82));
+  r.setProperty('--ss-band', band); r.setProperty('--ss-bandink', ink); r.setProperty('--ss-bandacc', read(K.accent, band, 3));
+  // the Just Sold note's pale card, as on the Just Sold postcard front (page color into white), the note in the page color where it reads
+  const card = mix('#ffffff', page, .87); r.setProperty('--ss-card', card); r.setProperty('--ss-cardink', con(page, card) >= 4.5 ? page : on(card));
+  r.setProperty('--ss-rule', light ?'rgba(255,255,255,.45)' : 'rgba(0,0,0,.4)'); r.setProperty('--ss-railink', mix(ink, page, .8));
+});
+</script>
+<script>
+// the agent's name in Libre bold italic, as on the postcards; then the rail up the outer edge wherever the field is clear of
+// every photo and every word (never over a photo, never touching text)
+window.brochureReady = window.brochureReady.then(async () => {
+  const D = JSON.parse(document.getElementById('brochure-data').textContent || '{}'), pg = document.querySelector('.page');
+  if(!pg || !D.piece || D.piece.shape === 'slide') return;
+  await Promise.all([...pg.querySelectorAll('.logo img')].map(i => (i.decode ? i.decode() : Promise.resolve()).catch(() => 0)));
+  // the writer's lines start on the street's left edge, as every other line of this left-set column does (the engine centers a short block)
+  { const wu = pg.querySelector('[data-slot="writeup"]'), ad = pg.querySelector('[data-slot="address"]');
+    if(wu && ad && D.piece.shape !== 'wide' && D.piece.shape !== 'gbp') wu.style.left = ad.style.left; }
+  // the letters of an element as drawn (text runs) and a logo's drawn picture
+  const inkOf = els => { const out = []; els.forEach(e => { const tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for(let n = tw.nextNode(); n; n = tw.nextNode()){ if(!n.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(n); for(const q of rg.getClientRects()) if(q.width > .5) out.push(q); } }); return out; };
+  const uni = rs => rs.length ? {l: Math.min(...rs.map(q => q.left)), r: Math.max(...rs.map(q => q.right)), t: Math.min(...rs.map(q => q.top)), b: Math.max(...rs.map(q => q.bottom))} : null;
+  const logoBox = lg => { const im = lg.querySelector('img'); if(im && im.naturalWidth){ const q = im.getBoundingClientRect(); return {l: q.left, r: q.right, t: q.top, b: q.bottom}; }
+    const t = lg.querySelector('.logo') || lg; return uni(inkOf([t])); };
+  const r2 = v => Math.round(v*2)/2, PG = pg.getBoundingClientRect(), shape = D.piece.shape, moveBy = (el, dx, dy) => { const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(el.style.transform || '');
+    el.style.transform = `translate(${((m ? +m[1] : 0) + dx).toFixed(2)}px, ${((m ? +m[2] : 0) + dy).toFixed(2)}px)`; };
+  const agentEls = () => [...pg.querySelectorAll('[data-slot^="agent."], .sc-hs')];
+  const agentBox = () => { const a = uni(inkOf([...pg.querySelectorAll('[data-slot^="agent."]')])), hs = [...pg.querySelectorAll('.sc-hs')].map(e => e.getBoundingClientRect());
+    return a && uni([{left: a.l, right: a.r, top: a.t, bottom: a.b}, ...hs]); };
+  // X (wide): "Just Listed" / "Just Sold" larger (owner 11/29/2026): the column's words grow to the column's width, and the column
+  // (the moment, the facts, the rule, the agent, the logo) is spaced evenly top to bottom; Just Sold sets on two lines when that sets it larger
+  if(shape === 'wide'){
+    const mo = pg.querySelector('[data-slot="moment"]'), lg = pg.querySelector('.sc-logo');
+    if(mo && lg){
+      const cs = getComputedStyle(mo), s0 = parseFloat(cs.fontSize)*.75, ls0 = parseFloat(cs.letterSpacing)*.75 || 0, cw = mo.getBoundingClientRect().width;
+      const fa = pg.querySelector('[data-slot="facts"]'), rule = [...pg.querySelectorAll('.abs')].find(e => !e.dataset.slot && !e.children.length && e.getBoundingClientRect().height < 2 && e.getBoundingClientRect().left > mo.getBoundingClientRect().left - 20);
+      const groups = () => [[mo], fa ? [fa] : null, rule ? [rule] : null, agentEls(), [lg]].filter(Boolean);
+      const boxOf = els => els === null ? null : els[0] === lg ? logoBox(lg) : els[0] === rule ? (q => ({l: q.left, r: q.right, t: q.top, b: q.bottom}))(rule.getBoundingClientRect()) : els[0] === mo || els[0] === fa ? uni(inkOf(els)) : agentBox();
+      const setMo = (s, two) => { mo.innerHTML = two ? Ivory.esc(SocialSet.M).replace(/\s+/, '<br>') : Ivory.esc(SocialSet.M); mo.dataset.lines = two ? 2 : 1;
+        mo.style.fontSize = s + 'pt'; mo.style.lineHeight = (s*1.1) + 'pt'; mo.style.letterSpacing = (ls0*s/s0).toFixed(2) + 'pt'; mo.style.height = ((two ? 2 : 1)*s*1.1 + (two ? s*.1 : 0)) + 'pt'; mo.style.whiteSpace = 'nowrap'; };
+      const fits = () => { const u = uni(inkOf([mo])); if(!u || u.r - u.l > cw*.97) return false;
+        const hs = groups().map(boxOf).reduce((s, b) => s + (b.b - b.t), 0); return (PG.height - hs)/(groups().length + 1) >= PG.height*.035; };
+      const two0 = +(mo.dataset.lines || 1) > 1;
+      let best = null;
+      for(const two of [two0, true]){ for(let s = r2(s0*1.8); s > s0; s -= .5){ setMo(s, two); if(fits()){ if(!best || s > best[0]) best = [s, two]; break; } } }
+      setMo(...(best || [s0, two0]));
+      // even spacing: equal space above the moment, between each group and under the logo (so the logo sits centered between the agent and the foot)
+      const G = groups(), bx = G.map(boxOf), gap = (PG.height - bx.reduce((s, b) => s + (b.b - b.t), 0))/(G.length + 1);
+      let y = PG.top + gap; G.forEach((els, i) => { const dy = y - bx[i].t; els.forEach(e => moveBy(e, 0, dy)); y += bx[i].b - bx[i].t + gap; });
+      // the logo centered side to side on the moment's words
+      const m = uni(inkOf([mo])), L0 = logoBox(lg); moveBy(lg, (m.l + m.r)/2 - (L0.l + L0.r)/2, 0);
+    }
+  }
+  // the broker logo (owner 11/29/2026, Garden Serif socials review; these cards only): post and square: on the left, on the column's left
+  // edge; story and pin: centered side to side in the column; on all four, centered top to bottom between the bottom of the agent's lines and
+  // the bottom of the card (or the photo under them on the story). A logo set beside the agent (no room under it) stays there.
+  if(/^(post|square|story|pin)$/.test(shape)){
+    const lg = pg.querySelector('.sc-logo'), A = agentBox(), col = (pg.querySelector('[data-slot="moment"]') || pg).getBoundingClientRect(), ad = pg.querySelector('[data-slot="address"]');
+    const T = lg && logoBox(lg);
+    if(lg && A && T && T.t >= A.b - 2){
+      const foot = Math.min(PG.bottom, ...[...pg.querySelectorAll('.photo')].map(e => e.getBoundingClientRect()).filter(q => q.top >= A.b - 1).map(q => q.top));
+      const dy = (A.b + foot)/2 - (T.t + T.b)/2;
+      const dx = /^(post|square)$/.test(shape) ? (ad ? ad.getBoundingClientRect().left : col.left) - T.l : (col.left + col.right)/2 - (T.l + T.r)/2;
+      moveBy(lg, dx, dy); lg.dataset.logoPlace = /^(post|square)$/.test(shape) ? 'left' : 'center';
+    }
+  }
+  pg.querySelectorAll('[data-slot="agent.name"]').forEach(e => { e.style.fontStyle = 'italic'; e.querySelectorAll('*').forEach(x => x.style.fontStyle = 'italic'); });
+  const P = pg.getBoundingClientRect(), k = .75, H = P.height*k, W = P.width*k;
+  const boxes = [...pg.querySelectorAll('.photo, .nw, .wr, .cc, [data-slot], .logo, img')].filter(e => { const q = e.getBoundingClientRect(); return q.width > 1 && q.height > 1; })
+    .map(e => { const q = e.getBoundingClientRect(); return {l: (q.left - P.left)*k, r: (q.right - P.left)*k, t: (q.top - P.top)*k, b: (q.bottom - P.top)*k}; });
+  // the rail's words at the phone floor for small print (10 px on a phone, as the engine's check reads it), never smaller than 9 pt
+  const land = D.piece.shape === 'wide' || D.piece.shape === 'gbp', s = Math.max(9, Math.ceil(10.4*D.piece.px[0]/({wide: 330, gbp: 360}[D.piece.shape] || 393)*.375*2)/2), need = s*1.9 + 4;
+  if(D.piece.shape === 'wide' || D.piece.shape === 'gbp') return;   // gbp draws its own rail   // X: the rail would need 18 pt words up a 337 pt edge; the wide keeps the italic capitals and the rules   // the rail's width: text column, gap, rule, clearance
+  // the longest clear vertical run in a strip at either outer edge
+  const run = (x0, x1) => { const hit = boxes.filter(b => b.r > x0 && b.l < x1).map(b => [Math.max(0, b.t - 8), Math.min(H, b.b + 8)]).sort((a, b) => a[0] - b[0]);
+    let best = [0, 0], y = 14; for(const [t, b] of hit){ if(t - y > best[1] - best[0]) best = [y, t]; y = Math.max(y, b); } if(H - 14 - y > best[1] - best[0]) best = [y, H - 14]; return best; };
+  const L0 = run(10, 10 + need), R0 = run(W - 10 - need, W - 10);
+  const cv = document.createElement('canvas').getContext('2d'); cv.font = `500 ${s*4/3}px 'Instrument Sans'`;
+  const lenOf = t => cv.measureText(t.toUpperCase()).width*.75 + t.length*s*.32 + 24;
+  const pick = land ? ['r', R0] : ['l', L0], [side, [y0, y1]] = pick;   // the outer edge the engine kept clear (look.rail)
+  // the moment and the neighborhood as on the postcards; the moment alone where the clear run is shorter
+  const words = [GSRailWords(D), D.piece.moment === 'js' ? 'Just Sold' : 'Just Listed'].find(t => y1 - y0 >= Math.max(120, lenOf(t)));
+  if(!words) return;   // no clear run long enough
+  const x = side === 'l' ? 10 : W - 10 - s*1.9 - 1;
+  pg.insertAdjacentHTML('beforeend', GSRail(x, y0, y1, words, s));
+});
+</script>
+</body>
+</html>

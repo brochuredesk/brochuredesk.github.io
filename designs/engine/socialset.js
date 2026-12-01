@@ -23,6 +23,7 @@
      band {bg, ink, accent}                 the field under the moment word ("Just Listed")
      display, dw, caps, track, body, bw     faces and weights; labelFont/labelW for a separate moment-word face
      motif   rules | angle | frame | column | tab | ''   the set's signature (angle and frame only where the house stays whole)
+     rail    phone px kept clear at the outer edge (left on portrait shapes, right of the column on wide/gbp) for a set's own rail
    A set whose signature is a drawing of its own (Atlas: the street map) registers window.SocialSignature =
      {min: share of the height reserved under the house (post, pin, square), or shape => share (stories too), html: (x, y, w, h) => markup}; it takes the
      row the interiors would take (on a story, the space under the card), and comes before the writer's lines when room
@@ -159,7 +160,7 @@
       const labT = A.phoneLabel || 'Call / Text';
       const tryRow = (stack, lab) => {
         const ns = r2(FB*1.5*k), ps = r2(FB*1.18*k);
-        const nm = {slot: 'agent.name', text: A.name, face: F.name, size: ns, min: FB*1.1, lhK: 1.14, lines: 1, color: ink, align: stack && !hsOn ? 'center' : 'left'};
+        const nm = {slot: 'agent.name', text: A.name, face: F.name, size: ns, min: FB*1.1, lhK: 1.14, lines: 1, color: ink, align: stack && !hsOn && !o.left ? 'center' : 'left'};
         const ds = {slot: 'agent.desig', text: 'REALTOR®', face: F.tag, size: r2(FS*k), min: FS, lhK: 1.25, lines: 1, small: 1, color: acc, align: nm.align};
         const ls = r2(FS*1.0*k);
         const ph = {slot: 'agent.phone', text: `${lab}  ${A.phone || ''}`, face: F.phone, size: ps, min: FB, lhK: 1.25, lines: 1, color: ink, align: nm.align,
@@ -267,7 +268,10 @@
   SS.portrait = (D, L, W, H, shape) => {
     const T = kit(D, L, shape, D.piece.px[0]), {f, FE, FB, FS, F, r2, rect, fit, hOf, put} = T, X = heroKit(D, L, f);
     const Li = D.listing, bd = band(L), story = shape === 'story', BOT = story ? H - 94 : H;
-    const pad = r2(16*f), x = pad, w = W - 2*pad, g = r2(9*f), ta = (L.align || 'center') === 'center' ? 'center' : 'left';
+    // look.rail: room (phone px) kept clear at the outer edge for a set's own rail (Garden Serif, 11/28/2026); 0 for every other set
+    const RL = L.rail ? r2(L.rail*f) : 0, pad = r2(16*f), x = pad + RL, w = W - 2*pad - RL, g = r2(9*f), ta = (L.align || 'center') === 'center' ? 'center' : 'left';
+    // look.cardStack 'left' (Garden Serif, owner 11/29/2026): the logo always under the agent's left-set lines, never beside them
+    let stackL = L.cardStack === 'left' ? {stack: true, left: true} : {};
     const cardLook = {ink: L.dark ? (L.cardInk || '#ffffff') : (L.cardInk || L.ink), accent: L.cardAccent || L.accent, dark: !!L.dark};
     const sold = D.piece.moment === 'js';
     const itemH = (it, r) => it.row ? Math.max(...it.row.map(([a, b]) => hOf(a, b))) : hOf(it, r);
@@ -310,7 +314,7 @@
         const it = {slot: 'writeup', text: pk.text, face: F.text, size: fs, min: fs, lhK: 1.35, lines: pk.n, color: L.ink, align: ta};
         items.push([it, {s: fs, n: pk.n}, 6*f, pk.w]);
       }
-      const c = T.cardB(x, 0, w, k, Object.assign({name: o.name}, cardLook)); if(!c.ok) return null;
+      const c = T.cardB(x, 0, w, k, Object.assign({name: o.name}, cardLook, stackL)); if(!c.ok) return null;
       const textH = items.reduce((s, [it, r, gp]) => s + itemH(it, r) + gp, 0);
       const fixed = bandH + textH + c.h + (story ? 3*g : 3*g + pad*.8) + (o.sig ? SIGH + 4*f : 0);
       return {bandH, top0, rw, word, items, c, textH, room: (story ? BOT - g : H - pad*.7) - fixed};
@@ -321,6 +325,7 @@
     const optsList = SIGH ? opts0.map(o => Object.assign({sig: true}, o)).concat(opts0) : opts0;
     const KMAX = {post: 1.3, pin: 1.3, story: 1.3, square: 1.2}[shape] || 1.2;
     let pick = null;
+    const choose = () => { pick = null;
     for(const o of optsList){
       const b1 = build(KMIN, o); if(!b1) continue;
       for(const sc of [1, .78, .7]){
@@ -331,7 +336,10 @@
         pick = {o, k, hw}; break;
       }
       if(pick) break;
-    }
+    } };
+    choose();
+    // a stacked card that leaves no room for the agent's name goes back beside the logo (the name always shows)
+    if((!pick || pick.o.name === false) && stackL.stack){ stackL = {}; choose(); }
     pick = pick || {o: {wl: 0, name: false, facts: false}, k: KMIN, hw: W};
     const {o, k, hw} = pick, B = build(k, o) || build(KMIN, {wl: 0, name: false, facts: false});
     let ph = Math.min(Math.ceil(hw/X.pAR), B.room), spare = B.room - ph;
@@ -356,7 +364,7 @@
       h += heroAt(0); let y = ph;
       bandAt(y); y += B.bandH + g;
       y = textAt(y) + g;
-      h += T.cardB(x, y, w, k, Object.assign({name: o.name}, cardLook)).html.join(''); y += B.c.h + g;
+      h += T.cardB(x, y, w, k, Object.assign({name: o.name}, cardLook, stackL)).html.join(''); y += B.c.h + g;
       // with a signature: it fills the text-safe space under the card, two interiors under it to the bottom edge
       h += SIG ? SIG.html(0, y, W, BOT - y) + X.row(0, BOT + 4*f, W, H - BOT - 4*f, 2, side ? 1 : 0) : X.row(0, y, W, H - y, 2, side ? 1 : 0);
     } else {
@@ -365,7 +373,7 @@
       h += heroAt(y); y += ph;
       if(rowH){ h += o.sig ? SIG.html(0, y + 4*f, W, rowH) : X.row(0, y + 4*f, W, rowH, 2, side ? 1 : 0); y += rowH + 4*f; }
       y = textAt(y + 1.3*g + gs) + 1.3*g + gs;
-      h += T.cardB(x, y, w, k, Object.assign({name: o.name}, cardLook)).html.join('');
+      h += T.cardB(x, y, w, k, Object.assign({name: o.name}, cardLook, stackL)).html.join('');
     }
     T.done();
     if(L.motif === 'frame') h += `<div class="abs" data-frame="1" style="left:8pt;top:8pt;width:${W-16}pt;height:${H-16}pt;border:.9pt solid ${L.accent};pointer-events:none"></div>`;
@@ -379,7 +387,7 @@
     const T = kit(D, L, shape, D.piece.px[0]), {f, FE, FB, FS, F, r2, rect, fit, hOf, put} = T, X = heroKit(D, L, f);
     const Li = D.listing, bd = band(L), pad = r2(11*f), dark = T.isDark(bd.bg);
     const parts = (pw, k, o) => {
-      const cw = W - pw, iw = cw - 2*pad, col = [];
+      const cw = W - pw, iw = cw - 2*pad - (L.rail ? r2(L.rail*f) : 0), col = [];   // look.rail: the column's outer edge kept clear
       const word = {slot: 'moment', text: SS.M, face: F.word, size: r2(FE*1.5*k), min: FE, lhK: 1.15, lines: 2, color: bd.ink, wrapK: L.wordWrapK};   // look.wordWrapK: room under a two-line word whose face runs taller (Survey Book's Spectral)
       const rw = fit(word, iw); if(!rw) return null; col.push([word, rw, 0]);
       if(o.facts && D.piece.moment !== 'js'){   // the facts as one centered paragraph, broken only between facts (never on Just Sold, the owner 11/2)
@@ -399,7 +407,8 @@
     };
     const KMAX = shape === 'wide' ? 1.1 : 1.15;
     let pick = null;
-    for(const o of [{facts: 4, name: true}, {facts: 3, name: true}, {facts: 3, name: false}, {facts: 0, name: false}]){
+    // fewer facts before dropping the agent's name (the agent-missing check fails a wide without it; 11/28/2026)
+    for(const o of [{facts: 4, name: true}, {facts: 3, name: true}, {facts: 2, name: true}, {facts: 0, name: true}, {facts: 3, name: false}, {facts: 0, name: false}]){
       for(let fr = .72; fr >= .44 && !pick; fr -= .02){
         const pw = Math.round(W*fr), b1 = parts(pw, KMIN, o); if(!b1 || b1.need > H) continue;
         const mx = Math.min(X.max(pw), H), mn = X.min(pw);
