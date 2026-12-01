@@ -151,15 +151,28 @@
     }
     // last sweep (11/30): growing a box can add a line another box on the face showed first; each face shown once more,
     // in page order, keeps the first and swaps the rest for a line about as long, or drops it when the box has more
-    for(const k of Object.keys(faces)) faces[k] = new Set();
-    for(const el of doc.querySelectorAll('[data-slot]')){
-      if(!PT.isPreview(el.textContent) || el.querySelector('[data-slot]')) continue;
-      const face = faceOf(el);
-      if(!el.children.length){ el.textContent = dedupe(el.textContent, face, true); continue; }
-      const w = doc.createTreeWalker(el, 4), runs = []; for(let n; (n = w.nextNode());) runs.push(n);
-      for(const n of runs){ const t = n.textContent, body = t.trim(); if(!body || !PT.isPreview(body)) continue;
-        n.textContent = t.match(/^\s*/)[0] + dedupe(body, face, true) + t.match(/\s*$/)[0]; }
-    }
+    // The design's own fitters can run again after this (a late font, a photo, a refit), so the sweep stays on the
+    // document and the order page runs it again whenever the page's text changes (PT.watch).
+    const sweep = () => {
+      for(const k of Object.keys(faces)) delete faces[k];
+      for(const el of doc.querySelectorAll('[data-slot]')){
+        if(!PT.isPreview(el.textContent) || el.querySelector('[data-slot]')) continue;
+        const face = faceOf(el);
+        if(!el.children.length){ const t = dedupe(el.textContent, face, true); if(t !== el.textContent) el.textContent = t; continue; }
+        const w = doc.createTreeWalker(el, 4), runs = []; for(let n; (n = w.nextNode());) runs.push(n);
+        for(const n of runs){ const t = n.textContent, body = t.trim(); if(!body || !PT.isPreview(body)) continue;
+          const u = t.match(/^\s*/)[0] + dedupe(body, face, true) + t.match(/\s*$/)[0]; if(u !== t) n.textContent = u; }
+      }
+    };
+    doc.__bdSweep = sweep; sweep();
+  };
+  // runs a preview page's last sweep again each time a design refits its text, for the first 45 seconds (11/30: FXS-11,
+  // Room Proportions and Across the Fold refit after the preview pass and brought a repeat back, some loads only)
+  PT.watch = doc => {
+    if(!doc || !doc.__bdSweep || doc.__bdWatch || !doc.body) return;
+    let t = 0; const mo = new doc.defaultView.MutationObserver(() => { clearTimeout(t); t = setTimeout(() => { mo.disconnect(); doc.__bdSweep(); go(); }, 120); });
+    const go = () => mo.observe(doc.body, {childList: true, subtree: true, characterData: true});
+    doc.__bdWatch = true; go(); setTimeout(() => { clearTimeout(t); mo.disconnect(); doc.__bdSweep(); }, 45000);
   };
   PT.isPreview = text => {
     if(!LIB || !text) return false;

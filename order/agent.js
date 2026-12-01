@@ -1469,7 +1469,7 @@
       fr.title = pt.label;
       fr.onload = () => { const w = fr.contentWindow;
         Promise.resolve(w.brochureReady).then(() => fr.contentDocument.fonts ? fr.contentDocument.fonts.ready : 0)
-          .then(() => addressFit(fr)).then(() => { if(d.preview) PT.fitPreview(fr.contentDocument, data.lineTurn);
+          .then(() => addressFit(fr)).then(() => { if(d.preview){ PT.fitPreview(fr.contentDocument, data.lineTurn); PT.watch(fr.contentDocument); }
             // the fold-over's background and plan box colors, over the design's own (pieces.json); text flips by contrast
             if(pt.piece.kind === 'foldover' && d.colors && w.FoldColors) w.FoldColors.apply(Object.assign({}, d.colors, {planBox: undefined}), pt.piece.colors || {});
             return planBox(fr, d); }).then(() => { keepMap(w); fit(s); if(onReady) onReady(fr, s, pt); }).finally(done); fit(s); };
