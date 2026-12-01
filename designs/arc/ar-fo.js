@@ -197,6 +197,10 @@
   // the hero across the top with P49's arc for its foot: full height (yb) at the right, rising to ya at the left; the accent hairline
   // echoes it 9 pt below, trim to trim. The frame keeps the whole house (taller when the house needs it, never past maxH).
   FO.heroArc = (D, hero, y, yb, rise, slot, o) => { o = o || {}; const x0 = o.x0 == null ? -9 : o.x0, x1 = o.x1 == null ? 621 : o.x1, w = x1 - x0; let H = yb - y; while(H < (o.maxH || H + 60) && !SW.fits(D, hero, w, H*0.94)) H += 4;   // the house ends clear of the arc's low end
+    // a wide house (a ranch across the photo) loses its sides in a frame this tall: the frame gets shorter, up to 60 pt, until the whole
+    // house fits side to side and still clears the arc (12/1/2026, order page sample's cover); a house that already fits is untouched
+    const p = (D.photos || {})[hero], ia = p && p.w && p.h ? p.w/p.h : 0, H0 = H;
+    while(ia && w/H < ia && !SW.fits(D, hero, w, H) && H > H0 - 60 && SW.fits(D, hero, w, (H - 2)*0.94)) H -= 2;
     const YB = y + H, YA = YB - rise, eid = 'ec-' + slot.replace(/\W/g, '');
     return {html: AR.cut(D, hero, x0, y, w, H, slot, YA, YB, {echo: eid}) + AR.echo(x0, YA, x1, YB, 9, 1.6, eid, false, -9, 621), ya: YA, yb: YB}; };
 
