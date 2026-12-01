@@ -37,13 +37,13 @@
       else if(el.dataset.h0) t = t.slice(0, 2);   // a floor write-up fills its box (its top two counts), never a short block over blank space (owner p21/p27)
       el.dataset.try = (t.length ? t : [3]).join(','); }
     if(el.closest('.cap')){ el.dataset.min = Math.max(3, +el.dataset.min || 0); } });
-  FO.just3 = () => document.querySelectorAll('[data-j3]').forEach(el => { if(el.textContent.trim() && SW.lines(el).n >= 2) el.style.textAlign = (parseFloat(el.style.width) < 300 && !el.closest('.cap')) ? 'left' : 'justify'; });
+  FO.just3 = () => document.querySelectorAll('[data-j3]').forEach(el => { if(el.textContent.trim() && SW.lines(el).n >= 2) el.style.textAlign = (parseFloat(el.style.width) < 300 && !el.closest('.cap') && !/^left\.box\.t\d+$/.test(el.dataset.slot)) ? 'left' : 'justify'; });   // the kitchen card's rows: justified (owner 11/16)
   FO.gaps = () => document.querySelectorAll('[data-slot]').forEach(el => { if(getComputedStyle(el).textAlign !== 'justify' || el.querySelector('[data-slot]')) return;
     const sp = parseFloat(getComputedStyle(el).fontSize)*0.28; let worst = 0; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for(let n = w.nextNode(); n; n = w.nextNode()){ const t = n.textContent; for(let i = 0; i < t.length; i++){ if(t[i] !== ' ') continue; const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); const q = r.getBoundingClientRect(); if(q.width > worst && q.height > 0) worst = q.width; } }
     if(worst > sp*3.2) el.style.textAlign = 'left'; });
   FO.fill3Check = () => [...document.querySelectorAll('[data-j3]')].filter(el => el.textContent.trim()).flatMap(el => { const L = SW.lines(el);
-    return L.n < 3 ? [{slot: el.dataset.slot, kind: 'writeup-under-3-lines', lines: L.n}] : L.fill < 0.895 ? [{slot: el.dataset.slot, kind: 'writeup-last-line-short', pct: Math.round(L.fill*100)}] : []; });
+    return L.n < (+el.dataset.minl || 3) ? [{slot: el.dataset.slot, kind: 'writeup-under-3-lines', lines: L.n}] : L.fill < 0.895 ? [{slot: el.dataset.slot, kind: 'writeup-last-line-short', pct: Math.round(L.fill*100)}] : []; });
 
   // Evening Panel: a labeled-items table (*.box.t<N>) is set as one: the line count and type size at which EVERY row's true sentences
   // fill their lines (every line 80%+ set ragged, the last 90%+), all rows the same; rows keep their height (lines x leading <= the box).
@@ -61,6 +61,15 @@
       if(best && best.ok === rows.length || best && best.ok > 0){ rows.forEach((e, i) => { e.style.fontSize = best.f + 'pt'; e.style.lineHeight = best.lh + 'pt'; e.style.height = (best.n*best.lh) + 'pt'; e.dataset.lines = best.n;
         const p = best.picks[i]; if(p){ e.innerHTML = p.pick.map(x => SW.esc(x)).join(' '); SW.noteGrams(e, p.pick.join(' ')); delete e.dataset.diag; } }); }
     }); };
+
+  // owner 11/16/2026: the inside left card's six rows, each two full lines (line one 80%+ set ragged, the last 90%+), then justified. The table
+  // takes one size (10.75-11.75 pt, quarter steps, the largest that fills every row first); a row may sit up to 0.2 pt off it so its true
+  // sentences land on two full lines (no visible difference between rows). Runs after SW.fill; FO.refit then finds the rows filled.
+  FO.cardFit = () => { const rows = [...document.querySelectorAll('[data-card][data-s]')]; if(!rows.length) return;
+    const keep = rows.map(e => [e.innerHTML, e.style.fontSize]); let best = null;
+    for(const base of [11.5, 11.25, 11.75, 11, 10.75]){ const picks = rows.map(e => { for(const d of [0, -0.1, 0.1, -0.2, 0.2]){ const f = +(base + d).toFixed(2); e.style.fontSize = f + 'pt'; e.__pfMemo = null; const b = SW.pfN(e, 2); if(b) return {f, b}; } return null; });
+      const ok = picks.filter(Boolean).length; if(!best || ok > best.ok) best = {ok, picks}; if(ok === rows.length) break; }
+    rows.forEach((e, i) => { const p = best.picks[i]; if(p){ e.style.fontSize = p.f + 'pt'; e.innerHTML = p.b.pick.map(x => SW.esc(x)).join(' '); SW.noteGrams(e, p.b.pick.join(' ')); e.dataset.lines = 2; delete e.dataset.diag; } else { [e.innerHTML, e.style.fontSize] = keep[i]; } }); };
 
   // Evening Panel refit (after SW.fill and the table pass): any block, caption row or labeled table that still misses the fill rules
   // (three lines or more, every line 80%+ set ragged, the last 90%+, rows of one table or one photo row on one line count) is set again
@@ -138,7 +147,16 @@
     const L = SW.lines(it), top = +it.dataset.top0 || parseFloat(it.style.top), bot = +it.dataset.bot0 || 0;
     if(it.textContent.trim() && L.n >= 3 && L.fill >= 0.895){   // the heading group (kicker, title, rule, intro) sits centered in its column
       const lh = parseFloat(it.style.lineHeight), used = parseFloat(it.style.top) + L.n*lh, free = bot - used; if(free > 2){ const d = free/2; [kk, ru, it, ...tls].forEach(e => e.style.top = (parseFloat(e.style.top) + d) + 'pt'); } return; }
-    it.remove(); const g0 = parseFloat(kk.style.top), g1 = parseFloat(ru.style.top) + 1.4, d = (bot - g1 - (g0 - 40))/2; if(d > 0) [kk, ru, ...tls].forEach(e => e.style.top = (parseFloat(e.style.top) + d) + 'pt'); };
+    it.remove();
+    // owner 11/29/2026 (facts beside the inside-right title, carried here): with no intro, the listing's own sizes for this page's rooms sit
+    // under the rule, value in the title's serif, label in coral caps; up to three, only rooms the listing sizes
+    { const fx = FO.__leftFacts || [], x0 = parseFloat(kk.style.left), w = parseFloat(kk.style.width), par = kk.parentElement; let y = parseFloat(ru.style.top) + 22;
+      const vf = Math.min(...fx.map(f => FXS.fitSize(f.v, "font-family:'DM Serif Display'", w - 4, 36, 20))), rh = vf*1.15 + 26;   // the values run the column's width (one size for all)
+      fx.slice(0, Math.max(0, Math.floor((bot - y + 6)/rh))).forEach((f, i) => { const e = document.createElement('div');
+        e.innerHTML = `<div class="abs" style="left:${x0}pt;top:${y}pt;width:${w}pt;height:${vf*1.15}pt;font:400 ${vf}pt/${vf*1.15}pt var(--ep-serif);color:var(--ep-on);white-space:nowrap" data-slot="left.fact${i}" data-lines="1">${SW.esc(f.v)}</div><div class="abs" style="left:${x0}pt;top:${y + vf*1.15 + 1}pt;width:${w}pt;white-space:nowrap"><div class="lbl" style="font-size:${FXS.fitSize(f.l.toUpperCase(), 'font-family:Manrope;font-weight:700;letter-spacing:1.6pt', w - 2, 8.6, 8)}pt;letter-spacing:1.6pt;max-width:${w}pt" data-slot="left.fact${i}.label" data-lines="1">${SW.esc(f.l)}</div></div>`;
+        [...e.children].forEach(c => { c.dataset.leftFact = '1'; par.appendChild(c); }); y += rh; });
+      const lf = [...par.querySelectorAll('[data-left-fact]')]; if(lf.length){ const last = lf[lf.length - 1], g0 = parseFloat(kk.style.top), g1 = parseFloat(last.style.top) + 13, d = (bot - g1 - (g0 - 40))/2; if(d > 0) [kk, ru, ...tls, ...lf].forEach(e => e.style.top = (parseFloat(e.style.top) + d) + 'pt'); return; } }
+    const g0 = parseFloat(kk.style.top), g1 = parseFloat(ru.style.top) + 1.4, d = (bot - g1 - (g0 - 40))/2; if(d > 0) [kk, ru, ...tls].forEach(e => e.style.top = (parseFloat(e.style.top) + d) + 'pt'); };
   // after the fill: the cover write-up sits centered in the dark foot under the paper band
   FO.frontSnug = () => { const su = document.querySelector('[data-slot="front.summary"]'); if(!su || !su.textContent.trim()) return; const n = SW.lines(su).n, lh = parseFloat(su.style.lineHeight), z0 = +su.dataset.z0, z1 = +su.dataset.z1;
     su.style.height = (n*lh) + 'pt'; su.style.top = (su.dataset.bottom ? z0 + Math.max(0, z1 - z0 - n*lh)/2 : z0 + (z1 - z0 - n*lh)/2) + 'pt'; };
@@ -252,7 +270,11 @@
     (P.strip || []).concat(Object.keys(D.photos || {})).forEach(id => { if(out.length < 1 && ok(id)){ out.push(id); spO.add(SW.space(D, id)); } });
     return out; };
   FO.kitchenId = D => { const P = (D.sw || {}).plan || {}; return P.kitchen || (P.strip || []).find(id => /^kitchen/.test(id)) || Object.keys(D.photos || {}).find(id => /^kitchen\d*$/.test(id)) || null; };
-  FO.left = (D) => { const K = D.sw || {}, I = K.left || {}, box = I.box || {}, P = K.plan || {}, kid = FO.kitchenId(D), cs = FO.cards(D, (P.left || []).filter(id => id !== kid)), [heroC, ...rest] = cs;
+  FO.leftFacts = (D) => { const L = D.listing || {}, multi = (L.stories || 1) > 1, ord = n => ['', 'first', 'second', 'third', 'fourth', 'fifth'][n] || '';
+    return (L.rooms || []).filter(r => r.size && /kitchen|dining|living|family|breakfast|great/i.test(r.name)).slice(0, 3)
+      .map(r => ({v: String(r.size).replace(/\s*x\s*/i, ' \u00d7 '), l: r.name + (multi && ord(r.level) ? ', ' + ord(r.level) + ' floor' : '')}))
+      .map(f => FXS.width(f.l.toUpperCase(), 'font-family:Manrope;font-weight:700;letter-spacing:1.6pt;font-size:8pt') > 150 ? {v: f.v, l: f.l.split(',')[0]} : f); };   // a label too long for the column drops its floor
+  FO.left = (D) => { FO.__leftFacts = FO.leftFacts(D); const K = D.sw || {}, I = K.left || {}, box = I.box || {}, P = K.plan || {}, kid = FO.kitchenId(D), cs = FO.cards(D, (P.left || []).filter(id => id !== kid)), [heroC, ...rest] = cs;
     // design pass 11/15: the wide room runs into the fold (3 pt short, the thread's 6 pt dark gutter straddling the fold) and meets the inside
     // right's big photo on one top and bottom edge; the title is the page's oversized serif move
     const PW = 252, TX = X0, TW = PW - TX - 14, HB = FO.HB, FOLD = 608.4;
@@ -271,29 +293,30 @@
     const items0 = (box.items || []).slice(0, 6), cw = (CW - 28)/2, cw0 = cw, tcss = 'font-family:Manrope;font-weight:400;font-size:10.5pt';
     const SFb = FXS.sellingFacts(D), BXb = ((K.back || {}).boxes) || {}, backG = new Set([].concat(SFb.inside, SFb.outside, (BXb.inside || {}).items || [], (BXb.outside || {}).items || []).flatMap(t => SW.grams4(t)));
     const backT = [].concat(SFb.inside, SFb.outside, (BXb.inside || {}).items || [], (BXb.outside || {}).items || []).map(String);
-    const wn = /new/i.test(box.kicker || ''), oneLine = it => { const S = (it.s || []).map(x => [].concat(x).filter(a => wn || (!SW.grams4(a).some(g => backG.has(g)) && !backT.some(b => SW.sameFact(b, a))))).filter(a => a.length); let best = '';   // a What's new card keeps every row: the back's lists drop what it says
-      const walk = (i, acc) => { if(i === S.length){ const t = acc.join(' '); if(t && t.length > best.length && FXS.width(t, tcss) <= cw - 2 && !SW.sameFactIn(t)) best = t; return; } walk(i + 1, acc); S[i].forEach(a => walk(i + 1, acc.concat(a))); };
-      walk(0, []); return best; };
+    // owner 11/16/2026 (Alder Row inside left: "only four items with too much blank space ... six items with a couple of lines of writing each,
+    // with the writing running wider"): six labeled items in two columns, each label over two full lines of its true sentences that run the
+    // column's whole width (every line 80%+ set ragged, the last 90%+, then justified; every row two lines). The pools drop what the back, the
+    // flyer back's floor write-ups or a caption on this page already say. Carried to all 16 versions (What's new card too).
+    const wn = /new/i.test(box.kicker || ''), backHit = (b, a) => String(b).trim().split(/\s+/).length <= 2 ? String(a).toLowerCase().includes(String(b).toLowerCase().replace(/s$/, '')) : SW.sameFact(b, a),   // a two-word list item ("Wood floors") is said again only when its words are
+      pool = it => (it.s || []).map(x => [].concat(x).filter(a => wn || (!SW.grams4(a).some(g => backG.has(g)) && !backT.some(b => backHit(b, a))))).filter(a => a.length);
     const FBf = (((D.companion || {}).flyer || {}).back || {}).floors || [], floorG = new Set([].concat(...FBf.map(f => [].concat(...(f.s || []).map(x => [].concat(x))))).flatMap(t => SW.grams4(String(t))));
-    let lines1 = items0.map(oneLine); { const clash = lines1.map(t => t && SW.grams4(t).some(g => floorG.has(g))); if(lines1.filter((t, i) => t && !clash[i]).length >= 4) lines1 = lines1.map((t, i) => clash[i] ? '' : t); }   // an item the back's write-up also says goes, while four rows stay
-    // design pass 11/15: a row that says what a photo caption on this page says goes (the wine bar's cooler once, not twice), and the grid keeps an
-    // even count so no hole opens in its second column
-    { const capS = rest.slice(0, 1).flatMap(c => [].concat(...(FXS.augment(D, c).s || []).map(x => [].concat(x)))).map(String), key = t => (String(t).toLowerCase().match(/[a-z]{5,}/g) || []).filter(w => !['kitchen','there','their','which','about'].includes(w));
-      const said = (it, t) => t && capS.some(c => SW.sameFact(c, t));
-      if(lines1.filter((t, i) => t && !said(items0[i], t)).length >= 4) lines1 = lines1.map((t, i) => said(items0[i], t) ? '' : t);
-      let k = lines1.filter(Boolean).length; if(k % 2 && k >= 5){ const j = lines1.map((t, i) => t ? i : -1).filter(i => i >= 0).pop(); lines1[j] = ''; } }
-    const items = items0.filter((_, i) => lines1[i]), itemText = lines1.filter(Boolean), rows = Math.ceil(items.length/2);
+    const capS = rest.slice(0, 1).flatMap(c => [].concat(...(FXS.augment(D, c).s || []).map(x => [].concat(x)))).map(String);
+    const pools = items0.map(it => { const p0 = pool(it).map(alts => alts.filter(a => !capS.some(c => SW.sameFact(c, a)))).filter(a => a.length), p1 = p0.map(alts => alts.filter(a => !SW.grams4(a).some(g => floorG.has(g)))).filter(a => a.length); return p1.length >= 2 ? p1 : p0; });   // the flyer's floor write-ups are another piece: their words are avoided while the row keeps two sentences
+    window.__epBox = items0.map((it, i) => ({l: it.l, kept: pools[i], why: [].concat(...(it.s || []).map(x => [].concat(x))).map(a => [a, SW.grams4(a).some(g => backG.has(g)) ? 'backG' : '', (backT.find(b => backHit(b, a)) || ''), SW.grams4(a).some(g => floorG.has(g)) ? 'floor' : '', capS.some(c => SW.sameFact(c, a)) ? 'cap' : ''].filter(Boolean))}));   // debugging (tools/dbg.py --eval)
+    let keepI = items0.map((_, i) => i).filter(i => pools[i].length); if(keepI.length % 2) keepI = keepI.slice(0, -1);
+    const items = keepI.map(i => items0[i]), rows = Math.ceil(items.length/2);
     let b = `<div class="ep-band" style="left:-9pt;top:${BY}pt;width:630pt;height:${801 - BY}pt"></div>`;
-    const hw = 200, rl = (CW - hw)/2 - 16;
-    b += `<div class="ep-band-r" style="left:${X0}pt;top:${BY + 22}pt;width:${rl}pt"></div><div class="ep-band-r" style="left:${X1 - rl}pt;top:${BY + 22}pt;width:${rl}pt"></div>`;
-    b += `<div class="ep-band-h" style="left:${306 - hw/2}pt;top:${BY + 16}pt;width:${hw}pt;height:12pt" data-slot="left.box.kicker" data-lines="1">${esc(String(box.kicker || 'The kitchen').toUpperCase())}</div>`;
-    b += `<div class="abs fo-sub" style="left:${X0}pt;top:${BY + 34}pt;width:${CW}pt;text-align:center;color:var(--ep-paper-ink);font-size:20pt;line-height:24pt" data-slot="left.box.heading" data-lines="1">${esc((box.heading || '').replace(/\.$/, ''))}</div>`;
-    const gy0 = BY + 72, gh = (776 - gy0)/Math.max(1, rows);
-    items.forEach((it, i) => { const c = i % 2, r = Math.floor(i/2), x = X0 + c*(cw0 + 28), y = gy0 + r*gh + (gh - 30)/2, cw = (items.length % 2 && i === items.length - 1) ? CW : cw0;
-      b += `<div class="abs" style="left:${x}pt;top:${y + 2}pt;width:14pt;height:1.4pt;background:var(--ep-box-line)"></div>`;
-      b += `<div class="abs fo-li-l" style="left:${x + 22}pt;top:${y - 3}pt;width:${cw - 22}pt;color:var(--ep-paper-main)" data-slot="left.list.l${i}" data-lines="1">${esc(it.l)}</div>`;
-      b += `<div class="abs" style="left:${x}pt;top:${y + 12}pt;width:${cw}pt;height:16pt;font:400 10.5pt/16pt var(--ep-font);color:var(--ep-paper-text);white-space:nowrap;overflow:hidden" data-slot="left.list.t${i}" data-lines="1">${esc(itemText[i])}</div>`; });
-    if(rows > 1) b += `<div class="ep-cellr" style="left:${306}pt;top:${gy0 + 4}pt;height:${(items.length % 2 ? (rows - 1)*gh : 776 - gy0) - 8}pt"></div>`;
+    // the kicker and the DM Serif heading share one line between B16's hairlines (owner 11/16: the room goes to the six rows)
+    const kTxt = String(box.kicker || 'The kitchen').toUpperCase(), hTxt = (box.heading || '').replace(/\.$/, ''), kw = FXS.width(kTxt, 'font-family:Manrope;font-weight:700;font-size:9pt;letter-spacing:4pt') + 4, hfs = Math.min(20, FXS.fitSize(hTxt, 'font-family:\'DM Serif Display\'', CW - kw - 120, 20, 14)), hwd = FXS.width(hTxt, `font-family:'DM Serif Display';font-size:${hfs}pt`) + 4, gp = 16, gw = kw + gp + hwd, gx = 306 - gw/2, ly = BY + 20;
+    b += `<div class="ep-band-r" style="left:${X0}pt;top:${ly}pt;width:${gx - 16 - X0}pt"></div><div class="ep-band-r" style="left:${gx + gw + 16}pt;top:${ly}pt;width:${X1 - gx - gw - 16}pt"></div>`;
+    b += `<div class="ep-band-h" style="left:${gx}pt;top:${ly - 6.5}pt;width:${kw}pt;height:12pt;text-align:left" data-slot="left.box.kicker" data-lines="1">${esc(kTxt)}</div>`;
+    b += `<div class="abs fo-sub" style="left:${gx + kw + gp}pt;top:${ly - hfs*0.62}pt;width:${hwd}pt;color:var(--ep-paper-ink);font-size:${hfs}pt;line-height:${hfs*1.2}pt" data-slot="left.box.heading" data-lines="1">${esc(hTxt)}</div>`;
+    const gy0 = BY + 40, gy1 = 780, LH2 = 14.5, rowH = 12.5 + 2*LH2, gh = (gy1 - gy0)/Math.max(1, rows);
+    items.forEach((it, i) => { const c = i % 2, r = Math.floor(i/2), x = X0 + c*(cw0 + 28), y = gy0 + r*gh + (gh - rowH)/2;
+      b += `<div class="abs" style="left:${x}pt;top:${y + 4.5}pt;width:14pt;height:1.4pt;background:var(--ep-box-line)"></div>`;
+      b += `<div class="abs fo-li-l" style="left:${x + 22}pt;top:${y}pt;width:${cw0 - 22}pt;color:var(--ep-paper-main)" data-slot="left.list.l${i}" data-lines="1">${esc(it.l)}</div>`;
+      b += `<div class="abs" style="left:${x}pt;top:${y + 12.5}pt;width:${cw0}pt;height:${2*LH2}pt;font:400 11.25pt/${LH2}pt var(--ep-font);color:var(--ep-paper-text)" data-slot="left.box.t${i}" data-card="1" data-lines="2" data-minl="2" data-min="2" data-narrow="0" data-lh="${LH2}" ${FXS.sd(pools[keepI[i]])}></div>`; });
+    if(rows > 1) b += `<div class="ep-cellr" style="left:${306}pt;top:${gy0 + 4}pt;height:${gy1 - gy0 - 8}pt"></div>`;
     h += `<div class="ep-ink">${b}</div>`;
     return h;
   };
@@ -303,6 +326,13 @@
   // design pass 11/15: the inside right answers the inside left across the fold. The best room (the primary suite) runs from the fold to the
   // bleed on the left page's top horizon; under it on the dark the oversized two-tone title and the room's caption, full width; the paper band
   // crosses at the left page's horizon and carries the other three rooms with their captions in the paper's ink (one band across the spread).
+  FO.rightFacts = (D) => { const L = D.listing || {}, out = [], rooms = L.rooms || [], pr = rooms.find(r => /primary/i.test(r.name) && /bed/i.test(r.name)) || rooms.find(r => /^primary$/i.test(r.name));
+    const ord = n => ['', 'first', 'second', 'third', 'fourth', 'fifth'][n] || '';
+    if(!L.beds || !L.baths || !pr || !pr.size) return [];
+    out.push({v: String(L.beds), l: L.beds === 1 ? 'Bedroom' : 'Bedrooms'});
+    out.push(L.halfBaths === 1 ? {v: L.baths + '\u00bd', l: 'Baths'} : {v: String(L.baths), l: L.baths === 1 ? 'Full bath' : 'Full baths'});   // "Full Baths", or "Baths" only after a half (_shared/baths.js rule)
+    out.push({v: String(pr.size).replace(/\s*x\s*/i, ' \u00d7 '), l: 'Primary bedroom' + ((L.stories || 1) > 1 && ord(pr.level) ? ', ' + ord(pr.level) + ' floor' : ''), span: true});
+    return out; };
   FO.right = (D) => { const K = D.sw || {}, R = K.right || {}, P = K.plan || {}, cs0 = FO.cards(D, P.right || []);
     // the dominant photo is the best room on the page (the primary suite, else a bedroom, else a living space); closets and baths go small
     const score = c => P.rightLead === c.photo ? 9 : /closet|wic|pbath|bath|laundry|hall/i.test(c.photo) ? 0 : /^primary\d*$|suite/i.test(c.photo) ? 3 : /bed|game|living|family|media/i.test(c.photo) ? 2 : 1;
@@ -312,7 +342,18 @@
     if(cs[0]) h += FXS.box(D, cs[0].photo, FX, -9, 621 - FX, HB + 9, 'right.photo0');
     let y = HB + 22;
     h += `<div class="abs fo-kick" style="left:${X0}pt;top:${y}pt;width:${CW}pt" data-slot="right.kicker" data-lines="1" data-title="${esc(String(R.title || '').replace(/\.$/, ''))}">${esc(String(R.kicker || '').toUpperCase())}</div>`;
-    const T = FO.twoTone(R.title || '', X0 - 1, y + 16, CW, 44, 26, 2, 'right.title', {widow: 0.3, lh: 1.04}); h += T.html; y = T.y + 10;
+    // owner 11/29/2026 ("Add facts beside heading"; fill check, dark space beside the two-line title): a block of the listing's own facts for this page sits beside the
+    // title, a hairline between: bedrooms and baths on one row, the primary bedroom's size (and floor) on the next. Values in the
+    // title's serif, labels in the page's coral caps. Only facts the listing gives; with fewer than four the block keeps two or none.
+    const RF = FO.rightFacts(D), FW = RF.length ? 214 : 0, TWr = CW - (FW ? FW + 30 : 0);
+    const T = FO.twoTone(R.title || '', X0 - 1, y + 16, TWr, 44, 26, 2, 'right.title', {widow: 0.3, lh: 1.04}); h += T.html;
+    if(RF.length){ const fx0 = X1 - FW, cw2 = (FW - 20)/2, cellH = 44, gh = 2*cellH + 10, gy = y + (T.y - y - gh)/2;
+      let g = `<div class="abs" style="left:${fx0 - 16}pt;top:${gy}pt;width:.8pt;height:${gh}pt;background:var(--ep-accent);opacity:.45"></div>`;
+      RF.forEach((f, i) => { const cx = f.span ? fx0 : fx0 + (i % 2)*(cw2 + 20), cy = gy + (f.span ? cellH + 10 : 0), cw = f.span ? FW : cw2, vf = FXS.fitSize(f.v, "font-family:'DM Serif Display'", cw, 26, 16), lf = FXS.fitSize(f.l.toUpperCase(), 'font-family:Manrope;font-weight:700;letter-spacing:1.6pt', cw - 2, 8.6, 8);
+        g += `<div class="abs" style="left:${cx}pt;top:${cy}pt;width:${cw}pt;height:${vf*1.15}pt;font:400 ${vf}pt/${vf*1.15}pt var(--ep-serif);color:var(--ep-on);white-space:nowrap" data-slot="right.fact${i}" data-lines="1">${esc(f.v)}</div>`;
+        g += `<div class="abs" style="left:${cx}pt;top:${cy + 31}pt;width:${cw}pt;white-space:nowrap"><div class="lbl" style="font-size:${lf}pt;letter-spacing:1.6pt;max-width:${cw}pt" data-slot="right.fact${i}.label" data-lines="1">${esc(f.l)}</div></div>`; });
+      h += `<div class="abs" data-role="right-facts" style="left:0;top:0pt;width:0;height:0">${g}</div>`; }
+    y = T.y + 10;
     h += `<div class="ep-rule" style="left:${X0}pt;top:${y}pt;width:56pt"></div>`; y += 18;
     if(cs[0]){ const c = FXS.augment(D, cs[0]), L0 = FXS.leadLabel(c.lead), lh = 17, n = Math.max(3, Math.min(4, Math.floor((BY - 20 - y - 20)/lh)));
       // the big room's story under the title: a full-width write-up with the room's name as its label (three full lines or more, justified)
@@ -333,7 +374,7 @@
     let slack = bot - (parseFloat(a.style.top) + n*lh);
     // a short story leaves room: the title takes it first (the page's oversized move grows, up to 60 pt, two or three lines)
     const tl = [...document.querySelectorAll('[data-slot^="right.title"]')], text = kk && kk.dataset.title;
-    if(slack > 24 && tl.length && text){ const f0 = parseFloat(tl[0].style.fontSize), t0 = parseFloat(tl[0].style.top), oldH = tl.length*f0*1.04, W = parseFloat(tl[0].style.width) - 4;
+    if(slack > 24 && tl.length && text){ const f0 = parseFloat(tl[0].style.fontSize), t0 = parseFloat(tl[0].style.top), oldH = tl.length*f0*1.04, W = parseFloat(tl[0].style.width) - 4; const fx = document.querySelector('[data-role="right-facts"]');
       // balanced breaks (two lines split where the longer line is shortest), never a lone word on the last line
       const wd = text.split(/\s+/), bal = f => { const css = `font-family:'DM Serif Display';font-size:${f}pt`; let best = null;
         for(let i = 2; i <= wd.length - 2; i++){ const ls = [wd.slice(0, i).join(' '), wd.slice(i).join(' ')], m = Math.max(...ls.map(l => FXS.width(l, css))); if(m <= W && (!best || m < best.m) && !/^\S$/.test(wd[i - 1])) best = {ls, m}; }
@@ -341,10 +382,13 @@
       let pick = null; for(let f = 58; f > f0 + 2; f -= 1){ const ls = bal(f); if(!ls) continue; const dh = ls.length*f*1.04 - oldH; if(dh <= slack - 6){ pick = {f, dh, ls}; break; } }
       if(pick){ const x0 = parseFloat(tl[0].style.left), box = document.createElement('div');
         box.innerHTML = pick.ls.map((ln, i) => `<div class="ep-hl${i === pick.ls.length - 1 ? ' ac' : ''}" style="left:${x0}pt;top:${t0 + i*pick.f*1.04}pt;width:${W + 4}pt;height:${pick.f*1.3}pt;font-size:${pick.f}pt;line-height:${pick.f*1.3}pt" data-slot="right.title${i ? '.' + i : ''}" data-lines="1">${SW.esc(ln)}</div>`).join(''); const par = tl[0].parentElement; [...box.children].forEach(c => par.insertBefore(c, tl[0])); tl.forEach(e => e.remove());
-        [rule, lbl, a].filter(Boolean).forEach(e => { e.style.top = (parseFloat(e.style.top) + pick.dh) + 'pt'; }); slack -= pick.dh; } }
-    const d = slack/2; if(d <= 1) return;
-    const els = [kk, ...document.querySelectorAll('[data-slot^="right.title"]'), lbl].filter(Boolean);
-    els.concat(rule ? [rule] : [], [a]).forEach(e => { e.style.top = (parseFloat(e.style.top) + d) + 'pt'; }); };
+        [rule, lbl, a].filter(Boolean).forEach(e => { e.style.top = (parseFloat(e.style.top) + pick.dh) + 'pt'; }); if(fx) fx.style.top = (parseFloat(fx.style.top) + pick.dh/2) + 'pt'; slack -= pick.dh; } }
+    // owner 11/29/2026 ("grow the photo"): the room left over goes to the big photo above (it grows down, everything under it moves down
+    // with it), never to a dark band between the photo and the kicker
+    const d = slack; if(d <= 1) return;
+    const els = [kk, ...document.querySelectorAll('[data-slot^="right.title"]'), lbl, document.querySelector('[data-role="right-facts"]')].filter(Boolean);
+    els.concat(rule ? [rule] : [], [a]).forEach(e => { e.style.top = (parseFloat(e.style.top) + d) + 'pt'; });
+    const ph = document.querySelector('.ph[data-slot-photo="right.photo0"]'), pb = ph && ph.parentElement; if(pb) pb.style.height = (parseFloat(pb.style.height) + d) + 'pt'; };
 
   // after the fill: an inside-right intro that sets fewer than three lines hands its freed room to the top row of photos (they grow upward),
   // so no empty band opens between the intro and the photos (blank check, 11/8); three lines or more: nothing moves (the approved 2-story page)
