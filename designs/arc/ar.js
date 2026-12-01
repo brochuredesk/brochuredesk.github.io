@@ -144,7 +144,8 @@
       if(est < T - 1.5 || est > T + 0.9) return;
       if(SW.rep5((lead ? lead + ' ' : '') + pick.join(' ')) || SW.sameFactIn(pick.join(' '))) return;
       { const gs = SW.grams4((lead ? lead + ' ' : '') + pick.join(' ')); if(new Set(gs).size < gs.length) return; }
-      if(++tries > SW.PICK_BUDGET && best) return;   // and a hard stop when nothing fills (keeps a page under the renderer's 30 s)   // a big pool: once a set fills the box, stop laying out more after the budget (keeps a page under the renderer's 30 s)
+      if(++tries > SW.PICK_BUDGET && best) return;
+      if(el.dataset.span && tries > 2500 && !best){ stop = true; return; }   // a floor write-up's big pool: a count no set fills gives up after 2500 layouts (the 4-story backs beside their plans stay under the renderer's 30 s)   // and a hard stop when nothing fills (keeps a page under the renderer's 30 s)   // a big pool: once a set fills the box, stop laying out more after the budget (keeps a page under the renderer's 30 s)
       el.innerHTML = html(lead, pick);
       const L = SW.lines(el);
       if(L.n === T + 1 && (!hi || L.fill < hi.fill)) hi = {fill: L.fill};
@@ -157,10 +158,10 @@
       const score = (L.fill >= 0.8 ? 1000 : 500) - pick.length * 10 + L.fill + (el.dataset.lfill ? 20*L.min : 0);   // the fewest, fullest sentences that fill the box; the last line well filled
       if(!best || score > best.score) best = {score, pick, fill: L.fill};
     };
-    let leaves = 0, stop = false;
+    let leaves = 0, stop = false; const LEAVES = el.dataset.span ? 300000 : 3000000;   // a floor write-up's big pool: a count no set fills gives up sooner (the 4-story backs beside their plans stay under the renderer's 30 s)
     const walk = (m, i, acc) => {
       if(stop) return;
-      if(i === n){ if(++leaves > 3000000) stop = true; test(acc); return; }   // a big pool: a hard cap on sets looked at, so a page stays under the renderer's 30 s
+      if(i === n){ if(++leaves > LEAVES) stop = true; test(acc); return; }   // a big pool: a hard cap on sets looked at, so a page stays under the renderer's 30 s
       if(!(m >> i & 1)){ walk(m, i + 1, acc); return; }
       for(const alt of S[i]) walk(m, i + 1, acc.concat(alt));
     };

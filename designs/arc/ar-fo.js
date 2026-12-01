@@ -354,7 +354,8 @@
   // RIGHT the room's own write-up in the white box, then a ladder of rooms (the sign-in sheet's ruled rows: photo, rule, name and caption).
   FO.FG = 3.6;                // owner 11/16: photos stop 0.05 in short of the fold
   FO.CX = 262;                // the photo's outer edge (left page; mirrored on the right: 612 - 262 = 350)
-  FO.AY = 290; FO.AB = 362;   // the arc's height at the outer column and at the fold
+  FO.AY = 264; FO.AB = 318;   // the arc's height at the outer column and at the fold (owner 11/16: the top tightened, was 290/362; rule 264 on 11/29 so the strip beside the curve stays under the fill check)
+  FO.GAP = 16;                // from the echo to the card or box under it (was 22)
   FO.armPhoto = (D, id, slot, left) => { const eid = 'ec-' + (left ? 'l' : 'r');
     if(left) return AR.cut(D, id, FO.CX, -9, 612 - FO.FG - FO.CX, FO.AB + 9, slot, FO.AY, FO.AB, {echo: eid}) + AR.echo(FO.CX, FO.AY, 612 - FO.FG, FO.AB, 9, 1.6, eid, false, X0, 612);
     const xr = 612 - FO.CX; return AR.cut(D, id, FO.FG, -9, xr - FO.FG, FO.AB + 9, slot, FO.AB, FO.AY, {echo: eid, m: true}) + AR.echo(FO.FG, FO.AB, xr, FO.AY, 9, 1.6, eid, true, 0, X1); };
@@ -362,7 +363,7 @@
   // main color) as large as five lines in the column allow, the block centered top to bottom between the top margin and the echo
   FO.colHead = (D, id, title, slot, x, w, al) => { const c = FXS.cardFor(D, id) || {}, lab = FXS.leadLabel(c.lead || FO.lead(D, id)), t = String(title || '').replace(/\.$/, '').replace(/(^| )([AaI]) /g, '$1$2 ');
     const fam = 'font-family:Spectral;font-weight:500;letter-spacing:-.3pt'; let f = 40, L = FO.wrapLines(t, `${fam};font-size:${f}pt`, w);
-    while(f > 24 && (L.length > 5 || L.length*f*1.08 > 210)) { f -= 0.5; L = FO.wrapLines(t, `${fam};font-size:${f}pt`, w); }
+    while(f > 24 && (L.length > 5 || L.length*f*1.08 > FO.AY - 80)) { f -= 0.5; L = FO.wrapLines(t, `${fam};font-size:${f}pt`, w); }
     const lh = +(f*1.08).toFixed(2), n = L.length, room = String(lab.name || FO.lead(D, id)).toUpperCase(), kf = FXS.fitSize(room, 'font-family:Jost;font-weight:600;letter-spacing:2.2pt', w, 9.5, 8.6), bh = kf*1.4 + (lab.size ? kf*1.4 + 2 : 0) + 10 + n*lh, y = 30 + (FO.AY - 22 - 30 - bh)/2;
     if(lab.size) (FXS.__sizes = FXS.__sizes || new Set()).add(lab.size);
     let h = `<div class="ar-pl" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${kf*1.4}pt;font-size:${kf}pt;line-height:${kf*1.4}pt;letter-spacing:2.2pt;color:var(--ar-accent);font-weight:600;text-align:${al}" data-slot="${slot}.room" data-lines="1">${esc(room)}</div>`;
@@ -388,21 +389,24 @@
         return {html: `<div class="ar-on-wb" style="position:relative;z-index:3">${b}</div>`, h: BH}; } }
     const lcss = 'font-family:Jost;font-weight:600;font-size:9pt;letter-spacing:1.8pt', LW = Math.min(130, Math.ceil(Math.max(...items.map(it => FXS.width(String(it.l).toUpperCase(), lcss)))) + 26), V = w - 36 - LW - 14;
     const T2 = FO.tableRows2(items.slice(0, 10), taken, {maxRows, Vs: [V - 24, V - 12, V]}), T1 = FO.tableRows(items.slice(0, 10), V, taken, {stack: true, maxRows: maxRows + 1, Vs: [V - 20, V - 10, V]}); T1.rows = T1.rows.filter(r => r.fill >= 0.86);
-    const two = T2.rows.length >= Math.min(3, maxRows) || T2.rows.length >= T1.rows.length, T = two ? T2 : T1, NL = two ? 2 : 1, lh = +(T.f*1.42).toFixed(2), rowH = NL*lh + 20, n = T.rows.length, BH = n*rowH + 12;
+    const two = T2.rows.length >= Math.min(3, maxRows) || T2.rows.length >= T1.rows.length, T = two ? T2 : T1, NL = two ? 2 : 1, lh = +(T.f*1.42).toFixed(2), rowH = NL*lh + 26, n = T.rows.length, BH = n*rowH;   // 11/29: no 6 pt pad above the first row or under the last, so every row sits centered between its edges (heading-uncentered)
     let b = `<div class="ar-wb" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${BH}pt"></div>`;
-    T.rows.forEach((r, i) => { const ry = y + 6 + i*rowH, tx = x + 18 + LW + 14;
+    T.rows.forEach((r, i) => { const ry = y + i*rowH, tx = x + 18 + LW + 14;
       if(i) b += `<div class="ar-rl" style="left:${x + 18}pt;top:${ry - .5}pt;width:${w - 36}pt;opacity:.22"></div>`;
       b += `<div class="ar-wl" style="left:${x + 18}pt;top:${ry + (rowH - 11)/2}pt;width:${LW - 8}pt;font-weight:600;font-size:9pt;letter-spacing:1.8pt" data-slot="${slot}.list.l${i}" data-lines="1">${esc(r.l)}</div>`;
       b += `<div class="ar-vrl" style="left:${x + 18 + LW}pt;top:${ry + 9}pt;height:${rowH - 18}pt;opacity:.3"></div>`;
       b += `<div class="abs" style="left:${tx}pt;top:${ry + (rowH - NL*lh)/2}pt;width:${T.V + 1}pt;height:${NL*lh}pt;font-weight:400;font-size:${T.f}pt;line-height:${lh}pt;font-family:Jost;color:#2a2a2a;overflow:hidden;${NL === 2 ? 'text-align:justify;text-align-last:left' : 'white-space:nowrap'}" data-slot="${slot}.list.t${i}" data-lines="${NL}">${esc(r.t)}</div>`; });
     return {html: `<div class="ar-on-wb" style="position:relative;z-index:3">${b}</div>`, h: BH}; };
   FO.left = (D) => { const K = D.sw || {}, I = K.left || {}, box = I.box || {}, P = K.plan || {}, C = P.ar || {};
-    const kid = C.left || (P.strip || []).find(id => (D.photos || {})[id]) || 'kitchen', rowC = FO.cards(D, C.leftRow || (P.left || []).filter(id => id !== kid).slice(0, 2));
+    const kid = C.left || (P.strip || []).find(id => (D.photos || {})[id]) || 'kitchen', rowC = FO.cards(D, C.leftRow || (P.left || []).filter(id => id !== kid).slice(0, 2)).slice(0, 3);
     let h = FO.armPhoto(D, kid, 'left.wide', true) + FO.colHead(D, kid, C.leftTitle || I.title, 'left', X0, FO.CX - 18 - X0, 'left');
-    const CY = FO.AB + 9 + 22, L = FO.ledger(D, box.items || [], X0, CY, CW, 3, 'left', C.leftTitle || I.title); h += L.html;
-    // the block: the kit's main color from under the card to the foot, its one rounded corner at the fold; two captioned rooms in white
-    const BT = CY + L.h + 22, n = Math.max(1, rowC.length), g = 22, W2 = (CW - (n - 1)*g)/n, clh = 13.5, Lc = 3, PY = BT + 22, RH = 772 - PY - 25 - Lc*clh;
-    let b = ''; rowC.forEach((c, i) => { b += FXS.captioned(D, c, X0 + i*(W2 + g), PY, W2, RH, Lc, 'left.photo' + i, {fs: 10, lh: clh, min: 3, gap: 0}).replace(`data-slot="left.photo${i}" data-room`, `data-slot="left.photo${i}" data-nopair="1" data-room`); });
+    const CY = FO.AB + 9 + FO.GAP, L = FO.ledger(D, box.items || [], X0, CY, CW, 3, 'left', C.leftTitle || I.title); h += L.html;
+    // the block: the kit's main color from under the card to the foot, its one rounded corner at the fold; the captioned rooms in white
+    // (owner 11/16: with the top tightened, a third room joins the row when its column still holds a real photo over a full caption)
+    const BT = CY + L.h + 20, PY = BT + 22, room = 772 - PY - 25, clh = 13.5;
+    if(rowC.length > 2 && (room - 6*clh) < 100) rowC.length = 2;
+    const n = Math.max(1, rowC.length), g = n > 2 ? 18 : 22, W2 = (CW - (n - 1)*g)/n, Lc = n > 2 ? Math.max(5, Math.min(8, Math.floor((room - W2/1.35)/clh))) : 3, RH = room - Lc*clh;
+    let b = ''; rowC.forEach((c, i) => { b += FXS.captioned(D, c, X0 + i*(W2 + g), PY, W2, RH, Lc, 'left.photo' + i, {fs: 10, lh: clh, min: 3, gap: 0}).replace(`data-slot="left.photo${i}" data-room`, `data-slot="left.photo${i}" data-nopair="1"${n > 2 ? ' data-minl="5"' : ''} data-room`); });   // three across: each caption at least as long as it ran two across   // three narrow columns: each caption writes as much as it did at two across
     h += AR.block(-9, BT, 621, 801 - BT, 46, b, 'ar-left-blk');
     return h; };
   // a ladder row: the photo at the left, a short vertical rule, the room's name and its caption beside it (sized after the fill, centered on
@@ -410,16 +414,16 @@
   FO.rung = (D, c, x, y, pw, ph, tw, slot, o) => { o = o || {}; c = FXS.augment(D, c); const lh = o.lh || 14, L0 = FXS.leadLabel(c.lead), cx = x + pw + 28, n = Math.max(3, Math.floor((ph - 22)/lh));
     return FXS.box(D, c.photo, x, y, pw, ph, slot) + `<div class="ar-vrl" style="left:${x + pw + 14}pt;top:${y + 10}pt;height:${ph - 20}pt;opacity:.3"></div>`
       + `<div class="abs" style="left:${cx}pt;top:${y}pt;width:${tw}pt;white-space:nowrap"><div class="lbl" data-slot="${slot}.label" data-lines="1" style="max-width:${tw}pt">${esc(L0.name.toUpperCase())}</div>${L0.size && !(FXS.__sizes = FXS.__sizes || new Set()).has(L0.size) ? (FXS.__sizes.add(L0.size), `<div class="lbl sz" data-size="1">${esc(L0.size)}</div>`) : ''}</div>`
-      + `<div class="abs cap side" data-ph-top="${y}" data-ph-h="${ph}"><div class="a" style="position:absolute;left:${cx}pt;top:${y + 20}pt;width:${tw}pt;height:${n*lh}pt;font-size:${o.fs || 10.5}pt;line-height:${lh}pt" data-slot="${slot}" data-room="${esc(L0.name)}" data-lh="${lh}" data-lines="${n}" data-min="3" data-narrow="0" ${FXS.sd(c.s)}></div></div>`; };
+      + `<div class="abs cap side" data-ph-top="${y}" data-ph-h="${ph}"><div class="a" style="position:absolute;left:${cx}pt;top:${y + 20}pt;width:${tw}pt;height:${n*lh}pt;font-size:${o.fs || 10.5}pt;line-height:${lh}pt" data-slot="${slot}" data-room="${esc(L0.name)}" data-lh="${lh}" data-lines="${n}" data-min="3" data-minl="${Math.max(3, Math.min(6, n - 2))}" data-narrow="0" ${FXS.sd(c.s)}></div></div>`; };   // owner 11/16: a rung writes as much as its photo is tall (no three short lines beside a tall photo)
   FO.right = (D) => { const K = D.sw || {}, R = K.right || {}, P = K.plan || {}, C = P.ar || {};
     const ids = C.right ? [C.right].concat(C.rightRow || []) : (P.right || []), cs = FO.cards(D, ids), top = cs[0], rest = cs.slice(1).sort((a, b) => (/bath|closet|laundry|powder/.test(a.photo) ? 1 : 0) - (/bath|closet|laundry|powder/.test(b.photo) ? 1 : 0)).slice(0, 2);
     const xr = 612 - FO.CX; let h = FO.armPhoto(D, top.photo, 'right.wide', false) + FO.colHead(D, top.photo, C.rightTitle || R.title, 'right', xr + 18, X1 - xr - 18, 'right');
     // the room's own write-up in P49's white box, set large as the page's lead, centered top to bottom in the box
-    const c0 = FXS.augment(D, top), nw = 3, by = FO.AB + 9 + 22, all = (c0.s || []).map(x => [].concat(x).slice().sort((p, q) => q.length - p.length)[0]).join(' '), wt = FXS.width(all, 'font-family:Jost;font-weight:400;font-size:13.5pt'),
+    const c0 = FXS.augment(D, top), nw = 3, by = FO.AB + 9 + FO.GAP, all = (c0.s || []).map(x => [].concat(x).slice().sort((p, q) => q.length - p.length)[0]).join(' '), wt = FXS.width(all, 'font-family:Jost;font-weight:400;font-size:13.5pt'),
       fsL = Math.max(12, Math.min(17.5, +(13.5*2.9*(CW - 40)/Math.max(1, wt)).toFixed(2))), wl = +(fsL*1.42).toFixed(2), bh = nw*wl + 30;   // a short pool sets larger, so the lead still runs three full lines
     h += `<div class="ar-wb" style="left:${X0}pt;top:${by}pt;width:${CW}pt;height:${bh}pt"></div><div class="abs cap ar-on-wb"><div class="a" style="position:absolute;left:${X0 + 20}pt;top:${by + 15}pt;width:${CW - 40}pt;height:${nw*wl}pt;font-size:${fsL}pt;line-height:${wl}pt;color:#2a2a2a" data-slot="right.photo0" data-room="${esc(FXS.leadLabel(top.lead).name)}" data-lh="${wl}" data-hbox="${nw*wl}" data-lines="${nw}" data-min="3" data-narrow="0" ${FXS.sd(c0.s)}></div></div>`;
     // the ladder: one or two rungs from under the box to the foot, ruled above, between and below
-    const y0 = by + bh + 22, n = Math.max(1, rest.length), RG = 14, rh = (766 - RG - y0 - (n - 1)*RG*2)/n, pw = 250;
+    const y0 = by + bh + 20, n = Math.max(1, rest.length), RG = 14, rh = (766 - RG - y0 - (n - 1)*RG*2)/n, pw = 250;
     h += `<div class="ar-rl" style="left:${X0}pt;top:${y0 - RG/2 - 4}pt;width:${CW}pt"></div>`;
     rest.forEach((c, i) => { const y = y0 + i*(rh + 2*RG); h += FO.rung(D, c, X0, y, pw, rh, X1 - (X0 + pw + 28), 'right.photo' + (i + 1), {fs: 10.5, lh: 14.5});
       h += `<div class="ar-rl" style="left:${X0}pt;top:${y + rh + RG}pt;width:${CW}pt"></div>`; });

@@ -109,28 +109,48 @@ window.brochureReady = (async function(){
       h += AR.block(-9, BT, BW + 9, H + 9 - BT, 34*k, agentLine(m, BT + (H - BT - ag.h)/2, BW - m - 40, 'left', true).html, 'ar-jl-blk');
       h += paperLogo(BW + 18, BT + 8*k, W - m - BW - 18, H - BT - 16*k, 'center');
     } else {
-      // ---------- JUST SOLD, its own card: P49's block grown into the whole card (the main color), its one rounded corner the photo's
-      // window: the house hangs at the right in a frame whose foot is the arc, the accent echo under it. On the color: JUST / SOLD in the
-      // tall Spectral caps in white, the street right under it, the seller question in Spectral, the note in P49's white box (sized to its
-      // text), the agent and the knockout logo on one row at the foot. No house features. ----------
+      // ---------- JUST SOLD, its own card (owner 11/16: "the design elements are fine but it looks too sparse"; made full): P49's block
+      // grown into the whole card (the main color). The house hangs at the right in a frame whose foot is the arc, the accent echo under it,
+      // taller than before. On the color at the left: JUST / SOLD in the tall Spectral caps in white, the street, the seller question in
+      // Spectral and the seller note under it in white (several true sentences, set to fill the column to the foot, justified). Under the
+      // house, P49's white box holds the agent: the headshot when the agent has one, the name, REALTOR(R) and the phone, and the logo on
+      // the white beside a short rule. No house features, no price. ----------
       h += `<div class="ar-blk" style="left:-9pt;top:-9pt;width:${W + 18}pt;height:${H + 18}pt"></div>`;
-      const PX = Math.round(W*(big ? 0.47 : 0.5)), YB = H*(big ? 0.56 : 0.58), YA = YB - 40*k;
+      const PX = Math.round(W*(big ? 0.47 : 0.5)), YB = Math.round(H*(big ? 0.6 : 0.62)), YA = YB - 42*k;
       let t = heroArc(PX, -9, W + 9 - PX, YB + 9, YA, YB, 'front.hero', 'ec-js', PX, W + 9);
-      const cw = PX - 18 - m, J = capsWord('Just Sold', cw, 96*k, 40, 2, 172*k); let y = 15 + 0.34*J.f;
-      t += AR.caps(J.ls, m - 3, y, cw + 4, J.f, J.lh, 'front.status', {color: 'var(--ar-on-main)'}); y += J.ls.length*J.lh + 10*k;
-      const A2 = addrLine(m, y, cw, 20*k, 12, 'front.address', 'left'); t += A2.html; y += A2.fs*1.25 + 14*k;
-      const qf = FXS.fitSize('Thinking about selling?', 'font-family:Spectral;font-weight:500', cw, 19*k, 12);
-      t += `<div class="ar-sp" style="left:${m}pt;top:${y}pt;width:${cw}pt;height:${qf*1.25}pt;font-size:${qf}pt;line-height:${qf*1.25}pt;color:var(--ar-gold)" data-slot="front.cta" data-lines="1">Thinking about selling?</div>`;
-      // the note in the white box under the photo, at the right; the agent row and the logo at the foot across the card
-      const nx = PX + 6, nw = W - m - nx, nb = 12*k, top = YB + 7*k + 16*k, room = H - m - 30*k - 12 - top - 2*nb, N2 = (F.note2 || []).slice();
-      let nt = null; for(const lf of [.95, .9]) for(const mm of [1, .94, .88, .82, .76, .7, .64, .58]) for(let fs = 13*k; fs >= (big ? 10.75 : 9.25) - 1e-6 && !nt; fs -= 0.25) N2.forEach(s => { if(nt) return; const w = (nw - 2*nb)*mm, Lw = FO.wrapLines(s, `${BF};font-weight:400;font-size:${fs}pt`, w), n = Lw.length; if(n >= 3 && Lw[n - 1] >= lf*w && Lw.slice(0, -1).every(x => x >= 0.75*w) && n*fs*1.4 <= room) nt = {t: s, n, fs, w}; });
-      if(!nt) nt = {t: N2[0] || '', n: 4, fs: 9.5, w: nw - 2*nb};
-      const nlh = nt.fs*1.4, bxw = nt.w + 2*nb, bxh = nt.n*nlh + 2*nb, by = top + Math.max(0, (room - nt.n*nlh)/2);
-      t += `<div class="ar-wb" id="notebox" style="left:${W - m - bxw}pt;top:${by}pt;width:${bxw}pt;height:${bxh}pt"></div><div class="abs" style="left:${W - m - bxw + nb}pt;top:${by + nb}pt;width:${nt.w}pt;height:${nt.n*nlh}pt;${BF};font-weight:400;font-size:${nt.fs}pt;line-height:${nlh}pt;color:#1b1b1b;text-align:justify;text-align-last:left" data-slot="front.note" data-lines="${nt.n}">${esc(nt.t)}</div>`;
-      // the left column's foot: a rule, then the agent; the logo at the right foot under the note
-      const ag = agentLine(m, 0, cw, 'left', true), ay = H - m - ag.h;
-      t += `<div class="ar-rl" style="left:${m}pt;top:${ay - 12*k}pt;width:${cw}pt"></div>` + agentLine(m, ay, cw, 'left', true).html;
-      t += koLogo(W - m - bxw, by + bxh + 12, bxw, H - m - (by + bxh + 12), 'center');
+      // JUST / SOLD as large as the column allows while the note under it still sets at least four full lines at a reading size
+      const cw = PX - 18 - m, NS = ((F.note || {}).s || []).map(x => [].concat(x)), keepI = [0, 1, 3, 4, 5].filter(i => NS[i]);   // the third sentence (recent sales) is the back's own step: said once
+      const cands = []; (function walk(i, acc){ if(i === keepI.length){ if(acc.length >= 2) cands.push(acc.join(' ')); return; } const al = NS[keepI[i]]; if(i >= 2) walk(i + 1, acc); al.forEach(a => walk(i + 1, acc.concat(a))); })(0, []);
+      const foot = H - m, qg = 6*k;
+      const plan = cm => { const J = capsWord('Just Sold', cw, cm, 40, 2, 196*k), y0 = 14 + 0.16*J.f, ya = y0 + J.ls.length*J.lh + 10*k, af = FXS.fitSize(ad, 'font-family:Jost;font-weight:600', cw - 4, 21*k, 12), top0 = ya + af*1.25 + 10*k;
+        const qf = FXS.fitSize('Thinking about selling?', 'font-family:Spectral;font-weight:500', cw, 21*k, 12), qh = qf*1.25, room = foot - top0 - qh - qg; let nt = null;
+        for(let fs = 12.5*k; fs >= 10.25 - 1e-6 && !nt; fs -= 0.25){ const lh = +(fs*1.42).toFixed(2), maxN = Math.floor(room/lh + 0.01); let best = null;
+          cands.forEach(c => { const Lw = FO.wrapLines(c, `${BF};font-weight:400;font-size:${fs}pt`, cw), n = Lw.length; if(n < 3 || n > maxN || Lw[n - 1] < 0.9*cw || Lw.slice(0, -1).some(x => x < 0.8*cw)) return; const sc = n*lh/room; if(!best || sc > best.sc + 1e-6) best = {t: c, n, fs, lh, sc}; });
+          if(best && best.sc >= 0.6) nt = best; }
+        return {J, y0, ya, top0, qf, qh, room, nt}; };
+      let G = null; for(let cm = 112*k; cm >= 72*k - 1e-6; cm -= 4*k){ const g = plan(cm); if(!G || (g.nt && (!G.nt || g.nt.fs > G.nt.fs + 1e-6))) G = g; if(g.nt && g.nt.n >= 4 && g.nt.fs >= 11.5*k - 1e-6) { G = g; break; } }
+      const J = G.J, qf = G.qf, qh = G.qh, top0 = G.top0; let y = G.y0, nt = G.nt;
+      t += AR.caps(J.ls, m - 3, y, cw + 4, J.f, J.lh, 'front.status', {color: 'var(--ar-on-main)'}); y = G.ya;
+      const A2 = addrLine(m, y, cw, 21*k, 12, 'front.address', 'left'); t += A2.html;
+      if(!nt){ const fs = 10.5*k, lh = +(fs*1.42).toFixed(2); nt = {t: (F.note2 || [])[0] || '', n: 3, fs, lh}; }
+      const gh = qh + qg + nt.n*nt.lh, gy = top0 + Math.max(0, (foot - top0 - gh)/2);
+      t += `<div class="ar-sp" style="left:${m}pt;top:${gy}pt;width:${cw}pt;height:${qh}pt;font-size:${qf}pt;line-height:${qh}pt;color:var(--ar-gold)" data-slot="front.cta" data-lines="1">Thinking about selling?</div>`;
+      t += `<div class="abs" id="notebox" style="left:${m}pt;top:${gy + qh + qg}pt;width:${cw}pt;height:${nt.n*nt.lh}pt;${BF};font-weight:400;font-size:${nt.fs}pt;line-height:${nt.lh}pt;color:var(--ar-on-main);text-align:justify;text-align-last:left" data-slot="front.note" data-own="1" data-lines="${nt.n}">${esc(nt.t)}</div>`;
+      // the agent in P49's white box under the house: headshot | name, REALTOR(R), phone | a short rule | the logo on the white
+      const bx = PX + 6, bw = W - m - bx, bt = YB + 7*k + 16*k, bh = foot - bt, pad = 12*k, ih = bh - 2*pad, hsz = hsSrc ? Math.min(ih, 96*k) : 0;
+      // with a headshot: the photo at the left, the name, REALTOR(R), the phone and the logo stacked beside it; without: the name block and the logo side by side, a short rule between
+      const lgW = (hsz && !big) ? 0 : Math.round(bw*(hsz ? 0.3 : 0.38)), tx = bx + pad + (hsz ? hsz + 14*k : 6*k), txw = bx + bw - pad - (lgW ? lgW + 16*k : 0) - tx;
+      const ns = Math.min(19*k, FXS.fitSize(A.name || '', `${BF};font-weight:700`, txw, 19*k, 11)), ph = Math.min(15.5*k, FXS.fitSize(A.phone || '', `${BF};font-weight:600`, txw, 15.5*k, 10)), dsf = 8.8*k, lgH = (hsz && !lgW) ? Math.min(26*k, ih*0.28) : 0;
+      const ah = ns*1.22 + (desT ? dsf*1.6 : 0) + ph*1.3 + (lgH ? 8*k + lgH : 0), ay = bt + (bh - ah)/2;
+      t += `<div class="ar-wb" style="left:${bx}pt;top:${bt}pt;width:${bw}pt;height:${bh}pt"></div>`;
+      if(hsz) t += `<div class="abs" style="left:${bx + pad}pt;top:${bt + (bh - hsz)/2}pt;width:${hsz}pt;height:${hsz}pt;overflow:hidden;background:#e7e3da" data-role="agent-headshot"><img src="${esc(hsSrc)}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 20%"></div>`;
+      t += `<div class="abs" style="left:${tx}pt;top:${ay}pt;width:${txw}pt;white-space:nowrap">`
+        + `<div style="${BF};font-weight:700;font-size:${ns}pt;line-height:${ns*1.22}pt;color:#1b1b1b" data-slot="agent.name" data-lines="1">${esc(A.name || '')}</div>`
+        + (desT ? `<div style="${BF};font-weight:600;font-size:${dsf}pt;line-height:${dsf*1.6}pt;letter-spacing:1.8pt;color:var(--ar-main)" data-slot="agent.desig" data-lines="1">${esc(desT)}</div>` : '')
+        + `<div style="${BF};font-weight:600;font-size:${ph}pt;line-height:${ph*1.3}pt;color:#1b1b1b" data-slot="agent.phone" data-lines="1">${esc(A.phone || '')}</div></div>`;
+      if(lgH) t += paperLogo(tx, ay + ah - lgH, Math.min(txw, 150*k), lgH, 'flex-start');
+      else { t += `<div class="ar-vrl" style="left:${bx + bw - pad - lgW - 8*k}pt;top:${bt + pad + 4}pt;height:${ih - 8}pt;opacity:.3;background:#1b1b1b"></div>`;
+        t += paperLogo(bx + bw - pad - lgW, bt + pad, lgW, ih, 'center'); }
       h += `<div class="ar-band">${t}</div>`;
     }
   } else {
@@ -213,7 +233,7 @@ window.brochureReady = (async function(){
   window.photoPlacements = SW.placements;
 
   // the Just Sold note as the browser sets it: if its last line runs short, the next true wording (or a narrower measure) that fills
-  function fixNote(){ const el = document.querySelector('[data-slot="front.note"]'), bx = document.getElementById('notebox'); if(!el || !bx) return; const F = ((K || {}).front || {}), N2 = (F.note2 || []).slice();
+  function fixNote(){ const el = document.querySelector('[data-slot="front.note"]'), bx = document.getElementById('notebox'); if(!el || !bx || el.dataset.own) return; const F = ((K || {}).front || {}), N2 = (F.note2 || []).slice();
     const ok = () => { const L = SW.lines(el); return L.n >= 3 && L.fill >= 0.9 && (L.min == null || L.min >= 0.75); }; if(ok()) return;
     const w0 = parseFloat(el.style.width), x0 = parseFloat(el.style.left), lh = parseFloat(el.style.lineHeight), maxN = Math.floor(parseFloat(el.style.height)/lh + 0.01), keep = el.textContent;
     for(const mm of [1, .97, .94, .91, .88, .85, .82]) for(const t of N2){ el.style.width = (w0*mm) + 'pt'; el.textContent = t; const L = SW.lines(el); if(L.n >= 3 && L.n <= maxN && L.fill >= 0.9 && L.min >= 0.75){ const d = w0*(1 - mm); el.style.left = (x0 + d) + 'pt'; bx.style.left = (parseFloat(bx.style.left) + d) + 'pt'; bx.style.width = (parseFloat(bx.style.width) - d) + 'pt'; el.style.height = (L.n*lh) + 'pt'; el.dataset.lines = L.n; const nb = parseFloat(el.style.top) - parseFloat(bx.style.top); bx.style.height = (L.n*lh + 2*nb) + 'pt'; return; } }
