@@ -84,7 +84,10 @@ FXP.start(['400 20pt "Great Vibes"', '500 20pt Oswald', '600 20pt Oswald', '700 
   const heroFit2 = (w, h) => { const ph0 = (D.photos || {})[hero] || {}; if(!heroFit(w, h)) return false; if(!ph0.box || !ph0.w || !ph0.h) return true; const ia = ph0.w/ph0.h, ta = w/h, [x0, y0, x1, y1] = ph0.box; return ta >= ia ? true : ta/ia >= (x1 - x0) + .07; };   // growth keeps a margin around the house
   let HERO_H;   // full-width pieces: the shortest frame that holds the whole house, never under 54% of the width
   const W1 = Math.round(WP*.76);
-  { let h0 = Math.round(W1*(shape === 'square' ? .7 : .76)); const lim = Math.round(W1*1.1); let h = h0; while(h < lim && !heroFit(W1, h)) h += 4; HERO_H = h; }
+  { let h0 = Math.round(W1*(shape === 'square' ? .7 : .76)); const lim = Math.round(W1*1.1); let h = h0; while(h < lim && !heroFit(W1, h)) h += 4;
+    // a wide house (a ranch across the photo) needs a shorter frame, not a taller one: back from h0 down to 54% of the width until it fits (12/1/2026, order page sample)
+    if(!heroFit(W1, h)){ let s = h0; while(s > W1*.54 && !heroFit(W1, s)) s -= 4; if(heroFit(W1, s)) h = s; }
+    HERO_H = h; }
   const heroBlock = (x, y, w, h) => pic(hero, p(x), p(y), p(w), p(h));
   let HERO_W = 0;   // side pieces: the narrowest column that holds the whole house
   if(shape === 'wide' || shape === 'gbp'){ let w0 = Math.round(WP*.5); const lim = Math.round(WP*.7); while(w0 < lim && !heroFit(w0, HP)) w0 += 8; HERO_W = w0; }
