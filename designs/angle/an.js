@@ -164,7 +164,7 @@
       for(const alt of S[i]) walk(m, i + 1, acc.concat(alt));
     };
     for(let m = 1; m < (1 << n); m += 2) walk(m, 0, []);   // the first sentence always stays: it carries the point of the box
-    if(!best && n > 1) for(let m = 2; m < (1 << n); m += 2) walk(m, 0, []);   // no set with it fills the box: the others are tried without it (a caption is about its photo, whichever true sentence leads)
+    if(!best && n > 1 && !el.dataset.keep1) for(let m = 2; m < (1 << n); m += 2) walk(m, 0, []);   // no set with it fills the box: the others are tried without it (a caption is about its photo, whichever true sentence leads)
     if(best) return best;
     el.dataset.diag = `best ${T} lines: ${near ? Math.round(near.fill*100) + '%' : 'none'}` + (hi ? `; ${T+1} lines min ${Math.round(hi.fill*100)}%` : '') + (lo ? `; ${T-1} lines max ${Math.round(lo.fill*100)}%` : '');
     el.__near = near;

@@ -161,8 +161,9 @@ window.brochureReady = (async function(){
     { const sfs = big ? (sold ? 34 : 28) : 23, bw = FXS.width(sold ? 'JUST SOLD' : 'JUST LISTED', `font-family:Libre Baskerville;font-weight:700;letter-spacing:-.6pt;font-size:${sfs}pt`) + 18, bhh = big ? 42 : 36, aw = lw - bw - 12, ad = String(L.address || ''), css = 'font-family:Libre Baskerville;font-weight:400;letter-spacing:0pt';
       let as = FXS.fitSize(ad, css, aw, big ? 17 : 14, 9.5), al = [ad]; if(FXS.width(ad, `${css};font-size:${as}pt`) > aw){ as = 10.5; al = FO.wrapText(ad, `${css};font-size:${as}pt`, aw); }
       if(sold){   // the Just Sold back: JUST SOLD in Baskerville bold capitals and the full street standing on one drafting rule
-        const bs = big ? 40 : 33, BH = big ? 66 : 58, bw2 = FXS.width('JUST SOLD', `font-family:Libre Baskerville;font-weight:700;letter-spacing:-.8pt;font-size:${bs}pt`) + 20;
-        h += `<div class="pc-bstatus" style="left:${X - 2}pt;top:${BH - bs*1.25 + 2}pt;width:${bw2}pt;height:${bs*1.25}pt;font-family:var(--ar-serif);font-weight:700;font-size:${bs}pt;line-height:${bs*1.25}pt;letter-spacing:-.8pt;color:var(--ar-on)" data-slot="back.status" data-lines="1" data-small="1">JUST SOLD</div>`;
+        // JUST SOLD sized so its letters sit centered between the top edge and the drafting rule (16 pt either side; the 11/17 heading rule)
+        const BH = big ? 66 : 58, hg = 16, bs = Math.min(big ? 40 : 33, (BH + 3 - 2*hg)/1.04), bw2 = FXS.width('JUST SOLD', `font-family:Libre Baskerville;font-weight:700;letter-spacing:-.8pt;font-size:${bs}pt`) + 20;
+        h += `<div class="pc-bstatus" style="left:${X - 2}pt;top:${hg - 0.197*bs}pt;width:${bw2}pt;height:${bs*1.25}pt;font-family:var(--ar-serif);font-weight:700;font-size:${bs}pt;line-height:${bs*1.25}pt;letter-spacing:-.8pt;color:var(--ar-on)" data-slot="back.status" data-lines="1" data-small="1">JUST SOLD</div>`;
         const ss2 = FXS.fitSize(ad, css, lw - bw2 - 6, big ? 18 : 15, 10); h += `<div class="abs" style="left:${X + bw2}pt;top:${BH - ss2*1.3 - 3}pt;width:${lw - bw2 + 1}pt;height:${ss2*1.3}pt;font-family:var(--ar-serif);font-weight:400;font-size:${ss2}pt;line-height:${ss2*1.3}pt;color:var(--ar-on);white-space:nowrap" data-slot="back.address" data-lines="1">${esc(ad)}</div>`;
         h += `<div class="ar-rule" style="left:${X}pt;top:${BH + 3}pt;width:${lw}pt"></div>`;
         window.__soldTop = BH + 3 + 16;
@@ -179,17 +180,31 @@ window.brochureReady = (async function(){
       // no stray rule), its caption under it, then the About paragraph on the edged panel.
       const c = ps[0], cl = 3, ph = FOOT - 4 - py - 5 - cl*CL, rf = 0.16, AX = Z.address[0] - 5;   // owner 11/16: the room runs to the right edge, under the postage and address markups
       // the 6x11: the room bleeding off the left edge and a second room beside it that dissolves to the right, captions under both
-      const two = big && ps[1], pw = two ? (lw - G)*0.52 : W + 9 - X;
-      if(two){ const c2 = ps[1], x2 = X + pw + 18, w2 = W + 9 - x2;
-        rowH += `<div class="abs" data-under-mail="1" data-bleedr="1" style="left:${x2}pt;top:${py}pt;width:${w2}pt;height:${ph}pt">${SW.photo(D, c2.photo, 'position:absolute;inset:0', 'back.photo1')}</div>`;
-        rowH += FO.ticks(x2, py, w2, ph, {n: 9, off: 6, only: ['tl']});
-        rowH += cap(c2, 'back.photo1', cl, `position:absolute;left:${x2}pt;top:${py + ph}pt;width:${AX - 6 - x2}pt;padding-top:5pt`); }
-      if(c){ rowH += `<div class="abs" data-under-mail="1" ${two ? '' : 'data-bleedr="1"'} style="left:${X}pt;top:${py}pt;width:${pw}pt;height:${ph}pt">${SW.photo(D, c.photo, 'position:absolute;inset:0', 'back.photo0')}</div>`;
-        rowH += FO.ticks(X, py, pw, ph, {n: 9, off: 6, only: two ? ['tl', 'tr'] : ['tl']});
-        rowH += cap(c, 'back.photo0', cl, `position:absolute;left:${X}pt;top:${py + ph}pt;width:${(two ? pw : AX - 8 - X)}pt;padding-top:5pt`).replace('data-lines="' + cl + '"', 'data-lines="' + cl + '" data-try="' + (cl === 4 ? '4,3' : '3') + '"'); }
+      // owner 11/16 (Architect review): no photo behind the address block; the rooms stop at the address column, clear of every mail markup
+      const two = big && ps[1], pw = two ? (lw - G)*0.52 : lw;
+      if(two){ const c2 = ps[1], x2 = X + pw + 18, w2 = X + lw - x2;
+        rowH += `<div class="abs" style="left:${x2}pt;top:${py}pt;width:${w2}pt;height:${ph}pt">${SW.photo(D, c2.photo, 'position:absolute;inset:0', 'back.photo1')}</div>`;
+        rowH += FO.ticks(x2, py, w2, ph, {n: 9, off: 6, only: ['tl', 'tr']});
+        rowH += cap(c2, 'back.photo1', cl, `position:absolute;left:${x2}pt;top:${py + ph}pt;width:${w2}pt;padding-top:5pt`); }
+      if(c){ rowH += `<div class="abs" style="left:${X}pt;top:${py}pt;width:${pw}pt;height:${ph}pt">${SW.photo(D, c.photo, 'position:absolute;inset:0', 'back.photo0')}</div>`;
+        rowH += FO.ticks(X, py, pw, ph, {n: 9, off: 6, only: ['tl', 'tr']});
+        rowH += cap(c, 'back.photo0', cl, `position:absolute;left:${X}pt;top:${py + ph}pt;width:${pw}pt;padding-top:5pt`).replace('data-lines="' + cl + '"', 'data-lines="' + cl + '" data-try="' + (cl === 4 ? '4,3' : '3') + '"'); }
+      // the facts take the room between the postage box and the address block: Baskerville figures in the accent over wide-tracked labels, hairlines between
+      { const qy = Z.postage[1] + Z.postage[3] + 5 + 8, qh = Z.address[1] - 5 - 8 - qy, qx = rx, qw = W - 16 - rx, bn = window.BD && BD.bathNum ? BD.bathNum(L) : {num: L.baths, label: 'Baths'};
+        const cells = [L.beds ? {n: String(L.beds), l: L.beds == 1 ? 'Bedroom' : 'Bedrooms'} : null, L.baths ? {n: bn.num, l: bn.label} : null, L.sqft ? {n: Number(L.sqft).toLocaleString('en-US'), l: 'Sq Ft'} : null].filter(Boolean);
+        const cw = qw/Math.max(1, cells.length), fs = big ? 24 : 22, lt = Math.max(0.6, Math.min(1.6, ...cells.map(c => (cw - 14 - FXS.width(c.l.toUpperCase(), 'font-family:Instrument Sans;font-weight:600;font-size:8.6pt'))/Math.max(1, c.l.length)))), ls = 8.6, blk = fs*1.15 + 4 + ls*1.3, ty = qy + (qh - blk)/2;
+        cells.forEach((c, i) => { const cx = qx + i*cw; if(i) h += `<div class="ar-vhair" style="left:${cx}pt;top:${ty + 2}pt;height:${blk - 4}pt"></div>`;
+          h += `<div class="abs" style="left:${cx}pt;top:${ty}pt;width:${cw}pt;height:${fs*1.15}pt;font-family:var(--ar-serif);font-weight:400;font-size:${fs}pt;line-height:${fs*1.15}pt;color:var(--ar-accent);text-align:center;white-space:nowrap" data-slot="back.fact${i}" data-lines="1">${c.n}</div>`;
+          h += `<div class="abs" style="left:${cx}pt;top:${ty + fs*1.15 + 4}pt;width:${cw}pt;height:${ls*1.3}pt;font-family:var(--ar-label);font-weight:600;font-size:${ls}pt;line-height:${ls*1.3}pt;letter-spacing:${lt.toFixed(2)}pt;text-transform:uppercase;color:var(--ar-on);text-align:center;white-space:nowrap" data-slot="back.fact${i}.l" data-lines="1">${esc(c.l)}</div>`; }); }
       bx = FOOT; bh = 0;
     } else { bx = window.__soldTop || py; bh = FOOT - 4 - bx;
-      const hx = rx - 4, hy = big ? 60 : bx + 40; rowH += `<div class="abs" data-under-mail="1" style="left:${hx}pt;top:${hy}pt;width:${W + 9 - hx}pt;height:${FOOT - 4 - hy}pt">${SW.photo(D, (() => { const hid = ((K.front || {}).cap || {}).photo || 'front', alt = ((((D.sw || {}).pc || {}).jl || {}).back || {}).photos || []; return SW.fits(D, hid, W + 9 - hx, FOOT - 4 - hy) || !alt[0] ? hid : alt[0].photo; })(), 'position:absolute;inset:0', 'back.house')}</div>` + FO.ticks(hx, hy, W + 9 - hx, FOOT - 4 - hy, {n: 9, off: 6, only: ['tl', 'bl']}); }
+      // owner 11/16 (Architect review): no photo behind the address block; the seller question takes the room between the postage box and the address block
+      const cq = 'Thinking about selling?', qy = Z.postage[1] + Z.postage[3] + 5 + 6, qh = Z.address[1] - 5 - 6 - qy, qw = W - 16 - rx, scss2 = 'font-family:Libre Baskerville;font-weight:400';
+      let qs = FXS.fitSize(cq, scss2, qw, big ? 24 : 21, 13), ql = [cq]; if(qs < (big ? 20 : 18)){ ql = ['Thinking about', 'selling?']; qs = Math.min(FXS.fitSize(ql[0], scss2, qw, big ? 26 : 23, 13), (qh/2)/1.22); }
+      // a short accent drafting rule closes the question just above the address block; the question sits centered between the postage box and it
+      const ry = Z.address[1] - 5 - 4, py0 = Z.postage[1] + Z.postage[3], rlW = qw;
+      h += `<div class="ar-hair" style="left:${rx + qw - rlW}pt;top:${ry}pt;width:${rlW}pt;background:var(--ar-accent);opacity:.9"></div>`;
+      h += `<div class="abs" style="left:${rx}pt;top:${py0 + (ry - py0 - ql.length*qs*1.22)/2}pt;width:${qw}pt;height:${ql.length*qs*1.22}pt;font-family:var(--ar-serif);font-weight:400;font-size:${qs}pt;line-height:${qs*1.22}pt;color:var(--ar-accent);text-align:right;white-space:nowrap" data-slot="back.cta" data-lines="${ql.length}">${ql.map(esc).join('<br>')}</div>`; }
     h += `<div class="row" style="position:absolute;left:0;top:0;width:${W}pt;height:${H}pt;display:block;pointer-events:none">${rowH}</div>`;
     // return address beside the postage box, on the taupe, right-justified to the postage panel's edge
     const onBar = false;
@@ -205,7 +220,6 @@ window.brochureReady = (async function(){
         <div class="k" style="flex:none;margin-bottom:0" data-slot="back.box.k" data-lines="1">Here’s how I’d start</div>
         <div class="pc-steps" id="stepslist" style="flex:none;display:grid;grid-template-columns:repeat(${cols},1fr);column-gap:22pt;row-gap:${big ? 0 : 4}pt;font-size:${sfs}pt;line-height:${slh}pt;color:var(--fx-on)">${steps.map((e, i) => item(e, i)).join('')}</div>
         <div class="pc-call" style="flex:none;font-size:${big ? 13 : 11.5}pt;line-height:16pt" data-slot="back.call" data-lines="1">${esc(B.call || 'Call or text me anytime.')}</div></div>`;
-      if(big) h += `<div class="abs ar-serif" id="jscta" style="left:${X}pt;top:0;width:${lw}pt;height:30pt;font-size:21pt;line-height:30pt;color:var(--ar-accent);display:none" data-slot="back.cta" data-lines="1">Thinking about selling?</div>`;
     }
     // the standard postcard contact card (owner 11/7): full width on the taupe under the address block, above the barcode strip; agent left, the one logo and the office lines right
     h += ContactCard.html([X, cardY, W - 2*X, cardH], Object.assign({}, A, {headshot: hsSrc}), Object.assign({}, b, {logo: AR.logoSrc(D)}), {postcard: true, fine: '', bottomGap: 0.5, grow: 0, fieldAccent: true, s: {inlineLabel: true, desigInline: true, pad: [3, 14, 2], hsGap: 11, hsW: 32, name: 16, nameFloor: 12, phone: 12, label: 8.6, line: 9, rowGap: 14, panelW: big ? 230 : 200, panelPad: [2, 4], panelGap: 10, office: 8.6, officeLH: 1.1, logo: {wide: [100, 24], square: [28, 28], tall: [30, 30]}}});
@@ -305,7 +319,7 @@ window.brochureReady = (async function(){
     items.forEach((el, i) => { const w = el.textContent.trim().split(/\s+/).filter(Boolean).length; if(w < 8) out.push({slot: 'back.step' + i, kind: 'js-bullet-too-short', detail: `${w} words: "${el.textContent.trim()}"`}); });
     if(items.length < 6) out.push({slot: 'back.steps', kind: 'fewer-than-six-bullets', detail: items.length + ' bullets'});
     const cs = getComputedStyle(box), inner = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), line = el => { const r = document.createRange(); r.selectNodeContents(el); const rs = [...r.getClientRects()].filter(q => q.width > 1); const lh = parseFloat(getComputedStyle(el).lineHeight) || 0; const rows = new Set(rs.map(q => Math.round(q.top))).size; return rows*lh; };
-    let used = items.reduce((n, el) => n + line(el), 0); const k = box.querySelector('.k'), call = box.querySelector('.pc-call'); if(k) used += parseFloat(getComputedStyle(k).lineHeight) || 11; if(call) used += parseFloat(getComputedStyle(call).lineHeight) || 16;
+    let used = items.reduce((n, el) => n + line(el), 0); const k = box.querySelector('.k'), call = box.querySelector('.pc-call'); if(k) used += parseFloat(getComputedStyle(k).lineHeight) || 11; if(call) used += parseFloat(getComputedStyle(call).lineHeight) || 16; { const lst = box.querySelector('.pc-steps'), rg = lst ? parseFloat(getComputedStyle(lst).rowGap) || 0 : 0; if(rg && big) used += rg*(lst.children.length - 1); }   // 6x11: the row spacing between the six steps is the box's leading
     const fill = used/inner; window.__jsFill = +fill.toFixed(2);
     if(fill < .85) out.push({slot: 'back.steps', kind: 'js-box-under-85', detail: `the Just Sold box is ${Math.round(fill*100)}% full (85% minimum)`});
     return out; }
@@ -316,10 +330,13 @@ window.brochureReady = (async function(){
       let best = null;
       for(let fs = 15.5; fs >= 14.1 - 1e-6; fs -= 0.1){ list.style.fontSize = fs + 'pt'; const lh = fs*1.62; list.style.lineHeight = lh + 'pt'; stp.forEach(e => { e.dataset.lh = lh; }); its.forEach(it => { it.querySelector('.bx').style.marginTop = ((lh - 13)/2) + 'pt'; }); SW.fill();
         if(stp.every(e => SW.lines(e).n === 1)){ const fill = Math.min(...stp.map(e => (e.getBoundingClientRect().width ? (() => { const r = document.createRange(); r.selectNodeContents(e); const q = [...r.getClientRects()]; return q.length ? (Math.max(...q.map(x => x.right)) - Math.min(...q.map(x => x.left)))/list.getBoundingClientRect().width : 0; })() : 0))); best = {fs, lh, fill}; break; } }
-      if(!best) return;
+      if(!best) best = {fs: 14.1};   // a step that sets one line only at its own smaller size: the leading still opens below
       // the box keeps its room down to the foot rule; the six steps spread over it (the leading opens, up to 2.1x the size)
-      box.style.justifyContent = 'space-between'; const inner = parseFloat(box.style.height) - 20, lh2 = Math.min(best.fs*2.1, (inner - 11 - 16 - 10)/6);
-      list.style.lineHeight = lh2 + 'pt'; stp.forEach(e => { e.dataset.lh = lh2; e.style.lineHeight = lh2 + 'pt'; }); its.forEach(it => { it.querySelector('.bx').style.marginTop = ((lh2 - 15)/2) + 'pt'; });
+      // owner 11/30 (Architect 6x11 back, fill check 88%): the heading and the call sit at the box's padding, the six steps spread over every point between them (row spacing, measured on the page)
+      box.style.justifyContent = 'space-between'; box.style.paddingTop = box.style.paddingBottom = '7pt'; list.style.rowGap = '0pt';
+      const kE = box.querySelector('.k'), cE = box.querySelector('.pc-call'), hpx = e => e ? e.getBoundingClientRect().height : 0, bpx = box.getBoundingClientRect().height, ppt = bpx/parseFloat(box.style.height);
+      const free = (bpx - 14*ppt - hpx(kE) - hpx(cE) - 2*8*ppt - hpx(list))/ppt;   // pt left once the heading, the call, 8 pt either side of the list and the list itself are in
+      if(free > 0) list.style.rowGap = (free/5) + 'pt';
       return; }
     const stp = [...list.querySelectorAll('.stp')], its = [...list.querySelectorAll('.it')], fits = () => box.scrollHeight <= box.clientHeight + .5;
     const okLines = () => stp.every(e => { const L = SW.lines(e); return L.n === 1 || (L.fill >= .9 && L.min >= .8); });

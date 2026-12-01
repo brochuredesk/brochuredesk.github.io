@@ -87,35 +87,67 @@ window.brochureReady = (async function(){
     const k = big ? 1.12 : 1, pid = F.cap.photo, M = 30, BH = Math.round(78*k);
     const SER = "font-family:'DM Serif Display'";
     if(sold){
-      // ---- Just Sold front (design pass 11/15, its own composition): B16's dark field as one L. Across the top, "Just Sold" as one oversized two-tone
-      // line with the street and the city right under it; down the left, the seller question, the agent's two-line note in the accent outlined box and
-      // the agent, quiet, with the one logo; the whole house fills the rest edge to edge to the bleed. No features. ----
-      let CWd = big ? 250 : 232; const TXs = M, hood = FXS.hood(L);
+      // ---- Just Sold front (owner 11/16/2026, Alder Row review: "needs more information, there's only one small box; the 'I sold a home' text isn't
+      // big enough"): "Just Sold" as one oversized two-tone line across the card with the street and the city under it, as before; down the left on
+      // the dark, the seller question, the agent's note set large in DM Serif in B16's accent outlined box, and "How I'd sell yours" in three steps
+      // with B16's DM Serif accent numerals (the sign-in sheet rows); the whole house to the bleed; B16's light paper band across the foot carries
+      // the agent (headshot when there is one), the phone, email and site, and the one logo in color. No features, no price. ----
+      let CWd = big ? 300 : 262; const TXs = M;
       let y = 0;
-      const ss = FXS.fitSize('Just Sold', SER, W - 2*M - 8, 92, 48);   // the card's one oversized move: the status across the full width
-      y = 24 - ss*0.3 + 0.27*ss;   // the letters' box clears the trim by 0.2 in (live type rule)
+      const ss = FXS.fitSize('Just Sold', SER, W - 2*M - 8, big ? 88 : 78, 48);   // the card's one oversized move: the status across the full width (78 pt: the note below it gets the room to be set large, owner 11/16)
+      y = 24 - ss*0.3 + 0.27*ss - 17;   // the letters' box clears the trim by 0.2 in (live type rule); set 17 pt higher so the status sits centered between the top edge and the street
       h += `<div class="ep-hl" style="left:${TXs - 2}pt;top:${y}pt;width:${W - 2*M + 4}pt;height:${ss*1.3}pt;font-size:${ss}pt;line-height:${ss*1.3}pt" data-slot="front.status" data-lines="1">Just <span style="color:var(--ep-accent)">Sold</span></div>`;
-      y += ss*1.1;
+      y += ss*1.1 + 17.5;
       const ad = String(L.address || ''), as = FXS.fitSize(ad, SER, 330*k, 22*k, 15), pl = FXS.placeLine(L).toUpperCase();
       h += EP.pin(TXs - 1, y + (as*1.15 - 15*k)/2, 15*k) + `<div class="abs" style="left:${TXs + 22*k}pt;top:${y}pt;width:${W - 2*M - 22*k}pt;height:${as*1.3}pt;white-space:nowrap;overflow:hidden" data-slot="front.address" data-lines="1"><span style="font-family:var(--ep-serif);font-weight:400;font-size:${as}pt;line-height:${as*1.15}pt;color:var(--ep-on)">${esc(ad)}</span><span class="fo-place" style="position:static;display:inline;margin-left:12pt;font-size:${8.6*k}pt" data-slot="front.city">${esc(pl)}</span></div>`;
       y += as*1.15 + 7*k;
-      const TB = y; while(CWd < W*0.5 && !SW.fits(D, pid, W + 9 - CWd, H + 9 - TB)) CWd += 6;
-      // the house: from the column's edge to the bleed, from the band to the bleed (the whole house always fits this frame: checked)
-      h += `<div class="abs" style="left:${CWd}pt;top:${TB}pt;width:${W + 9 - CWd}pt;height:${H + 9 - TB}pt">${SW.photo(D, pid, 'position:absolute;inset:0', 'front.hero')}</div>`;
-      // the column: the question, the note box, the agent and the logo at its foot
-      const cw = CWd - TXs - 16; let cy = TB + 14*k;
-      const cq = 'Thinking about selling?', cqs = FXS.fitSize(cq, SER, cw, 19*k, 12), cql = FO.wrapText(cq, `${SER};font-size:${cqs}pt`, cw);
-      cql.forEach((ln, i) => { h += `<div class="ep-serif" style="left:${TXs}pt;top:${cy + i*cqs*1.12}pt;width:${cw}pt;height:${cqs*1.3}pt;font-size:${cqs}pt;line-height:${cqs*1.3}pt;color:var(--ep-accent)" data-slot="front.cta${i ? '.' + i : ''}" data-lines="1">${esc(ln)}</div>`; });
-      cy += cql.length*cqs*1.12 + 12*k;
-      const lh = 14*k, n = 3;
-      h += `<div class="ep-obox" id="jsnote" style="left:${TXs}pt;top:${cy}pt;width:${cw}pt;height:${n*lh + 18}pt"></div>`;
-      h += `<div class="abs cap"><div class="a" style="position:absolute;left:${TXs + 11}pt;top:${cy + 9}pt;width:${cw - 22}pt;height:${n*lh}pt;font-size:${10.4*k}pt;line-height:${lh}pt;color:var(--ep-on)" data-slot="front.note" data-lh="${lh}" data-lines="${n}" data-try="4,3" data-min="2" data-narrow="0" data-flexh="1" ${FXS.sd(capC.s || [])}></div></div>`;
-      // the agent, quiet: name, phone, email and site; the logo under them
-      const ns = Math.min(FXS.fitSize(A.name || '', SER, cw, 19*k, 13), ss/2.4), lgW = Math.min(cw, 128*k), lgH = 30*k, noteB = cy + 4*lh + 18 + 12, mailOk = A.email && H - 18 - lgH - 10 - 15*k - ns*1.25 - 16*k >= noteB, ay = H - 18 - lgH - 10 - (mailOk ? 15*k : 0) - ns*1.25 - 16*k;
-      if(ay < noteB) issues.push({slot: 'agent.name', kind: 'overlap', detail: 'the agent block runs into the note box'});
-      h += `<div class="abs" id="jsagent" style="left:${TXs}pt;top:${ay}pt;width:${cw}pt"><div style="font-family:var(--ep-serif);font-weight:400;font-size:${ns}pt;line-height:${ns*1.25}pt;color:var(--ep-on);white-space:nowrap" data-slot="agent.name" data-lines="1">${esc(A.name || '')}</div><div style="font-family:var(--ep-font);font-weight:700;font-size:${11*k}pt;line-height:${16*k}pt;color:var(--ep-accent);white-space:nowrap;letter-spacing:.3pt" data-slot="agent.phone" data-lines="1">${esc(A.phone || '')}</div>${[mailOk ? A.email : ''].filter(Boolean).map((m, i) => `<div style="font-family:var(--ep-font);font-weight:500;font-size:${9*k}pt;line-height:${15*k}pt;color:var(--ep-soft);white-space:nowrap;overflow:hidden" data-slot="agent.contact${i}" data-lines="1" data-fine="1">${esc(m)}</div>`).join('')}</div>`;
-      h += `<div class="abs logo${(b.logoKnockout || b.logoOnDark) ? '' : ' w'}" data-area="${lgW*lgH}" data-maxh="${lgH}" style="left:${TXs}pt;top:${H - 18 - lgH}pt;width:${lgW}pt;height:${lgH}pt">${EP.logoSrc(D) ? `<img src="${esc(EP.logoSrc(D))}" alt="">` : `<span class="word" data-slot="broker.name" data-lines="1">${esc(b.brokerage || '')}</span>`}</div>`;
-      if(!SW.fits(D, pid, W + 9 - CWd, H + 9 - TB)) issues.push({slot: 'front.hero', kind: 'house-cropped', detail: 'the whole house does not fit the Just Sold frame'});
+      const TB = y, BHs = 62, bandY = H - BHs;
+      while(CWd < W*0.56 && !SW.fits(D, pid, W + 9 - CWd, bandY - TB)) CWd += 6;
+      // a tall house narrows the frame and leaves an empty corner beside the status: when the status and the street fit left of a frame that
+      // runs from the top bleed to the band, the house takes that taller frame instead (the corner is the photo)
+      let PT = TB; { const tw = FXS.width('Just Sold', `${SER};font-size:${ss}pt`), aw = 22*k + FXS.width(ad, `${SER};font-size:${as}pt`) + 12 + FXS.width(pl, `font-family:Manrope;font-weight:700;letter-spacing:2pt;font-size:${8.6*k}pt`);
+        const c2 = Math.ceil(TXs + Math.max(tw, aw) + 18);   // the frame starts just right of the status and the street
+        if(c2 <= CWd + 30 && SW.fits(D, pid, W + 9 - c2, bandY + 9)){ CWd = c2; PT = -9; }
+        // owner 11/30 (JS postcards book): when the house cannot take the taller frame, a second photo (a room the back does not show) fills
+        // the corner right of the status and the street, from the top bleed to just above the house
+        else { const onBack = new Set(((K.back || {}).photos || []).map(p => p.photo)), ok = id => (D.photos || {})[id] && !D.photos[id].fullHouse && id !== pid && !onBack.has(id);
+          const ids = Object.keys(D.photos || {}).filter(ok), pref = ['family', 'living', 'kitchen', 'primary', 'dining', 'patio', 'pool'];
+          const cid = pref.map(t => ids.find(id => String(D.photos[id].tags || id).startsWith(t))).find(Boolean) || ids[0];
+          const cx = Math.max(c2, CWd), cg = 8;
+          if(cid && W + 9 - cx >= 120) h += `<div class="abs" style="left:${cx}pt;top:-9pt;width:${W + 9 - cx}pt;height:${TB - cg + 9}pt">${SW.photo(D, cid, 'position:absolute;inset:0', 'front.corner')}</div>`; } }
+      // the house: from the column's edge to the bleed, from the street line (or the top bleed) to the band (the whole house always fits this frame: checked)
+      h += `<div class="abs" style="left:${CWd}pt;top:${PT}pt;width:${W + 9 - CWd}pt;height:${bandY - PT}pt">${SW.photo(D, pid, 'position:absolute;inset:0', 'front.hero')}</div>`;
+      // the column, built at its own top and centered between the street line and the band after the fill (jsCol)
+      const cw = CWd - TXs - 16; let c = '', cy = 0;
+      const cq = 'Thinking about selling?', cqs = FXS.fitSize(cq, SER, cw, 21, 13), cql = FO.wrapText(cq, `${SER};font-size:${cqs}pt`, cw);
+      cql.forEach((ln, i) => { c += `<div class="ep-serif" style="left:0pt;top:${cy + i*cqs*1.12}pt;width:${cw}pt;height:${cqs*1.3}pt;font-size:${cqs}pt;line-height:${cqs*1.3}pt;color:var(--ep-accent)" data-slot="front.cta${i ? '.' + i : ''}" data-lines="1">${esc(ln)}</div>`; });
+      cy += cql.length*cqs*1.12 + 9;
+      // the agent's note, large: DM Serif in white, in the accent outlined box sized to its lines
+      const nfs = (big ? 18 : 17), nlh = nfs*1.22, nN = 4;
+      c += `<div class="ep-obox" id="jsnote" style="left:0pt;top:${cy}pt;width:${cw}pt;height:${nN*nlh + 20}pt"></div>`;
+      c += `<div class="abs cap"><div class="a" id="jsnotet" style="position:absolute;left:12pt;top:${cy + 10}pt;width:${cw - 24}pt;height:${nN*nlh}pt;font-family:var(--ep-serif);font-weight:400;font-size:${nfs}pt;line-height:${nlh}pt;color:var(--ep-on)" data-slot="front.note" data-lh="${nlh}" data-lines="${nN}" data-try="4,3" data-fill="0.82" data-min="2" data-narrow="0" data-flexh="1" ${FXS.sd(capC.s || [])}></div></div>`;
+      cy += nN*nlh + 20;
+      // How I'd sell yours: three steps, B16's DM Serif accent numerals with Manrope lines
+      const ST = (F.steps || []).slice(0, 3);
+      if(ST.length){ const sy0 = cy + 12; let s = '';
+        s += `<div class="ep-wd jsb" style="left:0pt;top:${sy0}pt;width:${cw}pt;font-size:8pt;letter-spacing:2.2pt" data-slot="front.steps.k" data-lines="1">${esc("How I'd sell yours".toUpperCase())}</div>`;
+        const nx = 24, sfs = Math.min(...ST.map(t => FXS.fitSize(t, 'font-family:Manrope;font-weight:600', cw - nx, big ? 11.5 : 11, 8.5))), rh = 19.5;
+        ST.forEach((t, i) => { const ry = sy0 + 14 + i*rh;
+          s += `<div class="abs jsb" style="left:0pt;top:${ry}pt;width:${nx}pt;height:${rh}pt;font:400 17pt/${rh}pt var(--ep-serif);color:var(--ep-accent)" data-slot="front.step${i}.n" data-lines="1">${i + 1}</div>`;
+          s += `<div class="abs jsb" style="left:${nx}pt;top:${ry}pt;width:${cw - nx}pt;height:${rh}pt;font:600 ${sfs}pt/${rh}pt var(--ep-font);color:var(--ep-on);white-space:nowrap;overflow:hidden" data-slot="front.step${i}" data-lines="1">${esc(t)}</div>`;
+          if(i) s += `<div class="abs jsb" style="left:${nx}pt;top:${ry}pt;width:${cw - nx}pt;height:.8pt;background:var(--ep-rule)"></div>`; });
+        c += s; cy = sy0 + 14 + ST.length*rh; }
+      h += `<div class="abs" id="jscol" data-t0="${TB}" data-t1="${bandY}" style="left:${TXs}pt;top:${TB + 12}pt;width:${cw}pt;height:${cy}pt">${c}</div>`;
+      // B16's light paper band across the foot: the headshot (when there is one), the agent and the phone, then email and site, the logo in color
+      const hsD = hsSrc ? BHs - 16 : 0, ax = M + (hsSrc ? hsD + 12 : 0), ns = FXS.fitSize(A.name || '', SER, 190*k, 19*k, 14), lgW = 128*k, lgH = 36*k, bcy = bandY + BHs/2;
+      let bnd = hsSrc ? `<div class="abs hsbox" style="left:${M}pt;top:${bcy - hsD/2}pt;width:${hsD}pt;height:${hsD}pt;border-radius:50%"><img src="${esc(hsSrc)}" alt=""></div>` : '';
+      bnd += `<div class="abs" style="left:${ax}pt;top:${bcy - (ns*1.15 + 15*k)/2}pt;width:${200*k}pt"><div style="font:400 ${ns}pt/${ns*1.15}pt var(--ep-serif);color:var(--ep-paper-ink);white-space:nowrap" data-slot="agent.name" data-lines="1">${esc(A.name || '')}</div><div style="font:700 ${11*k}pt/${15*k}pt var(--ep-font);color:var(--ep-paper-main);white-space:nowrap;letter-spacing:.3pt" data-slot="agent.phone" data-lines="1">${esc(A.phone || '')}</div></div>`;
+      const nameW = Math.max(FXS.width(A.name || '', `${SER};font-size:${ns}pt`), FXS.width(A.phone || '', `font-family:Manrope;font-weight:700;font-size:${11*k}pt`)), rx0 = ax + nameW + 18*k, mail = [A.email, A.web || A.website].filter(Boolean), mW = Math.max(0, ...mail.map(m => FXS.width(m, `font-family:Manrope;font-weight:600;font-size:${10*k}pt`))) + 14*k + 4, lgL = W - M - Math.min(lgW, lgH*3.8), rx = Math.max(rx0, rx0 + (lgL - rx0 - mW)/2 - 9*k), ew = W - M - lgW - 18 - rx - 14*k;   // the email and site sit centered between the agent and the logo (no long empty strip on one side)
+      bnd += `<div class="ep-cellr" style="left:${rx}pt;top:${bcy - 17*k}pt;height:${34*k}pt"></div>` + mail.map((m, i) => `<div class="abs" style="left:${rx + 14*k}pt;top:${bcy - mail.length*7.5*k + i*15*k}pt;width:${ew}pt;height:${15*k}pt;font:600 ${10*k}pt/${15*k}pt var(--ep-font);color:var(--ep-paper-text);white-space:nowrap;overflow:hidden" data-slot="agent.contact${i}" data-lines="1" data-fine="1">${esc(m)}</div>`).join('');
+      const lsrc = b.logo || EP.logoSrc(D);
+      bnd += `<div class="abs logo" data-area="${lgW*lgH}" data-maxh="${lgH}" style="left:${W - M - lgW}pt;top:${bcy - lgH/2}pt;width:${lgW}pt;height:${lgH}pt;justify-content:flex-end">${lsrc ? `<img src="${esc(lsrc)}" alt="">` : `<span class="word" data-slot="broker.name" data-lines="1">${esc(b.brokerage || '')}</span>`}</div>`;
+      h += `<div class="ep-band" style="left:-9pt;top:${bandY}pt;width:${W + 18}pt;height:${BHs + 9}pt"></div><div class="ep-ink">${bnd}</div>`;
+      if(!SW.fits(D, pid, W + 9 - CWd, bandY - PT)) issues.push({slot: 'front.hero', kind: 'house-cropped', detail: 'the whole house does not fit the Just Sold frame'});
     } else {
     // the panel: as narrow as the status needs, wider only when the whole house needs a narrower photo
     const w1 = sold ? 'Sold' : 'Listed';
@@ -260,7 +292,16 @@ window.brochureReady = (async function(){
   document.querySelectorAll('.cap .a[data-s]').forEach(el => { el.dataset.fill = 0.9; el.dataset.lfill = 0.82; el.dataset.min = Math.max(3, +el.dataset.min || 0); });   // photo captions: three full lines, every line 80%+, the last 90%+
   SW.fill();
   FO.refit();
-  { const nb = document.getElementById('jsnote'), na = document.querySelector('[data-slot="front.note"]'); if(nb && na){ const n = SW.lines(na).n, lh = parseFloat(na.style.lineHeight); na.style.height = (n*lh) + 'pt'; nb.style.height = (n*lh + 18) + 'pt'; } }
+  // the Just Sold front's column: the note box ends under its last line, the steps follow it, and the whole column sits centered top to bottom
+  // between the street line and the band (owner 11/16: everything centered in its space)
+  { const nb = document.getElementById('jsnote'), na = document.querySelector('[data-slot="front.note"]'), col = document.getElementById('jscol');
+    if(nb && na && col){ const lh0 = parseFloat(na.style.lineHeight), n0 = Math.round(parseFloat(na.style.height)/lh0), fixed = parseFloat(col.style.height) - n0*lh0, t0 = +col.dataset.t0, t1 = +col.dataset.t1, room = t1 - t0 - 16, fs0 = parseFloat(na.style.fontSize);
+      // the note takes the largest DM Serif size (from its own size down to 12 pt) at which its whole sentences fill 3 or 4 lines and the column fits
+      let pick = null; for(let fs = fs0; fs >= 12 - 1e-6 && !pick; fs -= 0.25) for(const T of [3, 4, 2]){ const lh = fs*1.22; if(fixed + T*lh > room) continue; na.style.fontSize = fs + 'pt'; na.style.lineHeight = lh + 'pt'; na.style.height = (T*lh) + 'pt'; na.__pfMemo = null; const b = SW.pfN(na, T); if(b && /^I just sold/.test(b.pick[0]) && b.pick.length >= 2){ pick = {fs, lh, T, b}; break; } }   // the sale always leads the note
+      if(pick){ na.style.fontSize = pick.fs + 'pt'; na.style.lineHeight = pick.lh + 'pt'; na.innerHTML = pick.b.pick.map(x => SW.esc(x)).join(' '); na.dataset.lines = pick.T; delete na.dataset.diag; } else { na.style.fontSize = fs0 + 'pt'; na.style.lineHeight = lh0 + 'pt'; }
+      const lh = parseFloat(na.style.lineHeight), n = SW.lines(na).n, d = n0*lh0 - n*lh; na.style.height = (n*lh) + 'pt'; nb.style.height = (n*lh + 20) + 'pt';
+      col.querySelectorAll('.jsb').forEach(e => { e.style.top = (parseFloat(e.style.top) - d) + 'pt'; }); const hh = parseFloat(col.style.height) - d; col.style.height = hh + 'pt'; col.style.top = (t0 + (t1 - t0 - hh)/2) + 'pt';
+      if(hh > t1 - t0 - 16) issues.push({slot: 'front.note', kind: 'overflow', detail: `the Just Sold column (${Math.round(hh)} pt) does not fit between the street and the band (${Math.round(t1 - t0)} pt)`}); } }
   if(!front) sideSnug();
   FO.just3();
   document.querySelectorAll('.cap .a[data-slot^="back.photo"]:not([data-side])').forEach(el => { if(SW.lines(el).n >= 2) el.style.textAlign = 'justify'; });   // captions reach the photo's right edge

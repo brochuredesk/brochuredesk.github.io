@@ -127,8 +127,14 @@ window.brochureReady = (async function(){
     const addrL = (x, y, w, max, slot) => { const as = FXS.fitSize(ad, 'font-family:Jost;font-weight:600', w, max, 13); return {h: as*1.2, html: `<div class="abs ar-addr" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${as*1.2}pt;font-size:${as}pt;line-height:${as*1.2}pt" data-slot="${slot}" data-lines="1">${esc(ad)}</div>`}; };
     const capsL = (t, x, y, w, max, slot, color) => { const c = capsFit(t, w, max, 600, [1.8, 1.2, 0.7, 0.3]); return `<div class="abs ar-caps" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${c.fs*1.4}pt;font-size:${c.fs}pt;line-height:${c.fs*1.4}pt;letter-spacing:${c.ls}pt${color ? ';color:' + color : ''}" data-slot="${slot}" data-lines="1">${esc(t)}</div>`; };
     const ptr = (x, y, s) => `<div class="abs" style="left:${x}pt;top:${y}pt;width:${s*0.9}pt;height:${s}pt;background:var(--ar-accent);clip-path:polygon(0 0,45% 0,100% 50%,45% 100%,0 100%)"></div>`;
-    const hl2 = (t, i, x, y, w, rh, fs) => ptr(x, y + rh/2 - 4.5*k, 9*k) + `<div class="abs" style="left:${x + 16*k}pt;top:${y}pt;width:${w - 16*k}pt;height:${rh}pt;font-weight:500;font-size:${fs}pt;line-height:${rh}pt;font-family:var(--ar-font);color:var(--ar-on);white-space:nowrap;overflow:hidden" data-slot="front.hl.${i}" data-lines="1">${esc(t)}</div>`;
+    const hl2 = (t, i, x, y, w, rh, fs) => { const ps = Math.max(9*k, fs*0.74), tx = Math.max(16*k, fs*1.42); return ptr(x, y + rh/2 - ps/2, ps) + `<div class="abs" style="left:${x + tx}pt;top:${y}pt;width:${w - tx}pt;height:${rh}pt;font-weight:500;font-size:${fs}pt;line-height:${rh}pt;font-family:var(--ar-font);color:var(--ar-on);white-space:nowrap;overflow:hidden" data-slot="front.hl.${i}" data-lines="1">${esc(t)}</div>`; };
     const story = w => { const own = ((F.highlights || [])).filter(t => FXS.width(t, `font-family:Jost;font-weight:500;font-size:${11*k}pt`) < w - 18*k); return own.length >= 2 ? own : tags(w); };
+    // owner 11/16 (Alder Row review): five, ideally six highlights, in type big enough to fill the room between the facts and the agent.
+    // The largest size (fsMax down to 10.5) at which six of the house's own highlights each set on one line and six rows fit; five if six never do.
+    const story6 = (w, avail, fsMax, quiet) => { const css = fs => `font-family:Jost;font-weight:500;font-size:${fs}pt`, room = fs => w - Math.max(16*k, fs*1.42) - 6;
+      let own = (F.highlights || []).filter((t, i, arr) => !arr.slice(0, i).some(u => SW.sameFact(t, u))); if(own.length < 6) for(const t of tags(w)) if(own.length < 6 && !own.some(u => SW.sameFact(t, u))) own.push(t);
+      for(const want of [6, 5]) for(let fs = fsMax; fs >= 10.5*k - 1e-6; fs -= .25){ const its = own.filter(t => FXS.width(t, css(fs)) <= room(fs)); if(its.length >= want && want*fs*1.55 <= avail) return {items: its.slice(0, want), fs, rh: Math.min(avail/want, fs*2.3)}; }
+      const its = own.filter(t => FXS.width(t, css(10.5*k)) <= room(10.5*k)).slice(0, Math.max(1, Math.floor(avail/(10.5*k*1.55)))); if(!quiet) issues.push({slot: 'front.hl', kind: 'fewer-than-five-highlights', detail: its.length + ' highlights fit'}); return {items: its, fs: 10.5*k, rh: avail/Math.max(1, its.length)}; };
     if(!sold){
       // ---------- JUST LISTED ----------
       const AY = 18*k, AB = H - 30*k, WY = 30*k;   // the arrow's top and foot (its echo runs 12 pt lower); the words start 0.2 in+ inside trim
@@ -137,44 +143,73 @@ window.brochureReady = (async function(){
       if(side){
         const AX = W - PW - 22*k; h += AR.arrow(D, pid, AX, AY, PW, AB - AY, 'front.hero', {d: Math.round(36*k)});
         const TX0 = TB + 16*k, TX1 = AX - 18*k, TW = TX1 - TX0; let y = WY;
-        const ls = Math.min(FXS.fitSize('LISTED', headCss, TW, 80*k, 34), 96);
+        let ls = Math.min(FXS.fitSize('LISTED', headCss, TW, 80*k, 34), 96);
+        { // owner 11/16: six highlights at a readable size come first; JUST / LISTED gives up a little size (never under 60 pt) when the column is short
+          const ah = FXS.fitSize(ad, 'font-family:Jost;font-weight:600', TW, 21*k, 13)*1.2, fy0 = H - 20*k - 34*k, av = l => fy0 - 10*k - (WY + 2*l + 12*k + ah + 2 + 18*k);
+          while(ls > (big ? 50 : 60)*k){ const t = story6(TW, av(ls), 16*k, 1); if(t.items.length >= 6 && t.fs >= (big ? 14.2 : 13)*k) break; ls -= 1; } }   // the 6x11 sets its highlights at least 1.08x the 6x9's (scale check)
         h += big2('Just', TX0, y, ls, 'front.status') + big2('Listed', TX0, y + ls*1.0, ls, 'front.status2', 1); y += 2*ls*1.0 + 12*k;
         const a = addrL(TX0, y, TW, 21*k, 'front.address'); h += a.html; y += a.h + 2;
         h += capsL(facts, TX0, y, TW, 9.5*k, 'front.facts'); y += 18*k;
-        const fy = H - 20*k - 34*k, rh = 21*k, nT = Math.max(2, Math.min(3, Math.floor((fy - 12*k - y)/rh))), st = story(TW).slice(0, nT), gapT = Math.max(0, (fy - 12*k - y - st.length*rh)/2);
-        st.forEach((t, i) => { h += hl2(t, i, TX0, y + gapT + i*rh, TW, rh, 11*k); });
+        const fy = H - 20*k - 34*k, av = fy - 10*k - y, S6 = story6(TW, av, 16*k), gapT = Math.max(0, (av - S6.items.length*S6.rh)/2);
+        S6.items.forEach((t, i) => { h += hl2(t, i, TX0, y + gapT + i*S6.rh, TW, S6.rh, S6.fs); });
         h += `<div class="ar-hair" style="left:${TX0}pt;top:${fy - 6*k}pt;width:${TW}pt"></div>` + agentRow(TX0, fy, TW, 15*k, 34*k, false, footStacks(TW, 15*k));
       } else {
-        // a wide house: the arrow runs across the top; JUST / LISTED stacked on the left under it, the street, facts and story on the right
+        // a wide house: the arrow runs across the top; JUST LISTED, the street and the facts on the left under it, the agent at their foot, the story on the right
         const AX = TB + 16*k, AW = W - AX - 22*k; let SH = Math.round(H*0.5); while(SH < H*0.66 && !SW.fits(D, pid, AW, SH)) SH += 4; h += AR.arrow(D, pid, AX, 16*k, AW, SH, 'front.hero', {d: Math.round(40*k)});
         const y0 = 16*k + SH + 26*k, yB = H - 16*k, cW = Math.round((W - AX - 22*k)*0.46), cR = AX + cW + 26*k, rW = W - 22*k - cR;
-        const ls = Math.min(FXS.fitSize('LISTED', headCss, cW, 60*k, 26), (yB - y0 - 36*k)/2.05);
-        h += big2('Just', AX, y0, ls, 'front.status') + big2('Listed', AX, y0 + ls, ls, 'front.status2', 1);
+        // owner 11/16 (six bigger highlights): the right column carries the house's six highlights the full height of the band; JUST LISTED
+        // goes on one two-tone line over the street and the facts in the left column, the agent and logo along its foot
+        const jW = FXS.width('JUST ', headCss + ';font-size:10pt')/10, ls = Math.min(FXS.fitSize('JUST LISTED', headCss, cW - 4, 44*k, 24), (yB - y0 - 26*k - 52*k)/1.02);
+        h += big2('Just', AX, y0, ls, 'front.status') + big2('Listed', AX + jW*ls, y0, ls, 'front.status2', 1);
+        let y = y0 + ls*1.02 + 6*k; const a = addrL(AX, y, cW, 19*k, 'front.address'); h += a.html; y += a.h + 1;
+        h += capsL(facts, AX, y, cW, 9*k, 'front.facts');
         h += agentRow(AX, yB - 26*k, cW, 13*k, 26*k, true);
         h += `<div class="ar-vhair" style="left:${cR - 13*k}pt;top:${y0 + 2}pt;height:${yB - y0 - 2}pt"></div>`;
-        let y = y0; const a = addrL(cR, y, rW, 20*k, 'front.address'); h += a.html; y += a.h + 1;
-        h += capsL(facts, cR, y, rW, 9*k, 'front.facts'); y += 17*k;
-        const rh = 18*k, st = story(rW).slice(0, Math.max(1, Math.min(3, Math.floor((yB - y)/rh)))); st.forEach((t, i) => { h += hl2(t, i, cR, y + i*rh, rW, rh, 10.5*k); });
+        const av = yB - y0, S6 = story6(rW, av, 14*k), gapT = Math.max(0, (av - S6.items.length*S6.rh)/2); S6.items.forEach((t, i) => { h += hl2(t, i, cR, y0 + gapT + i*S6.rh, rW, S6.rh, S6.fs); });
       }
     } else {
       // ---------- JUST SOLD ----------
       const BH = 62*k, BY = 24*k, js = 'Just Sold', ns = 20*k;
       const bs = Math.min(FXS.fitSize(js.toUpperCase(), headCss, W*0.62, 50*k, 30), BH*0.78), bw = FXS.width(js.toUpperCase(), `${headCss};font-size:${bs}pt`) + TB + 36*k + 30*k, pt = Math.round(BH*0.42);
       h += `<div class="ar-tag" style="left:-9pt;top:${BY}pt;width:${bw + 9}pt;height:${BH}pt;padding-left:${TB + 27*k}pt;clip-path:polygon(0 0,${bw + 9 - pt}pt 0,${bw + 9}pt 50%,${bw + 9 - pt}pt 100%,0 100%)"><span class="ar-head" style="position:static;font-size:${bs}pt;line-height:${BH}pt;color:var(--ar-on-main)" data-slot="front.status" data-lines="1">${esc(js.toUpperCase())}</span></div>`;
-      const sx = TB + 18*k, a = addrL(bw + 20*k, BY + (BH - 26*k)/2, W - 22*k - bw - 20*k, 24*k, 'front.address');
+      const sx = TB + 18*k, aw0 = W - 22*k - bw - 20*k, as0 = Math.min(BH*0.62, FXS.fitSize(ad, 'font-family:Jost;font-weight:600', aw0, 34*k, 13)), a = addrL(bw + 20*k, BY + (BH - as0*1.2)/2, aw0, as0, 'front.address');   // a short street grows (up to the banner's height) so the corner beside the banner is filled
       // the street: beside the banner when it fits there, else right under it
       let y = BY + BH + 8*k;
-      if(FXS.fitSize(ad, 'font-family:Jost;font-weight:600', W - 22*k - bw - 20*k, 24*k, 13) >= 17*k) h += a.html;
+      if(FXS.fitSize(ad, 'font-family:Jost;font-weight:600', W - 22*k - bw - 20*k, 24*k, 13) >= 17*k){ h += a.html; y = BY + BH + BY - 2*k; }   // the banner sits centered between the trim and the photo (equal gaps above and below)
       else { const a2 = addrL(sx, y, W - sx - 22*k, 26*k, 'front.address'); h += a2.html; y += a2.h + 8*k; }
       const AY = y + 2*k, AB = H - 28*k; let PW = Math.round(W*0.44); while(PW < W*0.56 && !SW.fits(D, pid, PW, AB - AY)) PW += 6;
       h += AR.arrow(D, pid, sx, AY, PW, AB - AY, 'front.hero', {d: Math.round(30*k)});
-      const RX = sx + PW + 30*k, RW = W - 22*k - RX; let ry = AY;
-      const cs2 = FXS.fitSize(cq, 'font-family:Jost;font-weight:600', RW, 19*k, 13); h += `<div class="abs ar-serif" style="left:${RX}pt;top:${ry}pt;width:${RW}pt;height:${cs2*1.25}pt;font-size:${cs2}pt;line-height:${cs2*1.25}pt;color:var(--ar-accent)" data-slot="front.cta" data-lines="1">${esc(cq)}</div>`; ry += cs2*1.25 + 8*k;
-      const fh = ns*1.25 + ns*0.9 + 6*k + 26*k, fy = H - 18*k - fh, lh = 16*k, n = Math.max(3, Math.min(7, Math.floor((fy - 14*k - ry - 26)/lh)));
-      h += note(RX, ry, RW, n, lh, 12*k, 13);
-      const aw = Math.min(RW, Math.max(nameW(ns)*1.04, phoneW(ns) + (desT ? desW : 0)) + 4);
-      h += `<div class="abs" id="jsagent" style="left:${RX}pt;top:${fy}pt;width:${aw}pt;white-space:nowrap"><div style="line-height:${ns*1.25}pt">${nameSpan(ns).replace('font-weight:400', 'font-weight:600')}</div><div style="line-height:${ns*0.9}pt">${phoneSpan(ns)}${desT ? desSpan(ns*0.8) : ''}</div></div>`;
-      h += FXS.logo(D, RX, fy + ns*2.15 + 6*k, aw, 26*k, 'center');
+      // owner 11/16 (Alder Row review: "too empty; redesign it with more on it"): the right column is four full blocks, spread evenly from the
+      // photo's top to its foot: the question, the agent's note in the white box (the card's one light moment, bigger and longer), three numbered
+      // pointer-tag steps under "How I'd sell yours", and the agent with the headshot (when there is one) and the logo. No house features, no price.
+      const CY = BY + BH + 10*k, RX = sx + PW + 30*k, RW = W - 22*k - RX, blk = (i, html) => html.replace(/^<div class="/, `<div data-jsb="${i}" class="`);
+      const cs2 = FXS.fitSize(cq, 'font-family:Jost;font-weight:600', RW, 22*k, 13);
+      h += blk(0, `<div class="abs ar-serif" style="left:${RX}pt;top:${CY}pt;width:${RW}pt;height:${cs2*1.25}pt;font-size:${cs2}pt;line-height:${cs2*1.25}pt;color:var(--ar-accent)" data-slot="front.cta" data-lines="1">${esc(cq)}</div>`);
+      // the agent block: headshot, name, phone and REALTOR(R), the logo under them; centered as one group in the column
+      let tl = 0; const fitT = () => { const aH = (tl ? 67.8 : 74.2)*k, cH = FXS.fitSize(cq, 'font-family:Jost;font-weight:600', RW, 22*k, 13)*1.25; let sf = 14*k; const w0 = W - 22*k - (RX + 40*k); while(sf > 11 && ((F.steps3 || ((K.back || {}).steps6 || []).slice(0, 3)).slice(0, 3)).some(e => ![].concat(e).some(t => FXS.width(t, `font-family:Jost;font-weight:500;font-size:${sf}pt`) <= w0 - 4))) sf -= .25; const rr = tl > 2 ? Math.max(21*k, sf*1.6) : tl ? Math.max(22*k, sf*1.7) : Math.max(24*k, sf*1.9), eb = tl < 2 ? 20*k : 0; return cH + 3*rr + eb + aH + 3*(tl > 2 ? 16.5 : 17.5)*k + 26 + 3*10*k; };
+      while(tl < 3 && fitT() > AB - CY) tl++;
+      const nsM = (tl ? 19 : 21)*k, LH = (tl ? 22 : 24)*k, AH = nsM*1.2 + nsM*0.74*1.35 + 4*k + LH, hsW = hsSrc ? Math.round(AH*0.84) : 0, hsG = hsSrc ? 12*k : 0, TWa = RW - hsW - hsG;
+      const nsA = Math.min(nsM, FXS.fitSize(A.name || '', 'font-family:Jost;font-weight:600;letter-spacing:.8pt', TWa, nsM, 12)), psA = nsA*0.74;
+      const dW = desT ? FXS.width(desT, `font-family:Jost;font-weight:500;letter-spacing:2pt;font-size:${DS}pt`) + 10*k : 0, pW = FXS.width(A.phone || '', `font-family:Jost;font-weight:600;font-size:${psA}pt`);
+      const showD = desT && pW + dW <= TWa, gw = Math.max(FXS.width(A.name || '', `font-family:Jost;font-weight:600;letter-spacing:.8pt;font-size:${nsA}pt`) + 4, pW + (showD ? dW : 0) + 2);
+      const tw2 = Math.min(TWa, gw), gx = RX + (RW - (hsW + hsG + tw2))/2, ay = AB - AH, al = hsSrc ? 'left' : 'center';
+      if(hsSrc) h += blk(3, `<div class="abs hsbox" style="left:${gx}pt;top:${ay}pt;width:${hsW}pt;height:${AH}pt"><img src="${esc(hsSrc)}" alt=""></div>`);
+      const tx2 = gx + hsW + hsG;
+      h += blk(3, `<div class="abs" style="left:${tx2}pt;top:${ay}pt;width:${tw2 + 2}pt;height:${AH - LH - 4*k}pt;white-space:nowrap;text-align:${al};display:flex;flex-direction:column;justify-content:center"><div style="line-height:${nsA*1.2}pt">${nameSpan(nsA).replace('font-weight:400', 'font-weight:600').replace(`font-size:${nsA}pt`, `font-size:${nsA}pt`)}</div><div style="line-height:${psA*1.35}pt">${phoneSpan(nsA)}${showD ? desSpan(nsA*0.8) : ''}</div></div>`);
+      h += blk(3, FXS.logo(D, tx2, ay + AH - LH, tw2, LH, 'center'));
+      // the steps: the sign-in sheet's numbered pointer tags, one short line each
+      const S3 = (F.steps3 || ((K.back || {}).steps6 || []).slice(0, 3)).slice(0, 3), tagW = 30*k, stx = RX + tagW + 10*k, stw = W - 22*k - stx;
+      const scss = fs => `font-family:Jost;font-weight:500;font-size:${fs}pt`;
+      let sfs = 14*k; const pickS = fs => S3.map(e => [].concat(e).slice().sort((p, q) => q.length - p.length).find(t => FXS.width(t, scss(fs)) <= stw - 4) || (fs <= 12*k ? null : null)); while(sfs > 11 && pickS(sfs).some(x => !x)) sfs -= .25; const S3t = pickS(sfs).map((t, i) => t || [].concat(S3[i]).slice(-1)[0]);
+      const srh = tl > 2 ? Math.max(21*k, sfs*1.6) : tl ? Math.max(22*k, sfs*1.7) : Math.max(24*k, sfs*1.9), ey = 0, ebH = tl < 2 ? 14*k : 0, ebG = tl < 2 ? 6*k : 0;
+      if(ebH) h += blk(2, `<div class="abs ar-eyebrow" style="left:${RX}pt;top:${ey}pt;width:${RW}pt;height:${ebH}pt;line-height:${ebH}pt" data-slot="front.steps.k" data-lines="1">How I’d sell yours</div>`);
+      S3t.forEach((t, i) => { const yy = ebH + ebG + i*srh, tg = AR.tag(RX, yy + (srh - 21*k)/2, String(i + 1), {fs: 11*k, ls: 0, h: 21*k, w: tagW, pl: 9*k});
+        h += blk(2, tg.html) + blk(2, `<div class="abs" style="left:${stx}pt;top:${yy}pt;width:${stw}pt;height:${srh}pt;line-height:${srh}pt;font-weight:500;font-size:${sfs}pt;font-family:var(--ar-font);color:var(--ar-on);white-space:nowrap;overflow:hidden" data-slot="front.step${i}" data-lines="1">${esc(t)}</div>`);
+        if(i) h += blk(2, `<div class="ar-hair" style="left:${stx}pt;top:${yy - .5}pt;width:${stw}pt"></div>`); });
+      // the note gets the room the other three leave (at least 12 pt between blocks), at a bigger size; the white box closes to its text after the fill
+      const stH = ebH + ebG + 3*srh, fixed = cs2*1.25 + stH + AH + 3*12*k, nlh = (tl > 2 ? 16.5 : 17.5)*k, nfs = 12.6*k, npad = 13;
+      const n = Math.max(3, Math.min(8, Math.floor((AB - CY - fixed - 2*npad)/nlh)));
+      h += (note(RX, CY + cs2*1.25 + 12*k, RW, n, nlh, nfs, npad));
     }
   } else {
     // ---------------- BACK (owner 11/16: the design runs edge to edge, the mail side included; the address block, postage box and
@@ -255,6 +290,15 @@ window.brochureReady = (async function(){
     const nb = document.getElementById('notebox'), nt = document.querySelector('[data-slot="front.note"]'); let freed = 0;
     if(nb && nt){ const n = SW.lines(nt).n, lh = parseFloat(nt.style.lineHeight), hh = n*lh + 2*(+nb.dataset.pad || 13); freed = parseFloat(nb.style.height) - hh; nb.style.height = hh + 'pt'; nt.style.height = (n*lh) + 'pt'; nt.dataset.lines = n; }
     { const ja = document.getElementById('jsagent'), cta = document.querySelector('[data-slot="front.cta"]'); if(nb && nt && ja && cta){ const top = parseFloat(cta.style.top) + parseFloat(cta.style.height), bot = parseFloat(ja.style.top), hh = parseFloat(nb.style.height), t0 = top + (bot - top - hh)/2, d = t0 - parseFloat(nb.style.top); nb.style.top = t0 + 'pt'; nt.style.top = (parseFloat(nt.style.top) + d) + 'pt'; } }
+    // the Just Sold right column: the four blocks spread evenly between the photo's top and foot (equal gaps, the first and last on the photo's edges)
+    { const bl = [0, 1, 2, 3].map(i => [...document.querySelectorAll(i === 1 ? '#notebox, [data-slot="front.note"]' : `[data-jsb="${i}"]`)]); if(bl.every(x => x.length)){
+      const tp = e => parseFloat(e.style.top) || 0, ht = e => parseFloat(e.style.height) || e.getBoundingClientRect().height*0.75;
+      const span = bl.map(es => { const t = Math.min(...es.map(tp)), b = Math.max(...es.map(e => tp(e) + ht(e))); return {t, b}; });
+      const nb2 = document.getElementById('notebox'); if(nb2){ span[1].t = tp(nb2); span[1].b = tp(nb2) + ht(nb2); }
+      const top = span[0].t, bot = span[3].b, used = span.reduce((n, q) => n + q.b - q.t, 0), gap = (bot - top - used)/3; let y = top;
+      bl.forEach((es, i) => { const d = y - span[i].t; es.forEach(e => { e.style.top = (tp(e) + d) + 'pt'; }); y += span[i].b - span[i].t + gap; });
+      if(gap < 8) issues.push({slot: 'front.column', kind: 'js-column-tight', detail: `blocks ${gap.toFixed(1)} pt apart`});
+      window.__jsGap = +gap.toFixed(1); } }
     const lock = document.getElementById('lock'); if(lock){ const off = Math.max(0, (+lock.dataset.foot - 14 - (+lock.dataset.bottom - freed))/2 - (lock.dataset.flush ? 0 : 2)); lock.style.top = off + 'pt'; }
     AR.breakFrame(); }
   SW.fitLogos();
