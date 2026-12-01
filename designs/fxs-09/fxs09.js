@@ -42,6 +42,7 @@
   SW.focus = (D) => {
     const issues = [];
     document.querySelectorAll('.ph[data-photo]').forEach(el => {
+      if(window.HouseFit) HouseFit.steer(D, el);   // a box that can't show the whole house takes a wider shot (11/30)
       const p = (D.photos||{})[el.dataset.photo], img = el.querySelector('img');
       if(!p || !img) return;
       // owner 11/7/2026: an exterior crop never cuts off the roof or the sides of the house, on every design. A whole-house photo must carry its house outline (box) so the crop can be checked.

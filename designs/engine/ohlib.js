@@ -170,6 +170,32 @@
     }
     return inside;
   };
+  // A full-house frame that cuts the house takes another whole-house shot that fits (owner 11/30/2026, design calls #3/#5: steer
+  // toward a wider shot, no layout change): same side of the house, not shown elsewhere on the piece; the most room wins.
+  OHL.steerHouses = D => {
+    try {
+      const side = t => /\b(back|rear|backyard)\b/i.test(t) ? 'back' : /\b(aerial|drone|overhead)\b/i.test(t) ? 'air' : /\b(front|street|curb)\b/i.test(t) ? 'front' : '';
+      const room = (id, el) => { const b = OHL.houseInFrame(D, id, el.clientWidth, el.clientHeight); if(!b) return null;
+        let poly; if(el.dataset.poly) poly = el.dataset.poly.split(',').map(p => p.trim().split(/\s+/).map(Number));
+        else { const c = (el.dataset.clear || '0,0,1,1').split(',').map(Number); poly = [[c[0],c[1]],[c[2],c[1]],[c[2],c[3]],[c[0],c[3]]]; }
+        const g = .002, pts = [[b.left+g, b.top+g], [b.right-g, b.top+g], [b.right-g, b.bottom-g], [b.left+g, b.bottom-g]];
+        return pts.every(([x, y]) => inPoly(x, y, poly)) ? Math.min(b.left, 1 - b.right, b.top, 1 - b.bottom) : -1; };
+      document.querySelectorAll('.photo[data-fullhouse]').forEach(el => {
+        const id = el.dataset.photo, img = el.querySelector('img'), r0 = room(id, el);
+        if(!img || r0 == null || r0 >= 0 || !el.clientWidth) return;
+        const shown = new Set([...document.querySelectorAll('.photo img, [data-photo] img')].map(i => i.getAttribute('src'))), s0 = side((D.photos[id]||{}).tags || '');
+        let best = null, bestR = -1;
+        for(const cid of OHL.photos(D)){
+          const c = D.photos[cid] || {};
+          if(cid === id || !Ivory.fullHouse(D, cid) || !c.src || shown.has(c.src)) continue;
+          const cs = side(c.tags || ''); if(s0 && cs && cs !== s0) continue;
+          const r = room(cid, el); if(r != null && r > bestR){ best = cid; bestR = r; }
+        }
+        if(best == null) return;
+        el.dataset.photo = best; img.src = Ivory.src(D, best); img.setAttribute('style', Ivory.fit(D, best));
+      });
+    } catch(e){}
+  };
   // Does the house sit wholly inside a polygon mask (points as fractions of the frame), with a small margin?
   // Rooms always fit; a full-house shot without a box never does (the template then keeps a plain frame).
   OHL.polyFits = (D, id, fw, fh, poly, margin) => {
@@ -427,6 +453,7 @@
       document.getElementById('pages').innerHTML = f.html;
       Ivory.shapeLogos();
       OHL.fitAll();
+      OHL.steerHouses(D);
       // the agent card fits once its logo and headshot have loaded (the hairline sits where the logo is drawn)
       const imgs = [...document.querySelectorAll('.cc img')].map(i => i.complete ? 0 : new Promise(r => { i.addEventListener('load', r, {once:true}); i.addEventListener('error', r, {once:true}); }));
       return Promise.all(imgs).then(OHL.cardFonts).then(() => document.fonts.ready).then(() => {

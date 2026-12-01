@@ -1129,6 +1129,7 @@
       document.getElementById('pages').innerHTML = f.html;
       Ivory.shapeLogos();
       OHL.fitAll();
+      if(OHL.steerHouses) OHL.steerHouses(D);
       // the address never outsizes the date (the date stays the largest type)
       const dt = document.querySelector('[data-slot="oh.date"]'), ad = document.querySelector('[data-slot="address"]');
       // (10/30 evening: "bigger address" on most cards; the address may come within 1 pt of the date)

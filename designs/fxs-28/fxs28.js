@@ -60,6 +60,7 @@
   SW.focus = (D) => {
     const issues = [];
     document.querySelectorAll('.ph[data-photo]').forEach(el => {
+      if(window.HouseFit) HouseFit.steer(D, el);   // a box that can't show the whole house takes a wider shot (11/30)
       const p = (D.photos||{})[el.dataset.photo], img = el.querySelector('img');
       if(!p || !img) return;
       const W = p.w || img.naturalWidth, H = p.h || img.naturalHeight; if(!W || !H) return;
