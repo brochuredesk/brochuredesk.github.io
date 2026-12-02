@@ -325,8 +325,9 @@
   // the fullest seller note that sets in maxN lines or fewer: every line 80%+ and the last 90%+ of the measure, about four words or
   // more to a line (never a narrow column of short ragged lines); the measure may narrow a little, the box then hugs the text
   const pickNote = (T, D, iw, ns0, maxN) => { const list = notes(D);
-    for(let n = Math.min(maxN, 6); n >= 1; n--) for(const t of list){ if(n > 1 && t.length/n < 20) continue;
-      for(const m of [1, .96, .92, .88, .84]) for(let s = ns0*(n === 1 ? 1.5 : 1.22); s >= ns0 - .01; s -= .5){
+    // every line count at the full measure first; the box narrows only where no note fills it at any count (owner 11/8: never a narrowed box)
+    for(const m of [1, .96, .92, .88, .84]) for(let n = Math.min(maxN, 6); n >= 1; n--) for(const t of list){ if(n > 1 && t.length/n < 20) continue;
+      for(let s = ns0*(n === 1 ? 1.5 : 1.22); s >= ns0 - .01; s -= .5){
         const w = iw*m, r = T.rows(t, F.note(s), w, s*1.42); if(r.n !== n) continue;
         if(n === 1 ? r.wide < .86*iw : (r.last < .9*w || r.ws.slice(0, -1).some(x => x < .8*w))) continue;
         return {t, n, s, w: n === 1 ? r.wide + 1 : w}; } }

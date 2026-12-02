@@ -333,7 +333,7 @@
       let s = '', yy = y + (slack - sp*(parts - 1))/2;
       ql.forEach((t, i) => { s += txt('sold.q' + (i ? 2 : ''), t, x, yy, w, qs, 1.2, F.q, LAB); yy += qs*1.2; });
       if(pk){ yy += ql.length ? gN + sp : 0; s += `<div class="cgs-cell" style="left:${x}pt;top:${yy}pt;width:${pk.w + 2*nb}pt;height:${nh}pt"></div>`
-        + txt('sold.note', pk.t, x + nb, yy + nb, pk.w, pk.s, 1.42, F.note, '#1b1b1b', {n: pk.n}); yy += nh; }
+        + txt('sold.note', pk.t, x + nb, yy + nb, pk.w, pk.s, 1.42, F.note, '#1b1b1b', pk.n === 1 ? {n: 1, css: 'text-align:center'} : {n: pk.n}); yy += nh; }   // one line sits centered in its cell (owner 12/1/2026, p12)
       if(al && row){ yy += gA + (ql.length || pk ? sp : 0); const lx = x + al.wide + 14*f; s += al.html(x, yy) + logo(D, lx, yy + (al.h - lh)/2, x + w - lx, lh, 'center'); }
       else if(al){ yy += gA + sp; s += al.html(x, yy); yy += al.h + gL + sp; s += logo(D, x, yy, Math.min(w, lg*4.2), lg, 'flex-start'); }
       return s; }}; };

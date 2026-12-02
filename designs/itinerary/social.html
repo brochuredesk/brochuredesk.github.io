@@ -23,10 +23,11 @@
 <script id="brochure-data" type="application/json">{}</script>
 <div id="pages"></div>
 <script>
-// Owner 11/24/2026 (Fable socials review p36-42): the Just Sold story, square, pin, wide and Google post keep the earlier
-// approved layout (the shared engine in the set's look, below); every other image and the carousel slides use it-social.js.
+// Owner 11/24/2026 kept the earlier approved layout (the shared engine in the set's look, below) on the Just Sold story, square,
+// pin, wide and Google post; owner 12/1/2026 (same book, second reply: After on p37-41) switched them to it-social.js like every
+// other image. KEEP_BEFORE is empty; the old layout stays here unused.
 const IT_BEFORE = (() => { const el = document.getElementById('brochure-data'); try { const D = JSON.parse(el.textContent || '{}'), p = D.piece || {};
-  if(!(p.moment === 'js' && ['story', 'square', 'pin', 'wide', 'gbp'].includes(p.shape))) return false;
+  const KEEP_BEFORE = []; if(!(p.moment === 'js' && KEEP_BEFORE.includes(p.shape))) return false;
   D.socialLook = Object.assign({}, D.socialLook || {}, {"page": "var(--ss-page)", "ink": "var(--ss-ink)", "accent": "var(--ss-acc)", "muted": "#33363a", "dark": false, "display": "'Playfair Display'", "dw": 700, "labelFont": "'Montserrat'", "labelW": 700, "labelCaps": true, "labelTrack": 3, "body": "'Montserrat'", "bw": 600, "motif": "rules", "align": "left", "band": {"bg": "var(--ss-band)", "ink": "var(--ss-bandink)", "accent": "var(--ss-bandacc)"}}); el.textContent = JSON.stringify(D); return true; } catch(e){ return false; } })();
 if(IT_BEFORE){
 SocialSet.start(D => {
