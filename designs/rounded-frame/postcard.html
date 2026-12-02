@@ -248,7 +248,16 @@ window.brochureReady = (async function(){
   if(!front && !sold) FO.capSnug();
   FO.just3();
   FO.gaps();
-  if(!front && sold){ fitSteps(); openSteps(); }
+  if(!front && sold){ fitSteps(); openSteps(); ruleSteps(); }
+  // owner 12/1 (flat-light-area on the 6x11 back: "fill them"): a hairline in the set's line color between the six steps (each row's foot is
+  // midway between two lines of text, the leading split evenly), from the text's left edge to the frame on the right
+  function ruleSteps(){ const list = document.getElementById('stepslist'); if(!big || !list) return; list.querySelectorAll('.step-rule').forEach(e => e.remove());
+    const its = [...list.querySelectorAll('.it')], lh = parseFloat(list.style.lineHeight), fs = parseFloat(list.style.fontSize); if(!(lh - fs >= 8)) return;
+    const call = document.querySelector('#stepsbox .pc-call'), ppt = 96/72;
+    its.forEach((it, i) => { let b = 0;
+      if(i === its.length - 1){ if(!call) return; const gap = (call.getBoundingClientRect().top - it.getBoundingClientRect().bottom)/ppt; b = -gap/2 - 0.75 + (lh - fs)/4; }   // under the last step: midway to the call line, the call's own half-leading counted
+      it.style.position = 'relative'; it.style.overflow = 'visible'; const r = document.createElement('div'); r.className = 'step-rule';
+      r.style.cssText = `position:absolute;left:30pt;right:-16pt;bottom:${b}pt;height:0;border-top:.75pt solid var(--rf-line)`; it.appendChild(r); }); }
   // the six steps fill their cell: the leading opens (up to 2.1x) until the text fills 88% of the cell's height
   function openSteps(){ const box = document.getElementById('stepsbox'), list = document.getElementById('stepslist'); if(!box || !list) return; jsCheck(); if(window.__jsFill >= .86) return;
     const stp = [...list.querySelectorAll('.stp')], fs = parseFloat(list.style.fontSize), its = [...list.querySelectorAll('.it')];

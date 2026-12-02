@@ -130,7 +130,7 @@ window.brochureReady = (async function(){
       h += `<div class="ar-street" style="left:${M}pt;top:${y}pt;width:${W - 2*M - pw - 16}pt;height:${s0*1.3}pt;font-size:${s0}pt;line-height:${s0*1.3}pt" data-slot="front.address" data-lines="1">${esc(ad)}</div>`;
       h += `<div class="ar-eyebrow" style="left:${W - M - pw}pt;top:${y + s0*1.3 - 15}pt;width:${pw}pt;text-align:right;font-size:${8.8*k}pt;letter-spacing:${2.6*k}pt" data-slot="front.place" data-lines="1">${esc(pl)}</div>`;
       y += s0*1.3 + 4; h += `<div class="ar-rule" style="left:${M}pt;top:${y}pt;width:${W - 2*M}pt"></div>`; y += 1 + 22;
-      const PY = y, PH = H - M - PY; let PW = Math.round(W*(big ? 0.56 : 0.5)); while(PW < W*0.6 && !SW.fits(D, pid, PW, PH)) PW += 6; while(PW > W*0.4 && !SW.fits(D, pid, PW, PH)) PW -= 6; PW = FO.tightW(D, pid, PW, PH, W*0.36);
+      const PY = y, PH = H - M - PY; let PW = Math.round(W*(big ? 0.56 : 0.5)); while(PW < W*0.6 && !SW.fits(D, pid, PW, PH)) PW += 6; while(PW > W*0.4 && !SW.fits(D, pid, PW, PH)) PW -= 6; PW = FO.tightW(D, pid, PW, PH, W*0.44);   // owner 12/1: a lean house's frame stops at 44% (was 36%), so the note column never grows past what the note can fill (3-story blank bands)
       h += FO.inset(D, pid, M, PY, PW, PH, 'front.hero', {n: 12, off: 8});
       const CX = M + PW + 30, CWd = W - M - CX;
       const cq = 'Thinking about selling?', cs2 = FXS.fitSize(cq, scss, CWd, 19*k, 12);
@@ -248,6 +248,13 @@ window.brochureReady = (async function(){
   { const nt = document.getElementById('jsnote2'); if(nt){ const y0 = +nt.dataset.y0, y1 = +nt.dataset.y1; let best = null;
     for(let fs = big ? 27 : 17; fs >= 11 && !best; fs -= 0.25) for(const alt of JSON.parse(nt.dataset.alts || '[]')){ if(best) break; nt.textContent = alt; nt.style.fontSize = fs + 'pt'; nt.style.lineHeight = (fs*1.24) + 'pt'; nt.style.height = 'auto'; const L = SW.lines(nt);
       if(L.n >= 2 && L.n <= 5 && L.fill >= 0.9 && L.min >= 0.6 && L.n*fs*1.24 <= (y1 - y0)*0.8) best = {fs, n: L.n, alt}; }
+    // owner 12/1 (Architect 3-story Just Sold fronts, blank bands above the question and under the note): a narrow house photo leaves a wide
+    // column where the largest size sets only two lines; when the note fills under 60% of its room, take the wording and size (same line rules)
+    // that fill the most height instead, so the question and note fill the column; cards that already fill keep their note as it was
+    if(best && best.n*best.fs*1.24 < (y1 - y0)*0.6){ let alt2 = null;
+      for(let fs = big ? 27 : 17; fs >= 11; fs -= 0.25) for(const alt of JSON.parse(nt.dataset.alts || '[]')){ nt.textContent = alt; nt.style.fontSize = fs + 'pt'; nt.style.lineHeight = (fs*1.24) + 'pt'; nt.style.height = 'auto'; const L = SW.lines(nt), hh = L.n*fs*1.24;
+        if(L.n >= 2 && L.n <= 5 && L.fill >= 0.9 && L.min >= 0.6 && hh <= (y1 - y0)*0.8 && (!alt2 || hh > alt2.n*alt2.fs*1.24 + 0.5)) alt2 = {fs, n: L.n, alt}; }
+      if(alt2) best = alt2; }
     if(best){ nt.textContent = best.alt; const lh = best.fs*1.24; nt.style.fontSize = best.fs + 'pt'; nt.style.lineHeight = lh + 'pt'; nt.style.height = (best.n*lh) + 'pt'; nt.dataset.lines = best.n;
       const free = y1 - y0 - best.n*lh, cta = document.querySelector('[data-slot="front.cta"]'); if(free > 3) [cta, nt].forEach(e => { e.style.top = (parseFloat(e.style.top) + free/2) + 'pt'; }); }
     else issues.push({slot: 'front.note', kind: 'overflow', detail: 'the two-sentence note does not set in two or three full lines'}); } }
@@ -337,6 +344,11 @@ window.brochureReady = (async function(){
       const kE = box.querySelector('.k'), cE = box.querySelector('.pc-call'), hpx = e => e ? e.getBoundingClientRect().height : 0, bpx = box.getBoundingClientRect().height, ppt = bpx/parseFloat(box.style.height);
       const free = (bpx - 14*ppt - hpx(kE) - hpx(cE) - 2*8*ppt - hpx(list))/ppt;   // pt left once the heading, the call, 8 pt either side of the list and the list itself are in
       if(free > 0) list.style.rowGap = (free/5) + 'pt';
+      // owner 12/1 (flat-light-area on this back: "fill them"): a hairline in the middle of each gap between steps, from the text's left edge
+      // to the box's right edge, so the box reads as a ruled list (Arrow's habit) instead of open paper between rows
+      { const g = free > 0 ? free/5 : 0; list.querySelectorAll('.step-rule').forEach(e => e.remove());
+        if(g >= 6) its.slice(0, -1).forEach(it => { it.style.position = 'relative'; it.style.overflow = 'visible'; const r = document.createElement('div'); r.className = 'step-rule';
+          r.style.cssText = `position:absolute;left:24pt;right:0;bottom:${-g/2}pt;height:0;border-top:.75pt solid var(--ar-paper-rule)`; it.appendChild(r); }); }
       return; }
     const stp = [...list.querySelectorAll('.stp')], its = [...list.querySelectorAll('.it')], fits = () => box.scrollHeight <= box.clientHeight + .5;
     const okLines = () => stp.every(e => { const L = SW.lines(e); return L.n === 1 || (L.fill >= .9 && L.min >= .8); });
