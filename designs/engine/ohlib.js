@@ -155,10 +155,11 @@
   };
   // Where the house sits in a frame fw x fh (fractions of the frame), from the photo's house box and pixel size;
   // object-fit cover, pinned to the top, sideways by focusX. null when the photo has no box.
-  OHL.houseInFrame = (D, id, fw, fh) => {
+  // fxPct: the frame's own sideways aim (data-fx, set by OHL.steerHouses when it re-aims the crop), over the photo's focusX
+  OHL.houseInFrame = (D, id, fw, fh, fxPct) => {
     const p = (D.photos||{})[id] || {}, m = p.house;
     if(!m || !p.w || !p.h) return null;
-    const s = Math.max(fw/p.w, fh/p.h), iw = p.w*s, ih = p.h*s, fx = (p.focusX != null ? p.focusX : 50)/100;
+    const s = Math.max(fw/p.w, fh/p.h), iw = p.w*s, ih = p.h*s, fx = (fxPct != null && fxPct !== '' && !isNaN(+fxPct) ? +fxPct : p.focusX != null ? p.focusX : 50)/100;
     const ox = (fw - iw)*fx;
     return {left:(ox + m.left*iw)/fw, right:(ox + m.right*iw)/fw, top:m.top*ih/fh, bottom:m.bottom*ih/fh};
   };
@@ -175,7 +176,7 @@
   OHL.steerHouses = D => {
     try {
       const side = t => /\b(back|rear|backyard)\b/i.test(t) ? 'back' : /\b(aerial|drone|overhead)\b/i.test(t) ? 'air' : /\b(front|street|curb)\b/i.test(t) ? 'front' : '';
-      const room = (id, el) => { const b = OHL.houseInFrame(D, id, el.clientWidth, el.clientHeight); if(!b) return null;
+      const room = (id, el, fx) => { const b = OHL.houseInFrame(D, id, el.clientWidth, el.clientHeight, fx); if(!b) return null;
         let poly; if(el.dataset.poly) poly = el.dataset.poly.split(',').map(p => p.trim().split(/\s+/).map(Number));
         else { const c = (el.dataset.clear || '0,0,1,1').split(',').map(Number); poly = [[c[0],c[1]],[c[2],c[1]],[c[2],c[3]],[c[0],c[3]]]; }
         const g = .002, pts = [[b.left+g, b.top+g], [b.right-g, b.top+g], [b.right-g, b.bottom-g], [b.left+g, b.bottom-g]];
@@ -183,6 +184,12 @@
       document.querySelectorAll('.photo[data-fullhouse]').forEach(el => {
         const id = el.dataset.photo, img = el.querySelector('img'), r0 = room(id, el);
         if(!img || r0 == null || r0 >= 0 || !el.clientWidth) return;
+        // first aim the crop sideways at the house (12/2/2026): an off-center house that fits the frame's width keeps its photo
+        if(!el.dataset.poly){ const p = D.photos[id] || {}, m = p.house, fw = el.clientWidth, fh = el.clientHeight;
+          if(m && p.w && p.h){ const sc = Math.max(fw/p.w, fh/p.h), iw = p.w*sc, c = (el.dataset.clear || '0,0,1,1').split(',').map(Number), g = .004;
+            if(iw > fw + .5){ const lo = Math.max(fw - iw, (c[0] + g)*fw - m.left*iw), hi = Math.min(0, (c[2] - g)*fw - m.right*iw);
+              if(lo <= hi){ const fx = +(((lo + hi)/2)/(fw - iw)*100).toFixed(2);
+                if(room(id, el, fx) >= 0){ el.dataset.fx = fx; img.style.objectPosition = `${fx}% 0%`; return; } } } } }
         const shown = new Set([...document.querySelectorAll('.photo img, [data-photo] img')].map(i => i.getAttribute('src'))), s0 = side((D.photos[id]||{}).tags || '');
         let best = null, bestR = -1;
         for(const cid of OHL.photos(D)){
@@ -413,7 +420,7 @@
     // data-poly="x y,x y,..." (fractions of the frame) or data-clear="left,top,right,bottom".
     document.querySelectorAll('.photo[data-fullhouse]').forEach(el => {
       const id = el.dataset.photo, masked = el.dataset.poly || el.dataset.clear;
-      const box = OHL.houseInFrame(D, id, el.clientWidth, el.clientHeight);
+      const box = OHL.houseInFrame(D, id, el.clientWidth, el.clientHeight, el.dataset.fx);
       if(!box){ if(masked) issues.push({slot:id, kind:'house-box-unknown', detail:'a masked frame needs the house box (use OHL.polyFits)'}); return; }
       let poly;
       if(el.dataset.poly) poly = el.dataset.poly.split(',').map(p => p.trim().split(/\s+/).map(Number));

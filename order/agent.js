@@ -906,7 +906,27 @@
     $('#photoPick').hidden = false;
     const photos = lookup.photos.map(p => ({key: p.url, src: photoUrlNow(p.url), room: p.room ? PT.heading(p.room) : ''}));
     PT.picker($('#pickerRoot'), {photos, upper: lookup.upper, cap: PICK_CAP, full: PICK_FULL, labels: PICK_LABELS,
-      onChange: up => { lookup.upper = up; lookup.moves++; }});
+      onChange: up => { lookup.upper = up; lookup.moves++; wideHouseNote(); }});
+    wideHouseNote();
+  }
+  // A front photo whose house runs nearly edge to edge can't be shown whole in the squarer photo frames some designs use
+  // (12/2/2026). Once the photo tags are back (the house box), a note under the picker says so and points to a wider shot
+  // when the listing has one. need = the narrowest frame (width / height) that still shows the whole house.
+  const WIDE_NEED = 1.25, houseImgSize = {};
+  const sizeOf = url => houseImgSize[url] || (houseImgSize[url] = new Promise(r => { const im = new Image(); im.onload = () => r([im.naturalWidth, im.naturalHeight]); im.onerror = () => r(null); im.src = photoUrlNow(url); }));
+  async function houseNeed(url){ const ph = lookup.photos.find(x => x.url === url) || {}, t = lookup.tags[url] || (ph.house ? {role: ph.role, house: ph.house} : null); if(!t || !t.house || t.role !== 'front') return null;
+    const wh = await sizeOf(url); if(!wh || !wh[0] || !wh[1]) return null; return (t.house.right - t.house.left)*wh[0]/wh[1]; }
+  async function wideHouseNote(){
+    let el = $('#houseNote'); if(!el){ el = document.createElement('p'); el.id = 'houseNote'; el.className = 'warn'; $('#pickerRoot').after(el); }
+    const run = (wideHouseNote.n = (wideHouseNote.n || 0) + 1), up = lookup.upper || [];
+    let front = null; for(const u of up){ const n = await houseNeed(u); if(n != null){ front = {u, n}; break; } }
+    let note = '';
+    if(front && front.n > WIDE_NEED){
+      let alt = false; for(const p of lookup.photos){ if(p.url === front.u) continue; const n = await houseNeed(p.url); if(n != null && n <= WIDE_NEED){ alt = true; break; } }
+      note = 'Your front photo shows a wide house, so a few designs will cut off its sides. ' + (alt ? 'Another front photo of this listing shows the whole house in every design: move it ahead of this one to use it instead.'
+        : 'A front photo taken from farther back fits every design. The design gallery marks the designs that cut it off.');
+    }
+    if(run === wideHouseNote.n) el.textContent = note;   // .warn:empty hides it
   }
   // room types: captions first (free); one low-cost photo read for the photos with no usable caption, plus the
   // exteriors (their whole-house box keeps every crop from cutting the house)
@@ -1635,6 +1655,32 @@
       Promise.resolve().then(job.fn).catch(e => console.warn('gallery draw', e)).finally(() => { drawing--; pump(); });
     }
   }
+  // The gallery marks a design whose photo frame still cuts off part of the house in the agent's front photo (12/2/2026): the
+  // design's own print check, read from its card once drawn, only for what the card shows (a fold-over card shows its cover).
+  // A house that fits once the crop is aimed at it is aimed (OHL.steerHouses, the designs' focus passes) and never flagged.
+  const HOUSE_CUT = new Set(['house-cut', 'house-cropped', 'house-cut-off', 'house-cut-by-angle']);
+  async function houseCut(fr){
+    try { const doc = fr.contentDocument;
+      // the crop checks measure the photos: wait for them (at most 20 s), as the order-flow test does
+      const imgs = [...doc.images].filter(i => !i.complete);
+      if(imgs.length) await Promise.race([Promise.all(imgs.map(i => new Promise(r => { i.addEventListener('load', r, {once: true}); i.addEventListener('error', r, {once: true}); }))), new Promise(r => setTimeout(r, 20000))]);
+      // some designs set their crops in a last pass after they report ready (FXS sets): look again a moment later
+      const look = () => { if(!fr.isConnected || !fr.contentWindow) return false;
+        const cs = (fr.contentWindow.brochureCheck && fr.contentWindow.brochureCheck()) || [];
+        return cs.some(c => { if(!HOUSE_CUT.has(c.kind)) return false; const v = CSS.escape(String(c.slot || ''));
+          const els = v ? [...doc.querySelectorAll(`[data-slot-photo="${v}"],[data-photo="${v}"],[data-slot="${v}"]`)] : [];
+          return !els.length || els.some(e => e.getClientRects().length); }); };
+      for(const ms of [0, 1500, 4000]){ if(ms) await new Promise(r => setTimeout(r, ms)); if(look()) return true; }
+      return false;
+    } catch(e){ return false; }
+  }
+  function houseFlag(card, cut){
+    const old = card.querySelector('.houseflag'); if(old) old.remove();
+    card.dataset.houseChecked = cut.length ? 'cut' : 'ok';   // tests wait for this
+    if(!cut.length) return;
+    const what = cut.length > 1 ? cut.slice(0, -1).join(', ') + ' and ' + cut[cut.length - 1] : cut[0];
+    card.querySelector('.gwrap').insertAdjacentHTML('afterend', `<p class="warn houseflag">This design cuts off part of your house${cut[0] ? ` (${esc(what.toLowerCase())})` : ''}. A front photo taken from farther back fits, or pick a design without this note.</p>`);
+  }
   async function openGallery(){
     show('vGallery');
     const ps = piecesOf(pkg);
@@ -1673,6 +1719,10 @@
       whenSeen(card, async () => {
         if(myGallery !== galleryRun || $('#vGallery').hidden) return;
         await drawParts(box, d.id, parts.map((pt, i) => Object.assign({}, pt, {label: pieceLabel(ids[i])})), await dataFor(d.id, false));
+        // every drawn piece of the card, once all have laid out (a piece whose last steps stopped early is still looked at)
+        const figs = [...box.querySelectorAll(':scope > figure')];
+        Promise.all(figs.map((f, i) => { const fr = f.querySelector('iframe'); return fr && !parts[i].soon ? houseCut(fr).then(c => c && pieceLabel(ids[i])) : false; }))
+          .then(r => { if(myGallery === galleryRun) houseFlag(card, r.filter(Boolean)); });
         box.querySelectorAll('figcaption').forEach((c, i) => c.textContent = pieceLabel(ids[i]));
         box.classList.remove('drawing'); const th = card.querySelector('.gthumb'); if(th) th.remove();
       });
