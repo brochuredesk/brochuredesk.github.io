@@ -69,7 +69,7 @@ window.brochureReady = (async function(){
   const PCall = ((D.copy || {}).pc || {}), C = (sold ? PCall.js : PCall.jl) || {};
   document.body.dataset.mode = D.mode || 'email';
   const W = big ? 792 : 648, H = 432, M = 24, status = sold ? 'Just Sold' : 'Just Listed';
-  let h = '';
+  let h = '', fs0 = 15, lh0 = 24, nl0 = 4;
 
   if(front){
     // ---------- front ----------
@@ -85,14 +85,18 @@ window.brochureReady = (async function(){
       h += `<div class="fl" style="left:${cx}pt;top:${top}pt;width:${cw}pt">${SP.factPairs(L, 4).map((p, i) => `<div data-slot="front.fact${i}" data-lines="1"><b>${esc(p[0])}</b><span>${esc(p[1])}</span></div>`).join('')}</div>`;
       h += SP.photo(D, C.interior || 'living', cx, top + 120, cw, ph - 120, 'front.photo');
     } else {
+      // the sale facts under the agent (owner 12/3/2026, Room Strips Just Sold front: "add sale facts"): days on market and offers,
+      // one line each in the accent, between the agent's details and the call to action; a fact the listing doesn't give is left out
+      const S0 = D.sold || L.sold || {}, dom = +S0.daysOnMarket || 0, offs = +S0.offers || 0, sfs = big ? 30 : 25;
+      const sf = [dom ? `Sold in ${dom} day${dom === 1 ? '' : 's'}` : '', offs > 1 ? `${offs} offers` : ''].filter(Boolean);
+      const saleFacts = sf.length ? `<div style="border-top:.7pt solid var(--line);margin-top:8pt;padding-top:6pt">${sf.map((t, i) => `<div style="font:700 ${sfs}pt/${sfs + 4}pt var(--font-display);color:var(--accent);text-transform:uppercase;letter-spacing:.4pt;white-space:nowrap;overflow:hidden" data-slot="sold.fact${i}" data-lines="1" data-fit="14">${esc(t)}</div>`).join('')}</div>` : '';
       const cl = (C.cta || '').length, cs = big ? (cl < 40 ? 36 : cl < 60 ? 29 : 22) : (cl < 40 ? 28 : cl < 60 ? 23 : 18), cw7 = big ? 700 : 600;
       h += `<div class="abs" style="left:${cx}pt;top:${top}pt;width:${cw}pt;height:${ph}pt;display:flex;flex-direction:column;border-top:2pt solid var(--accent);padding-top:7pt">
-        <div><div class="rk" data-slot="agent.kick" data-lines="1">Your agent</div>
-        <div style="font:600 24pt/28pt var(--font-display);color:var(--ink);white-space:nowrap;overflow:hidden;margin-top:4pt" data-slot="agent.name" data-lines="1" data-fit="14">${esc(A.name || '')}</div>
+        <div><div style="font:600 24pt/28pt var(--font-display);color:var(--ink);white-space:nowrap;overflow:hidden" data-slot="agent.name" data-lines="1" data-fit="14">${esc(A.name || '')}</div>
         <div style="font:600 16pt/20pt var(--font-display);color:var(--accent);letter-spacing:.4pt;white-space:nowrap;overflow:hidden" data-slot="agent.phone" data-lines="1">${esc(A.phone || '')}</div></div>
-        <div style="flex:1;display:flex;align-items:center;border-top:.7pt solid var(--line);margin-top:8pt"><div style="font:${cw7} ${cs}pt/${cs + 3}pt var(--font-display);color:var(--ink);overflow:hidden;width:100%${big ? ';text-wrap:balance' : ''}" data-slot="sold.cta" data-lines="5">${esc(C.cta || '')}</div></div></div>`;
+        ${saleFacts}<div style="flex:1;display:flex;align-items:center;border-top:.7pt solid var(--line);margin-top:8pt"><div style="font:${cw7} ${cs}pt/${cs + 3}pt var(--font-display);color:var(--ink);overflow:hidden;width:100%${big ? ';text-wrap:balance' : ''}" data-slot="sold.cta" data-lines="5" data-ctafit="1">${esc(C.cta || '')}</div></div></div>`;
     }
-    const lh = big ? 20 : 24, fs = big ? 14 : 15, ry = top + ph + 10, ty = ry + 8, nl = Math.floor((411 - ty)/lh);
+    const lh = big ? 20 : 24, fs = big ? 14 : 15, ry = top + ph + 10, ty = ry + 8, nl = Math.floor((411 - ty)/lh); fs0 = fs; lh0 = lh; nl0 = nl;
     h += `<div class="rule" style="left:${M}pt;top:${ry}pt;width:${W - 2*M}pt;height:2pt"></div>`;
     const fslot = sold ? 'front.sold' : 'front.about', ftxt = esc(big ? C.front11 : C.front9);
     if(!big){
@@ -143,7 +147,44 @@ window.brochureReady = (async function(){
     h += SP.mailGuides(D, Z);
   }
 
-  await SP.finish(D, W, H, h, issues);
+  // Just Sold front (owner 12/3/2026, "fix the Room Strips card too"): the write-up and the call to action fill their space at any
+  // length. The write-up takes the largest type (its design size up to +30%) whose lines fill the box with the last line 90%+ full,
+  // justified; the call to action the largest size that fits its space with its last line 80%+ full. Just Listed is unchanged.
+  const fitSold = () => {
+    const P = 96/72, wr = document.querySelector('[data-slot="front.sold"]'), ct = document.querySelector('[data-ctafit]');
+    const lastFrac = el => { const ls = SP.lineBoxes(el); if(!ls.length) return {n: 0, f: 0}; const l = ls[ls.length - 1]; return {n: ls.length, f: (l.r - l.l)/el.getBoundingClientRect().width}; };
+    if(wr){
+      const box = !big ? wr.parentElement : wr, BH = big ? nl0*lh0 : box.getBoundingClientRect().height/P - 4;
+      wr.style.height = 'auto'; wr.setAttribute('data-nobal', '1'); let best = null, ok = null, ok80 = null;
+      // of the sizes whose lines fit, the one that leaves the least room in the box (a full last line first: 90%, then 80%)
+      const better = (a, b) => !a || b.left < a.left - 0.5 || (Math.abs(b.left - a.left) <= 0.5 && b.f > a.f);
+      for(let f = fs0*1.5; f >= fs0*0.85 - 0.01; f -= 0.25){
+        Object.assign(wr.style, {fontSize: f + 'pt', lineHeight: (f*1.3) + 'pt', textAlign: 'left'});
+        const n = lastFrac(wr).n; if(!n || n*f*1.25 > BH) continue;
+        const lhf = Math.max(f*1.25, Math.min(f*1.75, BH/n)); wr.style.lineHeight = lhf + 'pt';
+        const m = lastFrac(wr); if(m.n !== n) continue;
+        const c = {f, lhf, n, left: BH - n*lhf};
+        if(f >= fs0 - 0.01 && better(best, c)) best = c;
+        if(m.f >= 0.9 && better(ok, c)) ok = c;
+        if(m.f >= 0.8 && better(ok80, c)) ok80 = c;
+      }
+      const pick = ok || ok80 || best;
+      if(pick){ Object.assign(wr.style, {fontSize: pick.f + 'pt', lineHeight: pick.lhf + 'pt', textAlign: 'justify'});
+        wr.dataset.min = pick.n; if(big) wr.style.height = pick.n*pick.lhf + 'pt'; }
+    }
+    if(ct){
+      const room = ct.parentElement, RH = room.getBoundingClientRect().height, hi = big ? 64 : 50;
+      Object.assign(ct.style, {textWrap: 'wrap', overflow: 'visible'}); ct.setAttribute('data-nobal', '1'); let best = null;
+      for(let f = hi; f >= 16; f -= 0.5){
+        Object.assign(ct.style, {fontSize: f + 'pt', lineHeight: (f*1.12) + 'pt'});
+        if(ct.getBoundingClientRect().height > RH - 8) continue;
+        const m = lastFrac(ct); if(!best) best = f;
+        if(m.n === 1 || m.f >= 0.75){ best = f; break; }
+      }
+      if(best) Object.assign(ct.style, {fontSize: best + 'pt', lineHeight: (best*1.12) + 'pt'});
+    }
+  };
+  await SP.finish(D, W, H, h, issues, front && sold ? fitSold : null);
 })();
 </script>
 </body>
