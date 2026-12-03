@@ -1147,7 +1147,7 @@
   // A design's example copy is another house: where it names that house's photos ("front", "kitchen", "pv2"; listed with
   // their tags in copy-example.json "photos"), each becomes this package's photo of the same room if there is one, else the
   // next one not used yet. The same sample photo always becomes the same package photo.
-  function photoMap(ex, ids){
+  function photoMap(ex, ids, off = new Set()){
     const words = s => String(s || '').toLowerCase().match(/[a-z]+/g) || [], used = new Set(), out = {};
     const info = id => { const ph = pkg.photos[+String(id).slice(1)] || {}; return ' ' + words([ph.role, ph.room, ph.desc].join(' ')).join(' ') + ' '; };
     // the photos the example's copy places come first, in the order it places them: an example lists 30-60 photos, a listing
@@ -1168,16 +1168,31 @@
       const hit = (key.length && (free.find(id => key.every(w => info(id).includes(' ' + w))) || free.find(id => info(id).includes(' ' + key[0]))))
         || free[0] || ids[wrap++ % ids.length];   // past the last free photo: go round again, never pile onto the first
       used.add(hit); out[eid] = hit;
+      if(!(key.length && info(hit).includes(' ' + key[0]))) off.add(eid);   // landed on a photo of another room
     }
     return out;
   }
+  // a caption the example wrote for a room this package's photo isn't (the example's "Covered Garage, 14' x 24'" over a
+  // bedroom, 12/3/2026): its heading takes the photo's own room and its size line the photo's own description
+  const retitle = (v, pids) => {
+    const cap = s => String(s).trim().replace(/\b\w/g, c => c.toUpperCase());
+    const walk = o => { if(Array.isArray(o)){ o.forEach(walk); return; } if(!o || typeof o !== 'object') return;
+      const pid = typeof o.id === 'string' && pids.has(o.id) ? o.id : typeof o.photo === 'string' && pids.has(o.photo) ? o.photo : null;
+      if(pid && typeof o.name === 'string'){ const ph = pkg.photos[+pid.slice(1)] || {}, parts = String(ph.desc || '').split(/[,;:.]| with | and /i).map(s => s.trim()).filter(Boolean);
+        const room = ph.room || parts[0] || '';
+        if(room){ o.name = cap(room).slice(0, 28);
+          const more = parts.find(s => s.toLowerCase() !== room.toLowerCase() && s.length <= 28) || '';
+          // the example house's size is not this room's: the photo's own detail, else a stand-in that says where the size comes from
+          for(const k of ['tag', 'size']) if(typeof o[k] === 'string' && o[k]) o[k] = more ? more[0].toUpperCase() + more.slice(1) : /\d/.test(o[k]) ? 'Size from your listing' : o[k]; } }
+      Object.values(o).forEach(x => { if(x && typeof x === 'object') walk(x); }); };
+    walk(v); return v; };
   const mapIds = (v, m) => typeof v === 'string' ? (m[v] || v) : Array.isArray(v) ? v.map(x => mapIds(x, m))
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mapIds(x, m)])) : v;
   async function exampleFor(id, ids){
     const ex = await example(id);
     if(!ex || !ex.photos) return ex;
-    const m = photoMap(ex, ids);
-    return {copy: mapIds(ex.copy, m), companion: mapIds(ex.companion || {}, m)};
+    const off = new Set(), m = photoMap(ex, ids, off), pids = new Set([...off].map(e => m[e]));
+    return {copy: retitle(mapIds(ex.copy, m), pids), companion: retitle(mapIds(ex.companion || {}, m), pids)};
   }
   // only designs whose designs.json entry says they have a fonts.json ask for it (60 of them 404'd on every gallery load, FB-13)
   const fontSpec = id => fontSpecs[id] || (fontSpecs[id] = !(designs.find(d => d.id === id) || {}).fonts ? Promise.resolve(null)
