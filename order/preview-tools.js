@@ -36,7 +36,7 @@
   // whole lines from the room group's pool, joined until they reach the real copy's length, then trimmed at a word so
   // the line count matches what the final copy fills. `turn` is a PT.rotation() (or, for the old checks, a number)
   PT.line = (key, len, turn) => {
-    const g = group(key), pool = LIB.rooms[g] || LIB.sections[g] || LIB.rooms.room, more = g === 'headline' ? [] : g in LIB.sections ? LIB.sections.feature : LIB.rooms.room;
+    const g = group(key), pool = LIB.rooms[g] || LIB.sections[g] || LIB.rooms.room, more = g === 'headline' ? [] : g in LIB.sections ? LIB.sections.feature.concat(moreGen()) : LIB.rooms.room.concat(moreOf(g), moreGen());
     const rot = turn && typeof turn === 'object', start = rot ? (turn.next[g] = (turn.next[g] || 0) + 1) - 1 : (turn || 0);
     let order = pool.map((_, i) => pool[(i + start) % pool.length]).concat(more.filter(s => !pool.includes(s)));
     if(rot) order = order.filter(s => !turn.used.has(s)).concat(order.filter(s => turn.used.has(s)));
@@ -52,8 +52,18 @@
     return out;
   };
   // every whole line that suits any text slot (no room names): the sections but headlines, the general room lines, the fillers
-  const general = () => [...Object.entries(LIB.sections).filter(([k]) => k !== 'headline').map(([, a]) => a).flat(), ...LIB.rooms.room, ...(LIB.fillers || [])];
-  const shortLines = () => general().filter(s => s.length <= 40);
+  // owner 12/2/2026 (Q2, held items book): the extra 'more' lines (general and per room group) fill order page previews too
+  const moreGen = () => (LIB.more && LIB.more.general) || [], moreOf = g => (LIB.more && LIB.more[g]) || [];
+  // derived lists built once per line bank (12/2: the bank grew to about 500 lines; rebuilding them on every call slowed previews)
+  const C = () => { if(LIB.__c) return LIB.__c;
+    const general = [...new Set([...Object.entries(LIB.sections).filter(([k]) => k !== 'headline').map(([, a]) => a).flat(), ...LIB.rooms.room, ...moreGen(), ...(LIB.fillers || [])])];
+    const all = [...new Set([...Object.values(LIB.rooms), ...Object.values(LIB.sections), LIB.fillers || [], ...Object.values(LIB.more || {})].flat())];
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp([...new Set(all.map(s => s.slice(0, 28)))].map(esc).join('|'));
+    const pools = [...Object.entries(LIB.rooms), ...Object.entries(LIB.sections), ...Object.entries(LIB.more || {}).map(([k, a]) => [k === 'general' ? 'room' : k, a])];
+    return (LIB.__c = {general, short: general.filter(s => s.length <= 40), re, pools, moreFor: {}}); };
+  const general = () => C().general;
+  const shortLines = () => C().short;
   const sents = t => String(t).split(/(?<=[.!?])\s+/).filter(Boolean);
   // one design slot often reads a list of sentences and picks from it to fill its lines; with only a few approved lines per
   // section the list came back with the same line two or three times, and the slot printed it twice (11/28, gallery tiles).
@@ -87,10 +97,10 @@
   };
   // after the design lays out: each preview line grows a sentence at a time to the lines its slot fills (data-fill), then
   // drops words until it fits its box, so the line count matches what the final copy will fill
-  const pools = () => [...Object.entries(LIB.rooms), ...Object.entries(LIB.sections)];
+  const pools = () => C().pools;
   const keyOf = t => (pools().find(([, a]) => a.some(x => t.includes(x.slice(0, 28)))) || ['room'])[0];
   // growing a slot takes a line no other section of the package shows yet, when there is one
-  const more = (t, key, seen, face) => { const a = (LIB.rooms[group(key)] || LIB.sections[key] || []).concat(LIB.rooms.room, general());
+  const more = (t, key, seen, face) => { const mf = C().moreFor, a = mf[key] || (mf[key] = (LIB.rooms[group(key)] || LIB.sections[key] || []).concat(moreOf(group(key)), LIB.rooms.room, general()));
     const fresh = x => !t.includes(x.slice(0, 28)) && !(face && face.has(x)), next = a.find(x => fresh(x) && !seen.has(x)) || a.find(fresh);
     if(next) seen.add(next); return next ? t + ' ' + next : t; };
   PT.fitPreview = (doc, turn) => {
@@ -141,8 +151,9 @@
       set(parts);
       if(over()){   // one long sentence in a small box: a shorter whole line first; cut at a word only if no whole line fits (11/28)
         // the longest whole line that fits and this face hasn't shown; none new fits: a new line cut at a word, never a repeat (11/30)
-        const pool = shortLines().concat(general()).filter((x, i, a) => a.indexOf(x) === i && !face.has(x));
-        const fits = pool.slice().sort((x, y) => y.length - x.length).find(x => (set([x]), !over()));
+        const pool = general().filter(x => !face.has(x)), cur = el.textContent.length;
+        // (each try lays the box out again: only the 40 whole lines just shorter than the one that overflowed, longest first)
+        const fits = pool.filter(x => x.length < cur).sort((x, y) => y.length - x.length).slice(0, 40).find(x => (set([x]), !over()));
         if(fits){ face.add(fits); continue; }
         if(pool.length){ const x = pool.slice().sort((p, q) => p.length - q.length)[0]; set([x]); face.add(x); }
         while(over() && el.textContent.length > 12) el.textContent = el.textContent.replace(/\s+\S+$/, '');
@@ -176,8 +187,7 @@
   };
   PT.isPreview = text => {
     if(!LIB || !text) return false;
-    const t = String(text), all = [...Object.values(LIB.rooms), ...Object.values(LIB.sections), LIB.fillers || []].flat();
-    return all.some(s => t.includes(s.slice(0, 28)));
+    return C().re.test(String(text));   // one pattern of every line's first 28 characters (built once)
   };
 
   // ---------- simple floor plan (code only) ----------
