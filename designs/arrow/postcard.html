@@ -131,9 +131,9 @@ window.brochureReady = (async function(){
     const story = w => { const own = ((F.highlights || [])).filter(t => FXS.width(t, `font-family:Jost;font-weight:500;font-size:${11*k}pt`) < w - 18*k); return own.length >= 2 ? own : tags(w); };
     // owner 11/16 (Alder Row review): five, ideally six highlights, in type big enough to fill the room between the facts and the agent.
     // The largest size (fsMax down to 10.5) at which six of the house's own highlights each set on one line and six rows fit; five if six never do.
-    const story6 = (w, avail, fsMax, quiet) => { const css = fs => `font-family:Jost;font-weight:500;font-size:${fs}pt`, room = fs => w - Math.max(16*k, fs*1.42) - 6;
+    const story6 = (w, avail, fsMax, quiet, rr) => { rr = rr || 1.55; const css = fs => `font-family:Jost;font-weight:500;font-size:${fs}pt`, room = fs => w - Math.max(16*k, fs*1.42) - 6;
       let own = (F.highlights || []).filter((t, i, arr) => !arr.slice(0, i).some(u => SW.sameFact(t, u))); if(own.length < 6) for(const t of tags(w)) if(own.length < 6 && !own.some(u => SW.sameFact(t, u))) own.push(t);
-      for(const want of [6, 5]) for(let fs = fsMax; fs >= 10.5*k - 1e-6; fs -= .25){ const its = own.filter(t => FXS.width(t, css(fs)) <= room(fs)); if(its.length >= want && want*fs*1.55 <= avail) return {items: its.slice(0, want), fs, rh: Math.min(avail/want, fs*2.3)}; }
+      for(const want of [6, 5]) for(let fs = fsMax; fs >= 10.5*k - 1e-6; fs -= .25){ const its = own.filter(t => FXS.width(t, css(fs)) <= room(fs)); if(its.length >= want && want*fs*rr <= avail) return {items: its.slice(0, want), fs, rh: Math.min(avail/want, fs*2.3)}; }
       const its = own.filter(t => FXS.width(t, css(10.5*k)) <= room(10.5*k)).slice(0, Math.max(1, Math.floor(avail/(10.5*k*1.55)))); if(!quiet) issues.push({slot: 'front.hl', kind: 'fewer-than-five-highlights', detail: its.length + ' highlights fit'}); return {items: its, fs: 10.5*k, rh: avail/Math.max(1, its.length)}; };
     if(!sold){
       // ---------- JUST LISTED ----------
@@ -165,7 +165,7 @@ window.brochureReady = (async function(){
         h += capsL(facts, AX, y, cW, 9*k, 'front.facts');
         h += agentRow(AX, yB - 26*k, cW, 13*k, 26*k, true);
         h += `<div class="ar-vhair" style="left:${cR - 13*k}pt;top:${y0 + 2}pt;height:${yB - y0 - 2}pt"></div>`;
-        const av = yB - y0, S6 = story6(rW, av, 14*k), gapT = Math.max(0, (av - S6.items.length*S6.rh)/2); S6.items.forEach((t, i) => { h += hl2(t, i, cR, y0 + gapT + i*S6.rh, rW, S6.rh, S6.fs); });
+        const av = yB - y0, S6 = story6(rW, av, 17*k, 0, 1.36), gapT = Math.max(0, (av - S6.items.length*S6.rh)/2); S6.items.forEach((t, i) => { h += hl2(t, i, cR, y0 + gapT + i*S6.rh, rW, S6.rh, S6.fs); });
       }
     } else {
       // ---------- JUST SOLD ----------
