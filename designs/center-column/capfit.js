@@ -22,7 +22,7 @@
   const words = t => new Set((String(t).toLowerCase().match(/[a-z]{5,}/g) || []).map(w => w.replace(/s$/, '')));
   const sents = t => (String(t).match(/[^.!?]+[.!?]+["”’)]*|[^.!?]+$/g) || []).map(x => x.trim()).filter(Boolean);
   const CTX = document.createElement('canvas').getContext('2d');
-  window.CapFit = {run(els, refWidth){
+  window.CapFit = {run(els, refWidth, opts){
     // two passes: a caption that grows can move its column's width, so the second pass settles every caption against the final layout
     els = [...els]; const T0 = performance.now(), late = () => performance.now() - T0 > 9000;   // a time budget: the render waits 30 s for the page
     for(const pass of [1, 2]) for(const el of els){
@@ -81,7 +81,48 @@
       else { el.style.maxWidth = keep.mw; el.style.fontSize = keep.fs; el.style.letterSpacing = keep.ls; el.style.wordSpacing = ''; el.style.textAlign = keep.ta; el.dataset.capfit = 'none'; if(window.AT && AT.balance) AT.balance(el); }   // no fill: set ragged with a balanced last line (never wide gaps)
       el.dataset.capw = el.clientWidth;
     }
+    if(opts && opts.sameJob) CapFit.sameJob(els, refWidth);
     CapFit.noWide(els);
+  },
+  // owner 12/1/2026 (same job, same type): captions doing the same job on a page (slots that differ only by their number) share one
+  // size. Every size from the group's smallest to its largest is tried on all of them (same text, same line count, nothing overflows);
+  // the size that fills the most of them wins. A caption that size can't fill is set ragged (the fill checks then say so).
+  sameJob(els, refWidth){
+    const groups = {};
+    for(const el of els){ if(!el.clientWidth || !el.dataset.slot) continue;
+      const k = el.dataset.slot.replace(/\d+/g, '#'); (groups[k] = groups[k] || []).push(el); }
+    for(const k in groups){ const g = groups[k]; if(g.length < 2) continue;
+      const fs = g.map(el => parseFloat(getComputedStyle(el).fontSize)); if(Math.max(...fs) - Math.min(...fs) < .2) continue;
+      const st = g.map(el => { let extra = [], must = []; try { extra = JSON.parse(el.dataset.x || '[]'); } catch(e) {} try { must = JSON.parse(el.dataset.keep || '[]'); } catch(e) {}
+        const text = el.textContent.trim(), orig = sents(text), first = (el.dataset.caporig !== undefined ? (d => { d.innerHTML = el.dataset.caporig; return d.textContent.trim(); })(document.createElement('div')) : text);
+        return {fs: el.style.fontSize, ta: el.style.textAlign, ls: el.style.letterSpacing, n: lineStats(el).length, text, minLen: first.length, must,
+          pool: orig.concat(extra.filter(x => !orig.includes(x))).slice(0, 10)}; });
+      const W = el => refWidth ? refWidth(el) : el.clientWidth;
+      // (a hair of tracking, as the fit above allows, may move a line break; the best tracking is kept with the text)
+      const evText = (el, i, t) => { el.textContent = t; let bv = -1, bls = '';
+        for(const tr of [0, .005, -.005, .01, -.01, .015, -.015, .02, .025]){ el.style.letterSpacing = tr ? tr + 'em' : ''; const L = lineStats(el);
+          const v = (L.length !== st[i].n || el.scrollHeight > el.clientHeight + 1) ? -1 : acc({pcts: L.map(x => (x.r - x.l) / W(el))}) - Math.abs(tr)*4;
+          if(v > bv){ bv = v; bls = el.style.letterSpacing; } if(bv > 1) break; }
+        el.style.letterSpacing = bls; el.__ls = bls; return bv; };
+      // the best text for this caption at this size: its own, else whole true sentences (first kept, never shorter, kept facts stay)
+      const fillAt = (el, i, px) => { el.style.fontSize = px + 'px'; el.style.letterSpacing = ''; el.style.textAlign = 'left';
+        const S = st[i]; let best = {v: evText(el, i, S.text), t: S.text, ls: el.__ls}; if(best.v > 0) return best;
+        const P = S.pool, n = P.length; if(n < 2) return best;
+        el.textContent = S.text; const L = lineStats(el), lw = L.length ? (L[L.length - 1].r - L[L.length - 1].l) / W(el) : 1, cpl = S.text.length / Math.max(.5, L.length - 1 + lw);
+        const cand = [];
+        for(let m = 1; m < (1 << n); m += 2){ const pick = []; for(let q = 0; q < n; q++) if(m >> q & 1) pick.push(P[q]); const t = pick.join(' ');
+          if(t.length < S.minLen || S.must.some(x => !pick.includes(x))) continue; const len = t.length / cpl; if(len < S.n - 1 + .7 || len > S.n - 1 + 1.1) continue; cand.push({t, d: Math.abs(len - S.n + .05)}); }
+        cand.sort((a, b) => a.d - b.d);
+        for(const c of cand.slice(0, 30)){ const v = evText(el, i, c.t); if(v > best.v){ best = {v, t: c.t, ls: el.__ls}; if(v >= 1.15) break; } }
+        return best; };
+      let pick = null;
+      const lo = Math.max(8*96/72, Math.min(...fs)*.98), hi = Math.max(...fs)*1.02, step = Math.max(.05, (hi - lo)/14);
+      for(let px = lo; px <= hi + .01; px += step){
+        const r = g.map((el, i) => fillAt(el, i, px)); if(r.some(x => x.v < 0)) continue;
+        const v = r.filter(x => x.v > 0).length*1000 + r.reduce((a, x) => a + x.v, 0); if(!pick || v > pick.v) pick = {v, px, r}; }
+      if(!pick){ g.forEach((el, i) => { el.textContent = st[i].text; el.style.fontSize = st[i].fs; el.style.textAlign = st[i].ta; el.style.letterSpacing = st[i].ls; }); continue; }
+      g.forEach((el, i) => { el.textContent = pick.r[i].t; el.style.fontSize = pick.px + 'px'; el.style.letterSpacing = pick.r[i].v > 0 ? (pick.r[i].ls || '') : ''; el.style.textAlign = pick.r[i].v > 0 ? 'justify' : 'left'; el.dataset.samejob = pick.px.toFixed(2); });
+    }
   },
   // owner 11/12: never spread words. The last step: a justified caption whose lines would open a word gap past about 1.7x a normal space
   // (the line's slack over its word gaps, plus a normal space of its own type) is set ragged. The fill rules above measure lines ragged,

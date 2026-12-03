@@ -80,8 +80,8 @@ const FX = (function(){
   const FILLS = [.8, .765];
   const ADJ = [0, .25, -.25, .5, -.5, .75, 1];   // up to about 12% larger (owner 11/8: raise the type rather than cut a sentence)
   // min: never shorter (owner 11/10/2026): a pick under `min` characters (the written caption's length) is never taken
-  const fitOne = (sents, f, n, fill, min) => { let best = null; const all = subsets(sents);
-    for(const adj of ADJ){ const fs = f.fs + adj; if(fs < 8 || (f.fsMin && fs < f.fsMin)) continue;
+  const fitOne = (sents, f, n, fill, min, adjs) => { let best = null; const all = subsets(sents);
+    for(const adj of (adjs || ADJ)){ const fs = f.fs + adj; if(fs < 8 || (f.fsMin && fs < f.fsMin)) continue;
       for(const {pick} of all){ const t = pick.join(' '); if(min && t.length < min) continue; const r = FX.measure(t, f.w, fs, f.lh, f.wt);
         if(r.lines === n && r.last >= fill) return {text: t, lines: n, last: r.last, fs};
         if(r.lines === n && (!best || r.last > best.last)) best = {text: t, lines: n, last: r.last, fs}; } }
@@ -103,6 +103,16 @@ const FX = (function(){
   // a row of captions all run the same number of lines: the first n in `ns` every one can fill
   FX.fillRow = (items, f, ns, mins) => {
     const fw = Array.isArray(f) ? f : items.map(() => f), sn = items.map(sentences), mn = i => (mins || [])[i] || 0;
+    // owner 12/1/2026 (p25, same job same type): f.same sets every caption of the row in one size; the first size and line count all
+    // of them fill wins, else the one most of them fill (the rest take their nearest set at that size)
+    if(!Array.isArray(f) && f.same){
+      let most = null;
+      for(const fill of FILLS) for(const n of ns) for(const adj of ADJ){ if(f.fs + adj < 8) continue;
+        const rs = sn.map((s, i) => s.length ? fitOne(s, fw[i], n, fill, mn(i), [adj]) : null), ok = rs.filter(r => r && r.last >= fill).length;
+        if(ok === items.length) return {rs, n, ok: true, even: true};
+        if(rs.every(Boolean) && (!most || ok > most.k)) most = {k: ok, rs, n}; }
+      if(most) return {rs: most.rs, n: most.n, ok: false, even: true};
+    }
     for(const fill of FILLS) for(const n of ns){
       const rs = sn.map((s, i) => s.length ? fitOne(s, fw[i], n, fill, mn(i)) : null);
       if(rs.every(r => r && r.last >= fill)) return {rs, n, ok: true}; }
@@ -172,7 +182,9 @@ window.brochureReady = (async function(){
   const ALL = {};
   [...((C.cover||{}).items||[]), ...((C.left||{}).photos||[]), ...((C.right||{}).photos||[]), ...((C.back||{}).photos||[])].forEach(it => { if(it && it.photo && !ALL[it.photo]) ALL[it.photo] = it; });
   const FP = FL.photos || {};
-  const titleOf = id => (FP[id] && FP[id].title) || (ALL[id] && ALL[id].title) || '';
+  // owner 12/1/2026 (labels all or none in a row): a photo with no written title takes its room's name from the photo's own tags
+  const tagName = id => { const p = (D.photos || {})[id] || {}, t = String(p.tags || p.role || '').split(',')[0].trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; };
+  const titleOf = id => (FP[id] && FP[id].title) || (ALL[id] && ALL[id].title) || tagName(id);
   const dimsOf = id => (FP[id] && FP[id].dims !== undefined ? FP[id].dims : (ALL[id] && ALL[id].dims)) || '';
   // a photo's pool: the flyer's own sentences (else the fold-over caption), then the listing's true extra lines for that photo
   // (copy.extra), so a caption reaches its row's line count by adding true lines, never by dropping one (owner 11/10/2026)
@@ -200,7 +212,7 @@ window.brochureReady = (async function(){
   // ---------- pieces ----------
   const cap = (id, slot, r, x, y, w) => { const d = dimsOf(id);
     return `<div class="abs fc" style="left:${x}pt;top:${y}pt;width:${w}pt"><div class="h" data-slot="${slot}.h" data-lines="1">${esc(titleOf(id))}${d ? `<i>${esc(feetOnly(d))}</i>` : ''}</div>`
-      + `<div class="a" data-slot="${slot}.a" data-para="1" data-min="2" data-lines="${r.lines}" style="height:${r.lines*DB}pt${r.fs ? `;font-size:${r.fs}pt` : ''}">${esc(r.text)}</div></div>`; };
+      + `<div class="a" data-slot="${slot}.a"${/^back\.photo/.test(slot) ? ' data-capgroup="back"' : ''} data-para="1" data-min="2" data-lines="${r.lines}" style="height:${r.lines*DB}pt${r.fs ? `;font-size:${r.fs}pt` : ''}">${esc(r.text)}</div></div>`; };
   const ph = (id, slot, x, y, w, h, cls) => AT.photo(D, id, `position:absolute;left:${x}pt;top:${y}pt;width:${w}pt;height:${h}pt`, slot, cls || 'cm');
   const kick = (t, x, y, w, slot, extra) => `<div class="abs kicker" style="left:${x}pt;top:${y}pt;width:${w}pt;height:10pt;${extra || ''}" data-slot="${slot}" data-lines="1">${esc(t)}</div>`;
   const fine = (t, y, slot) => `<div class="abs fine" style="left:${X}pt;top:${y}pt;width:${W}pt;height:8pt;white-space:nowrap" data-slot="${slot}" data-fine="1" data-lines="1">${esc(t)}</div>`;
@@ -363,7 +375,7 @@ window.brochureReady = (async function(){
       while(plan.issues.some(i => i.kind === 'plan-under-300ppi') && hh > 150){ hh -= 6; plan = draw(hh, fy + TOPR); }
       let fh = Math.max(190, Math.min(FH, Math.ceil(plan.usedH) + TOPR + BOTR));
       { let nn0 = 5;
-        for(const nn of [7, 6, 5, 4]){ const g1 = fillRow(grid.map(poolOf), {w: gw, fs: 8.5, lh: DB, wt: 400}, [nn], grid.map(minOf)); if(g1.ok && NB - capH(nn) - (fy + fh + 22) >= 95){ nn0 = nn; break; } }
+        for(const nn of [7, 6, 5, 4]){ const g1 = fillRow(grid.map(poolOf), {w: gw, fs: 8.5, lh: DB, wt: 400, same: true}, [nn], grid.map(minOf)); if(g1.ok && NB - capH(nn) - (fy + fh + 22) >= 95){ nn0 = nn; break; } }
         const slack = NB - capH(nn0) - (fy + fh + 22) - 120; if(slack > 0) fh += Math.min(slack, 70); }
       plan = draw(fh - TOPR - BOTR, fy + TOPR);
       if(!multi) plan.html = plan.html.replace(/<div class="abs plan-level"[^>]*>[^<]*<\/div>/g, '');
@@ -378,9 +390,9 @@ window.brochureReady = (async function(){
         + `<div class="abs fine" style="left:${X}pt;top:${fy + fh + 4}pt;width:${W}pt;height:8pt;text-align:center;white-space:nowrap" data-slot="back.planDisc" data-fine="1" data-lines="1">${esc(FL.planDisc || 'Approximate; not to scale. Buyer to verify.')}</div>`;
       const gy = fy + fh + 4 + 8 + 12;
       let gr = null;
-      for(const nn of [7, 6, 5, 4, 3]){ const g1 = fillRow(grid.map(poolOf), {w: gw, fs: 8.5, lh: DB, wt: 400}, [nn], grid.map(minOf)); if(NB - capH(nn) - gy < 95) continue; if(!gr || (g1.even && !gr.even && !gr.ok)) gr = g1; if(g1.ok){ gr = g1; break; } }
-      if(!gr || !(gr.ok || gr.even)) for(const nn of [5, 6, 4, 7]){ if(NB - capH(nn) - gy < 70) continue; const g1 = fillRow(grid.map(poolOf), {w: gw, fs: 8.5, lh: DB, wt: 400}, [nn], grid.map(minOf)); if(g1.ok || g1.even){ gr = g1; break; } }
-      if(!gr) gr = fillRow(grid.map(poolOf), {w: gw, fs: 8.5, lh: DB, wt: 400}, [4], grid.map(minOf));
+      for(const nn of [7, 6, 5, 4, 3]){ const g1 = fillRow(grid.map(poolOf), {w: gw, fs: 8.5, lh: DB, wt: 400, same: true}, [nn], grid.map(minOf)); if(NB - capH(nn) - gy < 95) continue; if(!gr || (g1.even && !gr.even && !gr.ok)) gr = g1; if(g1.ok){ gr = g1; break; } }
+      if(!gr || !(gr.ok || gr.even)) for(const nn of [5, 6, 4, 7]){ if(NB - capH(nn) - gy < 70) continue; const g1 = fillRow(grid.map(poolOf), {w: gw, fs: 8.5, lh: DB, wt: 400, same: true}, [nn], grid.map(minOf)); if(g1.ok || g1.even){ gr = g1; break; } }
+      if(!gr) gr = fillRow(grid.map(poolOf), {w: gw, fs: 8.5, lh: DB, wt: 400, same: true}, [4], grid.map(minOf));
       const n = gr.n; fitlog.push(['grid', n, gr.ok, Math.round(fh)]);
       const Hg = NB - capH(n) - gy;
       grid.forEach((id, i) => { const x = X + i*(gw + gap); h += ph(id, `back.photo${i}`, x, gy, gw, Hg, 'cm') + cap(id, `back.photo${i}`, gr.rs[i], x, gy + Hg, gw); });
@@ -392,25 +404,50 @@ window.brochureReady = (async function(){
       const rl = ((C.left||{}).roomList || []).filter(f => f.rows && f.rows.length);
       let cols = rl.map(f => ({floor: f.floor, rows: f.rows}));
       if(cols.length === 1 && cols[0].rows.length > 6){ const r = cols[0].rows, k = Math.ceil(r.length/2); cols = [{floor: cols[0].floor, rows: r.slice(0, k)}, {floor: cols[0].floor + ' (continued)', rows: r.slice(k)}]; }
-      const nr = Math.max(...cols.map(c => c.rows.length)), RH = 17;
-      const cgap = 18, cw = (W - (cols.length - 1)*cgap)/cols.length;
+      // owner 11/30/2026 (design call #2): the four photos never go thin (wider than 3.1:1). A long room list first tightens its
+      // rows, then runs in more columns; the captions give up lines; then the four photos stand in one row (each narrower, so taller)
+      const fw0 = (W - 14)/2, minHq = Math.ceil(fw0/3.1), qch0 = n => 6 + 14 + 1.5 + n*12.5;
+      let RH = 17, nr = Math.max(...cols.map(c => c.rows.length));
+      const hqFor = n => Math.floor((NB - (96 + 20 + nr*RH + 14) - 2*qch0(n) - 14)/2);
+      if(hqFor(2) < minHq) RH = 14;
+      while(hqFor(2) < minHq && cols.length < 4){ const i = cols.reduce((m, c, k) => c.rows.length > cols[m].rows.length ? k : m, 0), r = cols[i].rows; if(r.length < 4) break;
+        const k = Math.ceil(r.length/2); cols.splice(i, 1, {floor: cols[i].floor, rows: r.slice(0, k)}, {floor: cols[i].floor.replace(/ \(continued\)$/, '') + ' (continued)', rows: r.slice(k)}); nr = Math.max(...cols.map(c => c.rows.length)); }
+      // owner 12/1/2026 (p25, "no stepped layout with empty blocks"): the rooms flow on through the columns, a floor running on into
+      // the next one ("continued"), so every column ends level and no stair of empty blocks is left above the photos
+      const segH = sg => sg.reduce((a, f, i) => a + (i ? 8 : 0) + 20 + f.rows.length*RH, 0);
+      let segs = cols.map(c => [c]);
+      if(cols.length > 1){ const flat = []; rl.forEach(f => f.rows.forEach(r => flat.push({floor: f.floor, r})));
+        const build = part => { const out = []; part.forEach(x => { const last = out[out.length - 1]; if(last && last.key === x.floor) last.rows.push(x.r); else out.push({key: x.floor, floor: x.floor, rows: [x.r]}); }); return out; };
+        const n = cols.length, N = flat.length; let best = null;
+        const go = (start, k, acc) => { if(k === n - 1){ if(N - start < 1) return; const all = acc.concat([flat.slice(start)]);
+            const sg = all.map(build); let conts = 0; for(let i = 1; i < sg.length; i++) if(sg[i][0].key === sg[i - 1][sg[i - 1].length - 1].key){ sg[i][0].floor = sg[i][0].key + (n > 2 ? ' (cont.)' : ' (continued)'); conts++; }
+            // (level columns first; then as few floors broken across columns as possible, then the most even columns)
+            const hs = sg.map(segH), mx = Math.max(...hs), v = mx*1000 + conts*8*RH*RH + hs.reduce((a, x) => a + (mx - x)*(mx - x), 0); if(!best || v < best.v) best = {v, mx, sg}; return; }
+          for(let e = start + 1; e <= N - (n - 1 - k); e++) go(e, k + 1, acc.concat([flat.slice(start, e)])); };
+        if(N <= 40) go(0, 0, []);
+        if(best && best.mx <= Math.max(...segs.map(segH))) segs = best.sg; }
+      const cgap = 18, cw = (W - (segs.length - 1)*cgap)/segs.length, listH = Math.max(...segs.map(segH));
       let ys = 96, sec = '';
-      cols.forEach((c, ci) => { const x = X + ci*(cw + cgap);
-        sec += `<div class="abs sect" style="left:${x}pt;top:${ys}pt;width:${cw}pt;height:12pt;border-bottom:1.1pt solid var(--signal);padding-bottom:3pt" data-slot="back.floor${ci}" data-lines="1">${esc(c.floor)}</div>`;
-        c.rows.forEach((r, ri) => { sec += `<div class="abs rr2" style="left:${x}pt;top:${ys + 20 + ri*RH}pt;width:${cw}pt;height:${RH}pt"><span class="n" data-slot="back.floor${ci}.r${ri}.n" data-lines="1">${esc(r[0])}</span><span class="d" data-slot="back.floor${ci}.r${ri}.d" data-lines="1">${esc(feetOnly(r[1] || ''))}</span></div>`; }); });
+      segs.forEach((sg, ci) => { const x = X + ci*(cw + cgap); let cy = ys;
+        sg.forEach((c, fi) => { const sl = fi ? `back.floor${ci}.${fi}` : `back.floor${ci}`; if(fi) cy += 8;
+          sec += `<div class="abs sect" style="left:${x}pt;top:${cy}pt;width:${cw}pt;height:12pt;border-bottom:1.1pt solid var(--signal);padding-bottom:3pt" data-slot="${sl}" data-lines="1">${esc(c.floor)}</div>`;
+          c.rows.forEach((r, ri) => { sec += `<div class="abs rr2" style="left:${x}pt;top:${cy + 20 + ri*RH}pt;width:${cw}pt;height:${RH}pt"><span class="n" data-slot="${sl}.r${ri}.n" data-lines="1">${esc(r[0])}</span><span class="d" data-slot="${sl}.r${ri}.d" data-lines="1">${esc(feetOnly(r[1] || ''))}</span></div>`; });
+          cy += 20 + c.rows.length*RH; }); });
       h += sec;
-      const fy = ys + 20 + nr*RH + 14;
+      const fy = ys + listH + 14;
       // (a photo whose true lines can't fill a caption the size of its neighbor's waits for last: a fuller one comes first)
       const full = id => sentences(poolOf(id)).join(' ').length >= 170;
       const four = pick([...(BK.features || []), ...(BK.row || [])], 4, [...folIds.filter(full), ...folIds]);
       const fw = (W - 14)/2;
       let q = null;
-      for(const nn of [4, 3, 5, 6, 2]){ const g1 = fillRow(four.map(poolOf), {w: fw, fs: 9, lh: 12.5, wt: 400}, [nn], four.map(minOf)); if(!q || (g1.even && !q.even && !q.ok)) q = g1; if(g1.ok){ q = g1; break; } }
+      const nns = [4, 3, 5, 6, 2].filter(nn => Math.floor((NB - fy - 2*qch0(nn) - 14)/2) >= minHq), oneRow = !nns.length;
+      const fwR = oneRow ? (W - 3*12)/4 : fw;
+      for(const nn of (oneRow ? [5, 6, 4, 7, 3] : nns)){ const g1 = fillRow(four.map(poolOf), {w: fwR, fs: 9, lh: 12.5, wt: 400, same: true}, [nn], four.map(minOf)); if(!q || (g1.even && !q.even && !q.ok)) q = g1; if(g1.ok){ q = g1; break; } }
       const qn = q.n, qch = 6 + 14 + 1.5 + qn*12.5, gap2 = 14;
-      const Hq = Math.floor((NB - fy - 2*qch - gap2)/2);
+      const Hq = oneRow ? Math.floor(NB - fy - qch) : Math.floor((NB - fy - 2*qch - gap2)/2);
       fitlog.push(['four', qn, q.ok, Hq]);
-      four.forEach((id, i) => { const x = X + (i % 2)*(fw + 14), y = fy + Math.floor(i/2)*(Hq + qch + gap2); h += ph(id, `back.photo${i}`, x, y, fw, Hq, 'cm')
-        + `<div class="abs fc big" style="left:${x}pt;top:${y + Hq}pt;width:${fw}pt"><div class="h" data-slot="back.photo${i}.h" data-lines="1">${esc(titleOf(id))}${dimsOf(id) ? `<i>${esc(feetOnly(dimsOf(id)))}</i>` : ''}</div><div class="a" data-slot="back.photo${i}.a" data-para="1" data-min="2" data-lines="${qn}" style="height:${qn*12.5}pt${q.rs[i].fs ? `;font-size:${q.rs[i].fs}pt` : ''}">${esc(q.rs[i].text)}</div></div>`; });
+      four.forEach((id, i) => { const x = oneRow ? X + i*(fwR + 12) : X + (i % 2)*(fw + 14), y = oneRow ? fy : fy + Math.floor(i/2)*(Hq + qch + gap2); h += ph(id, `back.photo${i}`, x, y, fwR, Hq - (!oneRow && i < 2 ? gap2 - 6 : 0), 'cm')   // the top row's captions centered over the next photos (owner 12/1)
+        + `<div class="abs fc big" style="left:${x}pt;top:${y + Hq}pt;width:${fwR}pt"><div class="h" data-slot="back.photo${i}.h" data-lines="1">${esc(titleOf(id))}${dimsOf(id) ? `<i>${esc(feetOnly(dimsOf(id)))}</i>` : ''}</div><div class="a" data-slot="back.photo${i}.a" data-capgroup="back" data-para="1" data-min="2" data-lines="${qn}" style="height:${qn*12.5}pt${q.rs[i].fs ? `;font-size:${q.rs[i].fs}pt` : ''}">${esc(q.rs[i].text)}</div></div>`; });
       h += noteHTML;
       document.body.dataset.layout = 'back-photos';
       document.body.dataset.geom = JSON.stringify({Hq, qn, noteLines: noteR.lines, rooms: nr});
@@ -423,6 +460,8 @@ window.brochureReady = (async function(){
   await AT.settle();
   AT.fitLine(document.getElementById('addr') || document.createElement('div'), 28);
   AT.fitLine(document.getElementById('btitle') || document.createElement('div'), 20);
+  // a floor heading too long for its column ("Second floor (cont.)") closes its letter spacing, never its size (one size for every heading)
+  document.querySelectorAll('.sect[data-slot^="back.floor"]').forEach(el => { let ls = parseFloat(getComputedStyle(el).letterSpacing) || 0; el.style.whiteSpace = 'nowrap'; while(el.scrollWidth > el.clientWidth + .5 && ls > 0){ ls = Math.max(0, ls - .25); el.style.letterSpacing = ls + 'px'; } });
   issues.push(...AT.fitHouse(D));
   ContactCard.fit(document);
   if(window.PlanInk) PlanInk.applyAll(D, false);   // owner 11/10/2026: the listing plan's background is clear

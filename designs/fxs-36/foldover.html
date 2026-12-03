@@ -94,7 +94,7 @@ window.brochureReady = (async function(){
     let k = 0;
     const nk = x => String(x).toLowerCase().replace(/[^a-z0-9 ]/g, '').slice(0, 40), seenS = new Set();
     rows.slice(0, 3).forEach(r => r.slice(0, 2).forEach((c, i) => { const kept = (c.s || []).filter(x => ![].concat(x).some(a => seenS.has(nk(a)))); if(kept.length >= 2) r[i] = Object.assign({}, c, {s: kept}); (r[i].s || []).forEach(x => [].concat(x).forEach(a => seenS.add(nk(a)))); }));
-    rows.slice(0, 3).forEach((r, ri) => { r.slice(0, 2).forEach((c, i) => { h += FXS.captioned(D, c, X0 + i*(rw + gap), y0 + ri*(ph + 25 + lines*13.5 + rowGap), rw, ph, lines, 'right.photo' + (k++), {narrow: 12}); }); });
+    rows.slice(0, 3).forEach((r, ri) => { r.slice(0, 2).forEach((c, i) => { h += FXS.captioned(D, c, X0 + i*(rw + gap), y0 + ri*(ph + 25 + lines*13.5 + rowGap), rw, ph, 4, 'right.photo' + (k++), {narrow: 12, lh: 12.5, group: 'right'}); }); });   // owner 12/1/2026 (p31): one size for all six, four lines each (the room under each photo holds a fourth), centered between the photo and the next
     h += `<div class="gold" style="left:${X0}pt;top:${PB - 40}pt;width:${CW}pt;height:.75pt"></div>`;
     h += FXS.logo(D, X0 + CW - 190, PB - 34, 190, 34, 'flex-end');
     return h;
@@ -118,7 +118,7 @@ window.brochureReady = (async function(){
     idsOf(panels.right).forEach(id => { if(lk.has(rk(id))) issues.push({slot: 'spread.right', kind: 'same-room-on-inside-spread', detail: `${id} (the same room as one on the inside left)`}); }); }
   document.getElementById('pages').innerHTML = html;
   await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
-  SW.fill();
+  SW.fill(); FXS.centerCaps();   // owner 12/1/2026: captions centered between their photo and what is below it
   FXS.fixCover();
   SW.fitLogos();
   if(window.ContactCard) ContactCard.fit(document);

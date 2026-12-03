@@ -387,13 +387,33 @@ window.brochureReady = (async function(){
     h += FX.footerShort(D, cardY);
     h += fine(FINE, 764, 'fineprint');
     h += `<div class="hr1 abs" style="top:${noteY - 9}pt;left:${X}pt;width:${W}pt;height:0;border-top:.6pt solid var(--line)"></div>`;
-    const NB = noteY - 15, y0 = 96, GAPR = 12, SW = 300, TXW = W - SW - 16;
+    const NB = noteY - 15, y0 = 96, GAPR = 12; let SW = 300, TXW = W - SW - 16;   // (a short story row narrows its photo, below)
     // the fold-over's editorial rows: a wide photo with real paragraph text beside it, alternating sides
     // a description beside a photo fills down to the photo's bottom edge (owner 11/2, Round 2): the line step stretches so the last line sits on the photo's bottom,
     // and the last line is at least 3/4 full
     // a write-up beside its photo runs to the photo's bottom edge: every written sentence (never shorter, owner 11/10), then true extra
     // lines while they fit; the size and line step that fill the height with an even step (1.3 to 1.65 x the size) and a full last line
-    const fitStory = (id, Hrow) => { const P0 = poolPlus(id), Hh = Hrow - 24; let best = null;
+    // owner 12/1/2026 (p20): every write-up beside a photo on this side uses one font, size and line step; the fit never blows a short
+    // one up past its neighbours. One size and step is chosen for all the rows together (the one that fills them best); each row then
+    // takes as many of its true extra lines as fill its height at that size, and its heading and write-up sit centered top to bottom
+    const textsOf = id => { const P0 = poolPlus(id), ex = P0.all.slice(P0.own, P0.own + 3), out = [];
+      for(let m = 0; m < (1 << ex.length); m++){ const t = [...P0.all.slice(0, P0.own), ...ex.filter((_, j) => m & (1 << j))].join(' '); if(t && !out.includes(t)) out.push(t); }
+      return out; };
+    const fitStories = (ids, Hrow) => { const Hh = Hrow - 24, T = ids.map(textsOf); let best = null;
+      for(let fs = 8.75; fs <= 12.51; fs += 0.125) for(const k of [1.35, 1.45, 1.55]){ const lh = Math.round(fs*k*4)/4; let sc = 0, rows = [], ok = true;
+        for(const ts of T){ let rb = null; if(!ts.length){ rows.push(null); continue; }
+          for(const text of ts){ const m = measure(text, TXW, fs, lh); if(m.lines*lh > Hh + .5) continue;
+            const fill = m.lines*lh/Hh, r = (m.lines >= 3 ? 1 : -3) + fill + (m.last >= .9 ? 1.5 : m.last >= .85 ? 1.2 : -1.5) + (m.min >= .82 ? 0 : -1.5);
+            if(!rb || r > rb.r) rb = {r, text, lines: m.lines, n: m.lines, last: m.last, min: m.min, fs, lh, ok: m.last >= .75 && m.lines >= 3}; }
+          if(!rb){ ok = false; break; } rows.push(rb); sc += rb.r; }
+        if(!ok) continue;
+        sc = sc/T.length - Math.abs(k - 1.45) - Math.abs(fs - 10)/10 + Math.min(...rows.filter(Boolean).map(r => r.lines*r.lh/Hh), 1);
+        if(!best || sc > best.sc) best = {sc, rows}; }
+      if(!best) return ids.map(id => fitOne(id, Hrow));
+      // a row that cannot reach three lines with a full last line at the shared size keeps its own best fit (never a short or
+      // half-empty write-up); the same-job check (templates/_shared/samejob.js) then reports the mixed sizes
+      return best.rows.map((r, i) => r && r.lines >= 3 && r.last >= .85 && r.min >= .82 ? r : fitOne(ids[i], Hrow)); };
+    const fitOne = (id, Hrow) => { const P0 = poolPlus(id), Hh = Hrow - 24; let best = null;
       const ex = P0.all.slice(P0.own, P0.own + 4), texts = [];
       for(let m = 0; m < (1 << ex.length); m++) texts.push([...P0.all.slice(0, P0.own), ...ex.filter((_, j) => m & (1 << j))]);
       for(const parts of texts){ const k = parts.length, text = parts.join(' '); if(!text) continue;
@@ -403,10 +423,14 @@ window.brochureReady = (async function(){
           if(!best || sc > best.sc) best = {sc, text, lines: m2.lines, n: m2.lines, last: m2.last, fs, lh, ok: m2.last >= .75}; } }
       if(!best){ const n = Math.max(3, Math.floor(Hh/13.5)), r = fillBox(poolOf(id), {w: TXW, fs: 9.5, lh: Hh/n, wt: 400}, [n, n - 1, n - 2]); best = Object.assign({}, r, {lh: Hh/Math.max(1, r.lines), fs: r.fs || 9.5, n: r.lines}); }
       return best; };
-    const storyRow = (id, slot, photoLeft, y, Hrow) => { const r = fitStory(id, Hrow), px = photoLeft ? X : X + TXW + 16, tx = photoLeft ? X + SW + 16 : X, d = dimsOf(id);
+    // a heading reads as a room's name; a sentence or a preview note never stands as one (owner 12/1/2026, p20): the photo's room instead
+    const headOf = id => { const t = String(titleOf(id) || '').trim(), tg = String(((P[id] || {}).tags) || (P[id] || {}).role || '').split(',')[0].trim();
+      if(t && !/[.!?]$/.test(t) && t.split(/\s+/).length <= 4 && !/never prints|goes here|to come|your (headline|finished)/i.test(t)) return t;
+      return tg ? tg.charAt(0).toUpperCase() + tg.slice(1) : t; };
+    const storyRow = (id, slot, photoLeft, y, Hrow, r) => { const px = photoLeft ? X : X + TXW + 16, tx = photoLeft ? X + SW + 16 : X, d = dimsOf(id), off = Math.max(0, (Hrow - 24 - r.n*r.lh)/2);
       fitlog.push([slot, r.n, r.ok, r.fs]);
       return ph(id, slot, px, y, SW, Hrow)
-        + `<div class="abs sr" style="left:${tx}pt;top:${y}pt;width:${TXW}pt"><div class="h" data-slot="${slot}.h" data-lines="1">${esc(titleOf(id))}${d ? `<i>${esc(feetOnly(d))}</i>` : ''}</div><div class="a" data-slot="${slot}.a" data-para="1" data-min="3" data-lines="${r.n}" style="height:${r.n*r.lh}pt;font-size:${r.fs}pt;line-height:${r.lh}pt">${esc(r.text)}</div></div>`; };
+        + `<div class="abs sr" style="left:${tx}pt;top:${y + off}pt;width:${TXW}pt"><div class="h" data-slot="${slot}.h" data-lines="1">${esc(headOf(id))}${d ? `<i>${esc(feetOnly(d))}</i>` : ''}</div><div class="a" data-slot="${slot}.a" data-para="1" data-min="3" data-lines="${r.n}" style="height:${r.n*r.lh}pt;font-size:${r.fs}pt;line-height:${r.lh}pt">${esc(r.text)}</div></div>`; };
     if(planOK){
       const st = stIds, multi = levels.length > 1, avail = NB - y0, PW0 = W - 16;
       const draw = (hh, yy) => AtlasPlan.draw(D.plan, {x: X + 8, y: yy, w: PW0, h: hh}, {allowRotate: true});
@@ -425,8 +449,9 @@ window.brochureReady = (async function(){
         + `<div class="abs" style="left:${X}pt;top:${y0 + fh - 24}pt;width:${W}pt;height:12pt;display:flex;justify-content:center;gap:16pt;font:600 8pt/10pt var(--font-body);color:var(--ink);white-space:nowrap">${legend}</div>`
         + `<div class="abs fine" style="left:${X}pt;top:${y0 + fh + 3}pt;width:${W}pt;height:8pt;text-align:center;white-space:nowrap" data-slot="back.planDisc" data-fine="1" data-lines="1">${esc(FL.planDisc || 'Approximate; not to scale. Buyer to verify.')}</div>`;
       let rem = avail - fh - 14; const nRows = rem >= 2*100 + GAPR ? 2 : 1; let Hrow = Math.floor((rem - (nRows - 1)*GAPR)/nRows), yR = y0 + fh + 14;
-      h += storyRow(st[0], 'back.story0', true, yR, Hrow);
-      if(nRows === 2) h += storyRow(st[1], 'back.story1', false, yR + Hrow + GAPR, Hrow);
+      const fr = fitStories(st.slice(0, nRows), Hrow);
+      h += storyRow(st[0], 'back.story0', true, yR, Hrow, fr[0]);
+      if(nRows === 2) h += storyRow(st[1], 'back.story1', false, yR + Hrow + GAPR, Hrow, fr[1]);
       fitlog.push(['plan', fh, Hrow, nRows]);
       document.body.dataset.layout = 'back-plan';
       document.body.dataset.geom = JSON.stringify({fh, Hrow, nRows});
@@ -437,12 +462,26 @@ window.brochureReady = (async function(){
       if(cols.length === 1 && cols[0].rows.length > 6){ const r = cols[0].rows, k = Math.ceil(r.length/2); cols = [{floor: cols[0].floor, rows: r.slice(0, k)}, {floor: cols[0].floor + ' (continued)', rows: r.slice(k)}]; }
       if(cols.length > 2){ const hh = g => g.reduce((a, f) => a + 20 + f.rows.length*15 + 6, 0); let bm = 1, bv = 1e9; for(let m = 1; m < cols.length; m++){ const v = Math.max(hh(cols.slice(0, m)), hh(cols.slice(m))); if(v < bv){ bv = v; bm = m; } } cols = [{multi: cols.slice(0, bm)}, {multi: cols.slice(bm)}]; } else cols = cols.map(c => ({multi: [c]}));
       const colH = c => c.multi.reduce((a, f) => a + 20 + f.rows.length*15 + 6, 0);
+      // owner 11/30/2026 (design call #2): the three photo rows never go thin (wider than 3.1:1). A long room list first splits
+      // anywhere in its rows, a floor running on into the next column ("continued"), so both columns end level; then the photos narrow
+      const minRow = Math.ceil(SW/3.1), rowsFit = c => Math.floor((NB - (y0 + Math.max(...c.map(colH)) + 8) - 2*GAPR)/3) >= minRow;
+      if(!rowsFit(cols) && rl.length){
+        const flat = []; rl.forEach(f => f.rows.forEach(r => flat.push({floor: f.floor, r})));
+        const build = part => { const out = []; part.forEach(x => { const last = out[out.length - 1]; if(last && last.key === x.floor) last.rows.push(x.r); else out.push({key: x.floor, floor: x.floor, rows: [x.r]}); }); return out; };
+        let best = null;
+        for(let k = 1; k < flat.length; k++){ const a = build(flat.slice(0, k)), b = build(flat.slice(k));
+          if(b.length && a.length && b[0].key === a[a.length - 1].key) b[0].floor = b[0].key + ' (continued)';
+          const v = Math.max(colH({multi: a}), colH({multi: b})); if(!best || v < best.v) best = {v, c: [{multi: a}, {multi: b}]}; }
+        if(best && best.v < Math.max(...cols.map(colH))) cols = best.c;
+      }
       const listH = Math.max(...cols.map(colH)), cgap = 18, cw = (W - (cols.length - 1)*cgap)/cols.length;
       cols.forEach((c, ci) => { const x = X + ci*(cw + cgap); let cy = y0;
         c.multi.forEach((f, fi) => { h += `<div class="abs sect" style="left:${x}pt;top:${cy}pt;width:${cw}pt;height:12pt;border-bottom:1.1pt solid var(--signal);padding-bottom:3pt" data-slot="back.floor${ci}${fi}" data-lines="1">${esc(f.floor)}</div>`; cy += 20;
           f.rows.forEach((r, ri) => { h += `<div class="abs rr2" style="left:${x}pt;top:${cy}pt;width:${cw}pt;height:15pt"><span class="n" data-slot="back.floor${ci}${fi}.r${ri}.n" data-lines="1" style="font-size:10pt">${esc(r[0])}</span>${r[1] ? `<span class="d" data-slot="back.floor${ci}${fi}.r${ri}.d" data-lines="1">${esc(feetOnly(r[1]))}</span>` : ''}</div>`; cy += 15; }); cy += 6; }); });
       const st = stIds, top3 = y0 + listH + 8, Hrow = Math.floor((NB - top3 - 2*GAPR)/3);
-      st.forEach((id, i) => { h += storyRow(id, `back.story${i}`, i % 2 === 0, top3 + i*(Hrow + GAPR), Hrow); });
+      if(Hrow < minRow){ SW = Math.floor(Hrow*3); TXW = W - SW - 16; }   // still short: each photo narrows to 3:1 and its write-up takes the width
+      const fr = fitStories(st, Hrow);
+      st.forEach((id, i) => { h += storyRow(id, `back.story${i}`, i % 2 === 0, top3 + i*(Hrow + GAPR), Hrow, fr[i]); });
       document.body.dataset.layout = 'back-photos';
       document.body.dataset.geom = JSON.stringify({listH, Hrow});
     }

@@ -113,6 +113,18 @@
       const ns = g.map(t => lineBoxes(t.el).length), p0 = g.map(t => pre.get(t)), mx = Math.max(...ns);
       if(Math.min(...ns) === mx || Math.min(...p0) !== Math.max(...p0)) continue;   // only rows whose captions matched before the fit and no longer do: the shorter ones take more true facts
       g.forEach((t, i) => { if(ns[i] < mx){ const id = idOf(t); const r = fit(t.el, id && extra ? extra[id] : null, onPageFor(t.el), mx); if(r){ r.id = id; r.row = true; res.push(r); } } }); }
+    // owner 12/1/2026 (same job, same type; p25): captions marked with one data-capgroup end in one type size. Each keeps the text and
+    // line count its own fit gave; the group takes the size (one of theirs, or between) at which the most of them still fill, a hair of
+    // tracking each to set the breaks
+    const G = {}; document.querySelectorAll('[data-capgroup]').forEach(el => { if(visible(el)) (G[el.dataset.capgroup] = G[el.dataset.capgroup] || []).push(el); });
+    for(const g in G){ const els = G[g], sizes = els.map(e => parseFloat(getComputedStyle(e).fontSize));   // px (the fit sets some in pt, CapFit in px)
+      const lo = Math.min(...sizes), hi = Math.max(...sizes), cand = hi - lo < .05 ? [lo] : []; if(!cand.length) for(let f = lo; f <= hi + 1e-6; f += (hi - lo)/8) cand.push(f);
+      const LS = [0, 0.006, -0.006, 0.012, -0.012, 0.02, -0.02, 0.03], n0 = els.map(e => lineBoxes(e).length), txt = els.map(e => e.textContent);
+      let best = null;
+      for(const f of cand){ const picks = els.map((e, i) => { let b = null; for(const ls of LS){ e.style.fontSize = f + 'px'; e.style.letterSpacing = ls + 'em'; const sc = score(lineBoxes(e), n0[i], e.getBoundingClientRect().width); if(sc && (!b || sc.v - Math.abs(ls)*600 > b.v)) b = {ls, v: sc.v - Math.abs(ls)*600, min: sc.min}; } return b; });
+        const ok = picks.filter(Boolean).length, v = ok*10000 + picks.reduce((a, b) => a + (b ? b.v : 0), 0); if(!best || v > best.v) best = {f, picks, v}; }
+      els.forEach((e, i) => { const b = best.picks[i]; e.textContent = txt[i]; e.style.fontSize = best.f + 'px'; e.style.letterSpacing = (b ? b.ls : 0) + 'em'; e.style.textAlign = b && b.min >= .86 ? 'justify' : 'left'; });   // justified only when every line is nearly full (no wide word gaps)
+      res.push({group: g, size: best.f, ok: best.picks.filter(Boolean).length + '/' + els.length}); }
     res.forEach(r => { delete r.t; });
     window.__capFit = res; return res; }, lineBoxes };
 })();

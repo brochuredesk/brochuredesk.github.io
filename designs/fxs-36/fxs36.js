@@ -172,7 +172,9 @@
     // the captions in one row share a line count and size
     const soldNote = (() => { let card = ''; try { card = ((JSON.parse(document.getElementById('brochure-data').textContent || '{}').piece) || {}).card || ''; } catch(e){} return e => card === 'sold' && e.dataset.slot === 'front.hero'; })();   // the Just Sold note keeps its opening line ("I just helped sell...")
     const groups = new Map();
-    caps.forEach(el => { const g = el.closest('.row') || el; (groups.get(g) || groups.set(g, []).get(g)).push(el); });
+    // owner 12/1/2026 (p30-p32, "use one font size for every caption"): captions marked with one data-capgroup (a page's strip, the
+    // inside right's six) fit as one group, one size and one line count for all of them
+    caps.forEach(el => { const g = el.dataset.capgroup ? 'g:' + el.dataset.capgroup : (el.closest('.row') || el); (groups.get(g) || groups.set(g, []).get(g)).push(el); });
     // owner 11/8/2026 (kitchen box full bullets review p2/p3, standing rule for every design): the caption under a photo fills the space
     // under it. It keeps the photo's full width (never narrowed); every line, set ragged, runs 80%+ of that width (the last line 90% when
     // the sentences allow), then it is justified, so its right edge lines up under the photo. When the sentences can't fill the space's lines
@@ -184,11 +186,23 @@
       const size = (k, T, only) => els.forEach((e, i) => { if(only && e !== only) return; const lh = space / T; e.style.fontSize = Math.min(fs0[i] * 1.32, fs0[i] * k) + 'pt'; e.style.lineHeight = lh + 'pt'; e.style.height = space + 'pt'; e.dataset.lh = lh; e.dataset.lines = T; });
       const tries = [1, 1.03, .97, 1.06, 1.09, 1.12].map(k => [max, k]).filter(([T, k]) => fs0.every(f => f * k >= 8.5));   // the space's own lines; the type may grow up to 12% (a bigger jump with fewer lines looked oversized)
       let chosen = null;   // a fact already on the page never repeats in a caption (same-fact-on-face)
+      // owner 12/1/2026 (p32: one size for the strip's captions): a strip caption first tries the size and line count the earlier
+      // captions with the same space on its page took, so they share one size wherever their true lines allow
+      const face = /^back\.photo/.test(els[0].dataset.slot || '') ? els[0].closest('.panel, .sheet, .page') : null, fk = 'pref' + max + '|' + lh0, pref = face && face[fk];   // (the back's strip; on the inside pages a shared size picked lines another page says: held back)
+      if(pref) tries.sort((p, q) => (q[0] === pref[0] && q[1] === pref[1]) - (p[0] === pref[0] && p[1] === pref[1]));
       for(const [T, k] of tries){ size(k, T); if(els.every(e => pfN(e, T))){ chosen = [T, k]; break; } }
       if(!chosen && max >= 3){   // owner 11/8 ("as many lines as the space needs ... the font size can go up to fill it"): last resort, one line fewer, bigger type, same space
         const T1 = max - 1, kMax = Math.min(1.25, max / T1);
         for(const k of [kMax, kMax * .97, kMax * .94]){ size(k, T1); if(els.every(e => pfN(e, T1))){ chosen = [T1, k]; break; } }
       }
+      if(!chosen && els[0].dataset.capgroup){   // a caption group keeps one size even when not every caption fills: the size most of them fill at (the caption-line-short check names the rest)
+        let best = null;
+        const T1 = max - 1, kMax = Math.min(1.25, max / T1), all = tries.concat(max >= 3 ? [kMax, kMax * .97, kMax * .94, kMax * .91, kMax * .88].map(k => [T1, k]).filter(([T, k]) => fs0.every(f => f * k >= 8.5)) : []);
+        for(const [T, k] of all){ size(k, T); const n = els.filter(e => pfN(e, T)).length; if(!best || n > best.n) best = {n, T, k}; }
+        els[0].dataset.groupfit = `${best && best.n}/${els.length} at ${best && best.T} lines x${best && best.k.toFixed(2)}`;
+        if(best) chosen = [best.T, best.k];
+      }
+      if(chosen && face && !face[fk]) face[fk] = chosen;
       if(chosen){ size(chosen[1], chosen[0]); els.forEach(e => { const b = pfN(e, chosen[0]); if(b) e.dataset.filled = '1';   // a neighbor set first may have taken a fact: then this one's closest set, never a repeat
           if(b) settle(e, chosen[0]); else { const pick = e.__near ? e.__near.pick : [JSON.parse(e.dataset.s).map(x => [].concat(x)[0])[0]]; e.innerHTML = html(e.dataset.lead || '', pick); e.dataset.lines = chosen[0]; e.dataset.done = '1'; const face = e.closest('.panel, .sheet'); if(face) face.__used = (face.__used || []).concat(pick); } }); }
       else els.forEach(e => {   // none fills together: each alone at the size it fills (or comes closest) on; the caption-line-short check reports a miss
@@ -196,7 +210,7 @@
         for(const [T, k] of tries){ size(k, T, e); e.__near = null; if(pfN(e, T)){ best = {T, k, fill: 2}; break; } if(e.__near && (!best || e.__near.fill > best.fill)) best = {T, k, fill: e.__near.fill, pick: e.__near.pick}; }
         best = best || {T: max, k: 1};
         size(best.k, best.T, e);
-        if(best.fill === 2){ settle(e, best.T); e.dataset.filled = '1'; }
+        if(best.fill === 2){ settle(e, best.T); e.dataset.filled = '1'; if(face && !face[fk]) face[fk] = [best.T, best.k]; }
         else if(best.pick){ e.innerHTML = html(e.dataset.lead || '', best.pick); e.dataset.lines = best.T; e.dataset.done = '1'; const face = e.closest('.panel, .sheet'); if(face) face.__used = (face.__used || []).concat(best.pick); }   // the closest set, never one that repeats the page
         else {   // nothing sets in the space: the whole sentences, in order, that fit (never an overflow)
           const S = JSON.parse(e.dataset.s).map(x => [].concat(x)[0]), lead = e.dataset.lead || '', pick = [];
@@ -452,17 +466,33 @@
   const sd = c => `data-s='${esc(JSON.stringify([].concat(c || []))).replace(/'/g,'&#39;')}'`;
   FXS.sd = sd;
   // a gold caption label from a lead: "Family room, 20' x 16'." -> FAMILY ROOM, then the size small
+  // a photo's room, named from its own tags (owner 12/1/2026: labels all or none in a row): "Pool", "Backyard", "Front"
+  FXS.roomName = (D, id) => { const p = (D.photos || {})[id] || {}, t = String(p.tags || p.role || '').split(',')[0].trim() || String(id).replace(/\d+[a-z]?$/, '').replace(/[-_]/g, ' ');
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; };
   FXS.leadLabel = lead => { const t = String(lead || '').replace(/\.$/, ''), i = t.indexOf(','); return i < 0 ? {name: t, size: ''} : {name: t.slice(0, i), size: t.slice(i + 1).trim()}; };
   // a captioned photo: photo, gold label (name, size small), a paragraph of whole sentences (fill pass picks them)
   // owner 11/8/2026 (captions fill the space under their photo): a caption's sentences, then the listing's other true lines about the same room
   // (companion.roomLines[photo].all), so the fitter has enough whole sentences to fill every line; at most 9, no fact twice
-  FXS.capPool = (D, c) => { const own = [].concat(c.s || []), R = (((D.companion || {}).roomLines || {})[c.photo] || {}).all || [], key = x => String([].concat(x)[0]).toLowerCase().replace(/[^a-z ]/g, '').slice(0, 24);
+  // owner 12/2/2026 (p31: one caption size, four full lines): a short room also draws on its carousel lines (the same true facts,
+  // written for the slides: "Bedroom. Gray walls and carpet keep it neutral." gives its sentence, the room name dropped)
+  FXS.capPool = (D, c) => { const own = [].concat(c.s || []), C = D.companion || {}, slides = [].concat(((C.carousel || {})[c.photo]) || []).filter(x => typeof x === 'string').map(x => x.replace(/^[^.]{1,32}\.\s+/, '')).filter(x => /[a-z]/.test(x) && x.split(/\s+/).length >= 4),
+    R = ((((C.roomLines || {})[c.photo] || {}).all) || []).concat(slides), key = x => String([].concat(x)[0]).toLowerCase().replace(/[^a-z ]/g, '').slice(0, 24);
     const STOP = /^(the|and|with|from|into|that|this|room|one|its|has|have|sits|runs|over|under|along|each|both|wall|walls)$/, cw = x => new Set(String(x).toLowerCase().match(/[a-z]{4,}/g) || []), near = (a, b) => { const A = cw(a); let k = 0; cw(b).forEach(w => { if(A.has(w) && !STOP.test(w)) k++; }); return k >= 2; };
     const seen = new Set(own.map(key)), out = own.slice(); R.forEach(r => { if(out.length < 10 && !seen.has(key(r)) && !out.some(o => [].concat(o).some(a => near(a, r) || (FXS.sameFact3 && FXS.sameFact3(a, r))))){ seen.add(key(r)); out.push(r); } }); return out; };   // a line that shares two content words with one already in ("tall windows") is the same fact
   FXS.captioned = (D, c, x, y, w, ph, lines, slot, o) => { o = o || {}; const L0 = FXS.leadLabel(c.lead), L = (()=>{ let n = L0.name; const wl = t => FXS.width(t.toUpperCase(), 'font-family:Montserrat;font-weight:600;font-size:9pt;letter-spacing:2pt'); if(wl(n) > w) n = n.split(/ and |, /)[0]; return {name: n, size: L0.size}; })(), lh = o.lh || 13.5, fs = o.fs || 10, showSize = L.size && FXS.width(L.name.toUpperCase(), 'font-family:Montserrat;font-weight:600;font-size:9pt;letter-spacing:2pt') + FXS.width(L.size, 'font-family:Montserrat;font-weight:500;font-size:9pt') + 12 <= w;
     return FXS.box(D, c.photo, x, y, w, ph, slot) +
       `<div class="abs" style="left:${x}pt;top:${y + ph + 7}pt;width:${w}pt;white-space:nowrap"><div class="lbl" data-slot="${slot}.label" data-lines="1" style="max-width:${w}pt">${esc(L.name.toUpperCase())}</div>${showSize ? `<span style="font:500 9pt/12pt var(--fx-font);color:var(--fx-mute);margin-left:8pt;white-space:nowrap">${esc(L.size)}</span>` : ''}</div>` +
-      `<div class="abs cap"><div class="a" style="position:absolute;left:${x}pt;top:${y + ph + 25}pt;width:${w}pt;height:${lines*lh}pt;font-size:${fs}pt;line-height:${lh}pt" data-slot="${slot}" data-lh="${lh}" data-lines="${lines}" data-narrow="${o.narrow == null ? 10 : o.narrow}" ${sd(FXS.capPool(D, c))}></div></div>`; };
+      `<div class="abs cap"><div class="a" style="position:absolute;left:${x}pt;top:${y + ph + (L.name || !o.extraLine ? 25 : 9)}pt;width:${w}pt;height:${(lines + (L.name || !o.extraLine ? 0 : 1))*lh}pt;font-size:${fs}pt;line-height:${lh}pt" data-slot="${slot}" data-lh="${lh}" data-lines="${lines + (L.name || !o.extraLine ? 0 : 1)}" data-narrow="${o.narrow == null ? 10 : o.narrow}"${o.group ? ` data-capgroup="${o.group}"` : ''} ${sd(FXS.capPool(D, c))}></div></div>`; };
+  // owner 12/1/2026 (p32): a strip caption on the back sits centered top to bottom between the foot of its photo and the red box below,
+  // its label riding with it; run after SW.fill, once the lines are set. (The inside pages' captions keep their place: centered with too
+  // few true lines, they leave the gap the fill check fails; there the fix is fuller copy)
+  FXS.centerCaps = root => { (root || document).querySelectorAll('.cap .a[data-slot^="back.photo"], .cap .a[data-slot^="right.photo"]').forEach(a => { const slot = a.dataset.slot, ph = document.querySelector(`[data-slot-photo="${slot}"]`) || document.querySelector(`.ph[data-slot="${slot}"]`); if(!ph) return;
+      const P = ph.getBoundingClientRect(), A = a.getBoundingClientRect(), lab = document.querySelector(`[data-slot="${slot}.label"]`), lw = lab && String(lab.textContent).trim() ? lab.parentElement : null;
+      const below = [...document.querySelectorAll('.ph, .card, .gold, .tile')].map(e => e.getBoundingClientRect()).filter(r => r.top >= A.top + 2 && r.left < A.right - 4 && r.right > A.left + 4).map(r => r.top);
+      if(!below.length) return; const gB = Math.min(...below), lh = parseFloat(a.style.lineHeight) || 16, n = SW.lines(a).n, tH = n*lh*96/72;
+      const L0 = lw ? lw.getBoundingClientRect() : null, top0 = L0 ? L0.top : A.top, bH = (A.top - top0) + tH, d = (P.bottom + (gB - P.bottom - bH)/2) - top0;
+      if(Math.abs(d) < .5) return; const pt = d*72/96;
+      [a, lw].filter(Boolean).forEach(e => { e.style.top = (parseFloat(e.style.top) + pt) + 'pt'; }); a.style.height = (n*lh) + 'pt'; a.parentElement.style.height = '0pt'; }); };
 
   // ---------- fxs-36 composition: marks ----------
   // the script address on one line at the biggest size that fits w (Oswald)
@@ -618,7 +648,15 @@
     const SF = FXS.sellingFacts(D), near = (FB.nearby || KB.nearby || []).slice(0, 3).map(FXS.nearText);
     const covTxt = JSON.stringify(o.coverText || ''), c1 = SF.inside.filter(t => !(/garage/i.test(t) && /garage/i.test(covTxt))).slice(0, 7);
     const rowsN = hasPlan ? 4 : Math.min(7, Math.max(5, c1.length, Math.min(7, SF.outside.length + near.length)));
-    const c2 = SF.outside.slice(0, rowsN - near.length).concat(near);
+    let c2 = SF.outside.slice(0, rowsN - near.length).concat(near).filter(t => !c1.some(u => SW.sameFact(t, u)));
+    // owner 12/1/2026 (p30, p32: "each box gets one more bullet or bigger text so it fills its space"): a box short of its rows takes
+    // more true listing facts (never one the other box or the cover already shows), then its bullets grow to fill what is left
+    { const nb = v => Number(v).toLocaleString('en-US'), bt = window.BD && BD.bathPair ? BD.bathPair(L) : [String(L.baths || ''), 'full baths'];
+      const lot = L.lotSize && `${String(L.lotSize).replace(/\s*lot$/i, '')} lot`, sub = L.subdivision && `In ${L.subdivision}`;
+      const pool1 = SF.inside.slice(7).concat([L.beds && `${nb(L.beds)} ${+L.beds === 1 ? 'bedroom' : 'bedrooms'}`, L.baths && `${bt[0]} ${String(bt[1]).toLowerCase()}`,
+        L.sqft && `${nb(L.sqft)} square feet`, L.yearBuilt && `Built in ${L.yearBuilt}`, L.garage && `${L.garage}-car garage`].filter(Boolean)), pool2 = SF.outside.slice(rowsN - near.length).concat([lot, sub].filter(Boolean));
+      const top = (list, pool) => { for(const t of pool){ if(list.length >= rowsN) break; if(![...c1, ...c2].some(u => u === t || SW.sameFact(t, u)) && !(/garage/i.test(t) && /garage/i.test(covTxt))) list.push(t); } };
+      top(c1, pool1); top(c2, pool2); }
     const rowH = 18, cardH = 40 + rowsN*rowH + 8, bottomOfCards = 668, cardsTop = bottomOfCards - 12 - cardH;
     const CAPL = hasPlan ? 2 : 3, w3 = (CW - 24)/3, capBlock = 25 + CAPL*12.5;
     const stripPick = (ph, w) => FXS.pick(D, all, 6, {avoid: used, exactAvoid: true, outdoor: true, house: true}).filter(c => !FXS.isHouse(D, c.photo) || SW.fits(D, c.photo, w, ph));
@@ -635,28 +673,43 @@
     else {
       // owner 11/7: the About write-up never runs under the photo strip. When a hero under 150 pt would be all that fits, the hero goes:
       // the write-up takes the top (5 lines) and the outdoor strip grows into the rest
-      const noHero = avail - aboutBlock < 150, aLines = noHero ? 5 : 3, aboutH = 12 + 8 + aLines*19.5;
-      let hh = Math.max(150, avail - aboutBlock);
+      // owner 12/1/2026 (p30, "About the house has one line; fill it with four or five"): four lines under a hero, five without one
+      const noHero = avail - aboutBlock < 150, aLines = noHero ? 5 : avail - aboutBlock - 19.5 >= 136 ? 4 : 3, aboutH = 12 + 8 + aLines*19.5;
+      let hh = Math.max(aLines === 4 ? 136 : 150, avail - aboutBlock - (aLines - 3)*19.5);
       const rest = pick.length ? [] : [], PW = 417, TX = M + PW + 13.5, TW = M + CW - TX;
       const heroCards = noHero ? [] : FXS.cards(D, []).filter(c => !FXS.isHouse(D, c.photo) && !FXS.OUTSIDE.test(c.photo) && !used.includes(c.photo) && !pick.some(x => x.photo === c.photo) && !/bath|closet|laundry/.test(c.photo)).sort((p, q) => FXS.archScore(D, q.photo) - FXS.archScore(D, p.photo));
       const hero = heroCards.find(c => FXS.roomSizes(L, c.photo, true).length) || heroCards[0];
-      const rt = hero ? FXS.roomSizes(L, hero.photo) : [], pw0 = rt.length ? PW : CW;
+      let rt = hero ? FXS.roomSizes(L, hero.photo) : [];
+      // owner 11/30/2026 (design call #2): a hero across the full width that the page leaves too short reads as a thin strip (wider than
+      // 3:1). With no size of its own room to stand beside it, the hero takes the photo's width beside three stat tiles of the listing's
+      // bedrooms, baths and square feet (stat tiles, not room sizes: they never claim a room in the photo)
+      let statTiles = false;
+      if(hero && !rt.length && CW/hh > 3){ const bt = window.BD && BD.bathPair ? BD.bathPair(L) : [String(L.baths || ''), 'Full Baths'];
+        rt = [L.beds && {n: String(L.beds), l: +L.beds === 1 ? 'BEDROOM' : 'BEDROOMS'}, L.baths && {n: bt[0], l: String(bt[1]).toUpperCase()}, L.sqft && {n: Number(L.sqft).toLocaleString('en-US'), l: 'SQUARE FEET'}].filter(Boolean);
+        statTiles = rt.length > 0; }
+      const pw0 = rt.length ? PW : CW;
       if(hero){ h += FXS.box(D, hero.photo, M, yMain, pw0, hh, 'back.hero'); }
-      if(rt.length) h += FXS.roomTiles(rt, TX, yMain, TW, hh, 9, 'back.room');
+      if(rt.length) h += statTiles ? FXS.roomTiles(rt, TX, yMain, TW, hh, 9, 'back.stat').replace(/ data-tile-photo="[^"]*"/g, '') : FXS.roomTiles(rt, TX, yMain, TW, hh, 9, 'back.room');
       mainBottom = hero ? yMain + hh : yMain - 14 + 4;
       const capS = [].concat(...pick.map(c => [].concat(...(c.s || []).map(x => [].concat(x))))), shownT = JSON.stringify([c1, c2, capS]), aboutS = [].concat(...(FB.floors || []).map(f => f.s)).filter(x => !capS.some(t => [].concat(x).some(a => SW.sameFact(a, t)))).filter(x => !(/garage/i.test(JSON.stringify(x)) && /garage/i.test(shownT))), ay = mainBottom + 14;   // the About write-up never says what a strip caption says
-      h += `<div class="abs" style="left:${M}pt;top:${ay}pt;width:${CW}pt;height:${aboutH}pt"><div style="height:12pt;margin-bottom:8pt">${FXS.label('About the house', 'back.about.label')}</div><div class="wu" data-slot="back.about" data-lines="${aLines}" data-try="${noHero ? '5,4' : '3'}" data-lh="19.5" ${sd(aboutS)} style="width:${CW}pt;height:${aLines*19.5}pt;font-size:12pt;line-height:19.5pt"></div></div>`;
+      { const facts = [L.lotSize && `It sits on a ${String(L.lotSize).replace(/\s*lot$/i, '')} lot.`, L.subdivision && `It is in the ${L.subdivision} subdivision.`].filter(Boolean);   // (true facts the page shows nowhere else)
+        facts.forEach(t => { if(!aboutS.some(x => [].concat(x).some(a => SW.sameFact(a, t))) && !capS.some(a => SW.sameFact(a, t))) aboutS.push(t); }); }
+      h += `<div class="abs" style="left:${M}pt;top:${ay}pt;width:${CW}pt;height:${aboutH}pt"><div style="height:12pt;margin-bottom:8pt">${FXS.label('About the house', 'back.about.label')}</div><div class="wu" data-slot="back.about" data-lines="${aLines}" data-try="${noHero ? '5,4' : aLines === 4 ? '4,3' : '3'}" data-lh="19.5" ${sd(aboutS)} style="width:${CW}pt;height:${aLines*19.5}pt;font-size:12pt;line-height:19.5pt"></div></div>`;
       if(noHero) ph = Math.max(ph, Math.floor(cardsTop - 14 - capBlock - (ay + aboutH + 14)));
       window.backHero = hero && hero.photo;
     }
     ys = cardsTop - 14 - (ph + capBlock);
-    pick.forEach((c, i) => { h += FXS.captioned(D, c, M + i*(wS + 12), ys, wS, ph, CAPL, 'back.photo' + i, {narrow: 12, fs: 9, lh: 12.5}); });
+    // owner 12/1/2026 (p32, "only one photo has a label"): the strip's photos are all labeled or none is; a photo with no label of its
+    // own takes its room's name from the photo
+    if(pick.some(c => FXS.leadLabel(c.lead).name) && pick.some(c => !FXS.leadLabel(c.lead).name)) pick = pick.map(c => FXS.leadLabel(c.lead).name ? c : Object.assign({}, c, {lead: FXS.roomName(D, c.photo)}));
+    pick.forEach((c, i) => { h += FXS.captioned(D, c, M + i*(wS + 12), ys, wS, ph, CAPL, 'back.photo' + i, {narrow: 12, fs: 9, lh: 12.5, group: 'back'}); });
     // ---- the two red boxes
     const rw = (CW - 14)/2, bx = [M, M + rw + 14], ctop = cardsTop;
     [['Built new and updated', c1, 'back.updates'], ['Outside + close by', c2, 'back.outside']].forEach(([title, list, slot], i) => {
       h += `<div class="card" style="left:${bx[i]}pt;top:${ctop}pt;width:${rw}pt;height:${cardH}pt"></div>`;
       h += `<div class="abs" style="left:${bx[i] + 16}pt;top:${ctop + 14}pt">${FXS.label(title, slot + '.title')}</div>`;
-      h += FXS.bullets(list, bx[i] + 16, ctop + 38, rw - 28, rowH, slot, rowsN, 10).html;
+      { const n0 = Math.min(rowsN, list.length), rh = n0 && n0 < rowsN ? Math.min(rowH*1.3, rowH*rowsN/n0) : rowH, fs = Math.min(11.5, 10*rh/rowH);
+        h += FXS.bullets(list, bx[i] + 16, ctop + 38 + (rowsN*rowH - n0*rh)/2, rw - 28, rh, slot, rowsN, fs).html; }
     });
     h += ContactCard.html([M, bottomOfCards + 15, CW, 76], Object.assign({}, A, {headshot: hsSrc}), Object.assign({}, b, {logo: b.logo}), {layout: 'panel', size: 'mid', fine: '', bottomGap: 0.5, fieldAccent: true});
     h += `<div class="abs fine" style="left:${M}pt;top:${bottomOfCards + 95}pt;width:${CW}pt;height:8pt;text-align:center" data-slot="fineprint" data-lines="1" data-fine="1">Information deemed reliable but not guaranteed.</div>`;

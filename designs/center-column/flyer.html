@@ -402,8 +402,8 @@ window.brochureReady = (async function(){
       cr = fillRow(colIds.map(poolOf), {w: CWc, fs: 8.5, lh: DB, wt: 400}, [6, 5, 4, 3, 2].filter(n => n <= nMax));
       if(!cr.ok){ const nMax2 = Math.max(2, Math.floor((unit0 - Math.ceil(CWc/1.78) - capH(0))/DB + 0.01));   // a tight page: down to a 16:9 photo before a caption runs short
         if(nMax2 > nMax){ const c2 = fillRow(colIds.map(poolOf), {w: CWc, fs: 8.5, lh: DB, wt: 400}, [6, 5, 4, 3, 2].filter(n => n <= nMax2)); if(c2.ok) cr = c2; } }
-      colIds.forEach((id, i) => { const y = fy + i*(unit + gap), Hp = Math.floor(unit - capH(cr.n));
-        h += ph(id, `back.col${i}`, cx, y, CWc, Hp) + cap(id, `back.col${i}`, cr.rs[i], cx, y + Hp, CWc); });
+      colIds.forEach((id, i) => { const y = fy + i*(unit + gap), Hp = Math.floor(unit - capH(cr.n)), cut = gap - 6;   // centered over the next photo or the row below (owner 12/1)
+        h += ph(id, `back.col${i}`, cx, y, CWc, Hp - cut) + cap(id, `back.col${i}`, cr.rs[i], cx, y + Hp, CWc); });
       const gy = fy + TB + gap;
       const Hg = NB - capH(gr.n) - gy; fitlog.push(['plan-col', cr.n, cr.ok, 'row', gr.n, gr.ok, Math.round(TB), Math.round(Hg)]);
       rowIds.forEach((id, i) => { const x = RX[i]; h += ph(id, `back.photo${i}`, x, gy, RW[i], Hg) + cap(id, `back.photo${i}`, gr.rs[i], x, gy + Hg, RW[i]); });
@@ -415,7 +415,14 @@ window.brochureReady = (async function(){
       const rl = (BK0.floors || []).map(f => ({floor: f.name, rows: f.rooms.map(r => [r.n, r.d])})).filter(f => f.rows && f.rows.length);
       let cols = rl.map(f => ({floor: f.floor, rows: f.rows}));
       if(cols.length === 1 && cols[0].rows.length > 6){ const r = cols[0].rows, k = Math.ceil(r.length/2); cols = [{floor: cols[0].floor, rows: r.slice(0, k)}, {floor: cols[0].floor + ' (continued)', rows: r.slice(k)}]; }
-      const nr = Math.max(...cols.map(c => c.rows.length)), RH = 17;
+      // owner 11/30/2026 (design call #2): the row of three photos never goes thin (wider than about 2.8:1). A long room list first
+      // tightens its rows, then runs in more columns; the band and the row's captions then give what is still short (below)
+      const minHr = Math.ceil((W - 28)/3/2.8);
+      let RH = 17, nr = Math.max(...cols.map(c => c.rows.length));
+      const roomFor = () => NB - (96 + 20 + nr*RH + 14) - 140 - 14 - capH(3);
+      if(roomFor() < minHr) RH = 14;
+      while(roomFor() < minHr && cols.length < 4){ const i = cols.reduce((m, c, k) => c.rows.length > cols[m].rows.length ? k : m, 0), r = cols[i].rows; if(r.length < 4) break;
+        const k = Math.ceil(r.length/2); cols.splice(i, 1, {floor: cols[i].floor, rows: r.slice(0, k)}, {floor: cols[i].floor.replace(/ \(continued\)$/, '') + ' (continued)', rows: r.slice(k)}); nr = Math.max(...cols.map(c => c.rows.length)); }
       const cgap = 18, cw = (W - (cols.length - 1)*cgap)/cols.length;
       let ys = 96, sec = '';
       cols.forEach((c, ci) => { const x = X + ci*(cw + cgap);
@@ -428,7 +435,8 @@ window.brochureReady = (async function(){
       const cd = feetOnly(dimsOf(cId)), LHd = 22.5 + 1.5;
       // text height: the left column's caption sets the height of the band
       let band = null;
-      for(const H1 of [152, 164, 140, 176, 188]){
+      const H1max = NB - fy - gap - capH(3) - minHr, H1s = [152, 164, 140, 176, 188].filter(v => v <= H1max);
+      for(const H1 of (H1s.length ? H1s : [Math.max(110, Math.floor(H1max))])){
         const nL = Math.floor((H1 - LHd - (cd ? 30 : 0))/DB);
         const fl = fillBox(poolOf(cId), {w: LW, fs: 8.5, lh: DB, wt: 400}, [nL, nL - 1, nL - 2]);
         const sn = [6, 5, 4, 3].find(n => H1 - capH(n) >= 70 && fillRow([poolOf(sId)], {w: SW, fs: 8.5, lh: DB, wt: 400}, [n]).ok) || [5, 4, 3].find(n => H1 - capH(n) >= 70) || 3, fs = fillRow([poolOf(sId)], {w: SW, fs: 8.5, lh: DB, wt: 400}, [sn]);
@@ -440,13 +448,18 @@ window.brochureReady = (async function(){
       const availL = H1 - LHd - (cd ? 30 : 0), slackL = availL - fl.lines*DB;
       let lhL = DB;
       if(slackL > 3){ const shrink = Math.max(0, Math.min(slackL - 2.4*fl.lines, H1 - capH(sn) - 52)); lhL = (availL - shrink)/fl.lines; H1 -= shrink; }
-      const rr1 = fillRow(rowIds.map(poolOf), {w: rowW, fs: 8.5, lh: DB, wt: 400}, [6, 5, 4, 3]);
+      const rowNs = [6, 5, 4, 3].filter(n => NB - (fy + H1 + gap) - capH(n) >= minHr);
+      const rr1 = fillRow(rowIds.map(poolOf), {w: rowW, fs: 8.5, lh: DB, wt: 400}, rowNs.length ? rowNs : [3]);
       const ry = fy + H1 + gap, Hr = NB - ry - capH(rr1.n); fitlog.push(['col-band', H1, fl.ok, fl.lines, 'side', fs.ok, 'row', rr1.n, rr1.ok, Math.round(Hr)]);
       h += `<div class="abs fc" style="left:${X}pt;top:${fy}pt;width:${LW}pt"><div class="h" data-slot="back.main.h" data-lines="1" style="padding-top:0;font-size:13pt">${esc(titleOf(cId))}</div><div class="a"${xOf(cId)} data-slot="back.main.a" data-para="1" data-min="2" data-lines="${fl.lines}" style="height:${fl.lines*lhL}pt;line-height:${lhL}pt${fl.fs ? `;font-size:${fl.fs}pt` : ''}">${esc(fl.text)}</div></div>`;
       if(cd) h += `<div class="abs" style="left:${X}pt;top:${fy + H1 - 22}pt;width:${LW}pt;height:22pt;font:500 17pt/22pt var(--font-display);color:var(--signal);white-space:nowrap" data-slot="back.main.dims" data-lines="1">${esc(cd)}</div>`;
-      h += ph(cId, 'back.center', X + LW + gap, fy, CWd, H1);
-      const sx = X + LW + gap + CWd + gap, Hs = H1 - capH(sn);
-      h += ph(sId, 'back.side', sx, fy, SW, Hs) + cap(sId, 'back.side', fs.rs[0], sx, fy + Hs, SW);
+      // owner 12/1/2026 (p19, "still too much empty space; make the photos bigger to fill it"): when the list's first column runs longer
+      // than every column standing over the centre and side photos, those two photos start under the shorter columns and grow up into the room
+      const nrR = Math.max(...cols.filter((c, ci) => ci*(cw + cgap) + cw > LW + gap - 4).map(c => c.rows.length)), up = (nr - nrR)*RH >= 12 ? (nr - nrR)*RH : 0, fyR = fy - up;
+      h += ph(cId, 'back.center', X + LW + gap, fyR, CWd, H1 + up);
+      // owner 12/1/2026 (captions centered between their photo and the next): the side caption keeps as much room over it as the row gap under it
+      const sx = X + LW + gap + CWd + gap, Hs = H1 - capH(sn), cut = gap - 6;
+      h += ph(sId, 'back.side', sx, fyR, SW, Hs + up - cut) + cap(sId, 'back.side', fs.rs[0], sx, fy + Hs, SW);
       rowIds.forEach((id, i) => { const x = X + i*(rowW + gap); h += ph(id, `back.row${i}`, x, ry, rowW, Hr) + cap(id, `back.row${i}`, rr1.rs[i], x, ry + Hr, rowW); });
       h += noteHTML;
       document.body.dataset.layout = 'back-photos';
@@ -470,7 +483,7 @@ window.brochureReady = (async function(){
     const top = cc ? pt(cc.getBoundingClientRect().top - sh.top) : 0;
     document.querySelectorAll('.ph,.fc,.ptxt,.planframe').forEach(el => { const b = pt(el.getBoundingClientRect().bottom - sh.top); if(top && b > top - 4) out.push({slot: el.dataset.slotPhoto || el.className, kind: 'runs-into-card', bottomPt: +b.toFixed(1), cardTopPt: +top.toFixed(1)}); });
     return out; };
-  await document.fonts.ready; CapFit.run(document.querySelectorAll('.cap .a, .fc .a'));
+  await document.fonts.ready; CapFit.run(document.querySelectorAll('.cap .a, .fc .a'), null, {sameJob: !front});   // one size per job on the back (owner 12/1)
   window.brochureCheck = () => AT.checkSingle(D, [...issues, ...guard()]);
 })();
 

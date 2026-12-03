@@ -94,7 +94,8 @@ window.brochureReady = (async function(){
     const k = big ? 1.12 : 1, pid = F.cap.photo;
     const hp = (D.photos || {})[pid] || {}, sideFits = pw => !(hp.box && hp.w && hp.h) || FO.tightOf(hp, pw + 9, H + 18, 3, 13, pw - 3, H + 3, 1).ok;   // the whole house inside the trim, not only inside the bleed
     let PW = big ? 430 : 340; while(PW < W*(big ? 0.66 : 0.62) && !sideFits(PW)) PW += 6;
-    const stacked = !sold && !sideFits(PW); let SH = big ? 222 : 214; while(stacked && SH < H*0.74 && !SW.fits(D, pid, W + 18, SH + 9)) SH += 4;
+    const stacked = !sold && !sideFits(PW); let SH = big ? 266 : 214;   // the 6 x 11 wide house: a taller band, never a thin strip (owner 11/30/2026, design call #1)
+    while(stacked && SH < H*0.74 && !SW.fits(D, pid, W + 18, SH + 9)) SH += 4;
     const word = sold ? 'Just Sold' : 'Just Listed', place = [FXS.hood(L), FXS.placeLine(L)].filter(Boolean).join('  ·  ').toUpperCase(), ad = String(L.address || '');
     // highlights: few and specific, a dated improvement first (lesson 6)
     const hlAll = FXS.tagFacts(D).tags.filter((t, i, arr) => !arr.slice(0, i).some(u => SW.sameFact(t, u))), rk = t => /\b(19|20)\d\d\b/.test(t) ? 0 : /\bnew\b|replaced|reworked|updated|remodel|renovat/i.test(t) ? 1 : 2, hl = hlAll.map((t, i) => [rk(t), i, t]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(x => x[2]);
@@ -164,23 +165,31 @@ window.brochureReady = (async function(){
       // the wide house across the top; the band under it: the status on the left, the street and facts (or the seller question) on the right
       h += `<div class="abs" style="left:-9pt;top:-9pt;width:${W + 18}pt;height:${SH + 9}pt">${SW.photo(D, pid, 'position:absolute;inset:0', 'front.hero')}</div>`;
       h += FI.band(-9, W + 9, SH + 5, H + 9 - SH - 5, {bottom: false});
-      // two columns in the band: the status, the double hairline and who to call on the left; the street, the facts (or the seller question) and the logo on the right
-      const TX0 = 30, TW = W - 60, cW = TW*0.5 - 16, cR = TX0 + TW*0.5 + 16, y0 = SH + 5 + 14, yB = H - 16;
-      o += `<div class="abs fi-eyebrow" style="left:${TX0}pt;top:${y0}pt;width:${cW}pt;font-size:${FXS.fitSize(place, "font-family:'Josefin Sans';font-weight:600;letter-spacing:2.6pt", cW, 8.4*k, 8)}pt;letter-spacing:2.6pt;color:var(--fi-acc)" data-slot="front.place" data-lines="1">${esc(place)}</div>`;
-      const ls = FXS.fitSize(word.toUpperCase(), "font-family:'EB Garamond';font-weight:600;letter-spacing:3pt", cW, 44*k, 26), ns = sold ? Math.min(ls*0.5, 16*k) : 15*k;
-      o += `<div class="abs fi-label" style="left:${TX0 - ls*0.03}pt;top:${y0 + 12}pt;width:${cW + ls*0.03}pt;height:${ls*1.1}pt;font-size:${ls}pt;line-height:${ls*1.1}pt;letter-spacing:3pt;color:var(--fi-on)" data-slot="front.status" data-lines="1">${esc(word)}</div>`;
+      // two columns in the band: the status, the double hairline and who to call (with the one logo) on the left; the street, the facts
+      // (or the seller question) and the highlights on the right. Owner 12/1/2026 (p5, "too sparse"): about six highlights, not two, in
+      // a two-by-three grid that fills the right column; JUST LISTED, the street, the agent's name and phone all larger
+      const TX0 = 30, TW = W - 60, cL = TW*(sold ? 0.5 : 0.55) - 16, cR = TX0 + cL + 32, cW = TX0 + TW - cR, y0 = SH + 5 + 14, yB = H - 16;
+      o += `<div class="abs fi-eyebrow" style="left:${TX0}pt;top:${y0}pt;width:${cL}pt;font-size:${FXS.fitSize(place, "font-family:'Josefin Sans';font-weight:600;letter-spacing:2.6pt", cL, 8.6*k, 8)}pt;letter-spacing:2.6pt;color:var(--fi-acc)" data-slot="front.place" data-lines="1">${esc(place)}</div>`;
+      const ls = FXS.fitSize(word.toUpperCase(), "font-family:'EB Garamond';font-weight:600;letter-spacing:3pt", cL, (sold ? 44 : 52)*k, 26), ns = sold ? Math.min(ls*0.5, 16*k) : Math.min(ls*0.36, 18.5*k), ps = sold ? 10.5*k : 12.5*k;
+      o += `<div class="abs fi-label" style="left:${TX0 - ls*0.03}pt;top:${y0 + 12}pt;width:${cL + ls*0.03}pt;height:${ls*1.1}pt;font-size:${ls}pt;line-height:${ls*1.1}pt;letter-spacing:3pt;color:var(--fi-on)" data-slot="front.status" data-lines="1">${esc(word)}</div>`;
       o += `<div class="fi-dbl" style="left:${TX0}pt;top:${y0 + 16 + ls*1.1}pt;width:96pt;border-color:var(--fi-acc)"></div>`;
-      o += `<div class="abs" style="left:${TX0}pt;top:${yB - ns*1.25}pt;width:${cW}pt;white-space:nowrap;height:${ns*1.25}pt"><span style="font:500 ${ns}pt/${ns*1.25}pt var(--fi-cap);color:var(--fi-on)" data-slot="agent.name" data-lines="1">${esc(A.name || '')}</span><span style="font:600 ${10.5*k}pt/${ns*1.25}pt var(--fi-sans);letter-spacing:.8pt;color:var(--fi-acc);margin-left:12pt" data-slot="agent.phone" data-lines="1">${esc(A.phone || '')}</span></div>`;
-      o += `<div class="abs" style="left:${TX0 + TW*0.5}pt;top:${y0 + 2}pt;width:1pt;height:${yB - y0 - 2}pt;background:var(--fi-rule-on)"></div>`;
-      const as = FXS.fitSize(ad, "font-family:'EB Garamond';font-weight:500", cW, 23*k, 14);
+      o += `<div class="abs" style="left:${TX0}pt;top:${yB - ns*1.25}pt;width:${cL}pt;white-space:nowrap;height:${ns*1.25}pt"><span style="font:500 ${ns}pt/${ns*1.25}pt var(--fi-cap);color:var(--fi-on)" data-slot="agent.name" data-lines="1">${esc(A.name || '')}</span><span style="font:600 ${ps}pt/${ns*1.25}pt var(--fi-sans);letter-spacing:.8pt;color:var(--fi-acc);margin-left:12pt" data-slot="agent.phone" data-lines="1">${esc(A.phone || '')}</span></div>`;
+      o += `<div class="abs" style="left:${cR - 16}pt;top:${y0 + 2}pt;width:1pt;height:${yB - y0 - 2}pt;background:var(--fi-rule-on)"></div>`;
+      const as = FXS.fitSize(ad, "font-family:'EB Garamond';font-weight:500", cW, (sold ? 23 : 26)*k, 14);
       o += `<div class="abs fi-serif" style="left:${cR}pt;top:${y0 - 2}pt;width:${cW}pt;height:${as*1.2}pt;font-size:${as}pt;line-height:${as*1.2}pt;color:var(--fi-${sold ? 'acc' : 'on'})" data-slot="front.address" data-lines="1">${esc(ad)}</div>`;
-      if(!sold){ const fx = FXS.statItems(L).filter(t => !/^Built/.test(t)).join('  ·  ').toUpperCase(), fs = FXS.fitSize(fx, "font-family:'Josefin Sans';font-weight:600;letter-spacing:1.4pt", cW, 9*k, 8.5);
+      if(!sold){ const fx = FXS.statItems(L).filter(t => !/^Built/.test(t)).join('  ·  ').toUpperCase(), fs = FXS.fitSize(fx, "font-family:'Josefin Sans';font-weight:600;letter-spacing:1.4pt", cW, 9.5*k, 8.5);
         o += `<div class="abs fi-caps" style="left:${cR}pt;top:${y0 + as*1.2}pt;width:${cW}pt;height:14pt;font-size:${fs}pt;line-height:14pt;letter-spacing:1.4pt;color:var(--fi-acc)" data-slot="front.facts" data-lines="1">${esc(fx)}</div>`;
-        const hs = 11.5*k, rh = 15*k, hy = y0 + as*1.2 + 19, tg = hl.filter(t => FXS.width(t, `font-family:'EB Garamond';font-weight:500;font-size:${hs}pt`) <= cW*0.55 - 16).slice(0, 2);
-        tg.forEach((t, i) => { o += `<div class="abs pc-hl" style="left:${cR}pt;top:${hy + i*rh}pt;width:${cW*0.55}pt;height:${rh}pt;font-size:${hs}pt;line-height:${rh}pt" data-slot="front.hl.${i}" data-lines="1">${esc(t)}</div>`; });
+        // the grid: two columns of up to three true highlights, one line each, all at one size; the rows share the height down to the foot
+        const gc = 2, gg = 14, gw = (cW - gg)/gc, hy = y0 + as*1.2 + 22, bw = t => FXS.width(t, "font-family:'EB Garamond';font-weight:500;font-size:10pt")/10;
+        let hs = 12.5*k, tg = [];
+        for(; hs >= 10.5; hs -= 0.25){ tg = hl.filter(t => bw(t)*hs <= gw - 16).slice(0, 6); if(tg.length >= 6 || hs <= 10.75) break; }
+        if(tg.length % 2 && tg.length > 1) tg = tg.slice(0, tg.length - 1);
+        const nr = Math.ceil(tg.length/gc), rh = nr ? Math.min(22*k, (yB - hy)/nr) : 0, gy = hy + Math.max(0, (yB - hy - nr*rh)/2);
+        tg.forEach((t, i) => { const c = Math.floor(i/nr), r = i % nr; o += `<div class="abs pc-hl" style="left:${cR + c*(gw + gg)}pt;top:${gy + r*rh}pt;width:${gw}pt;height:${rh}pt;font-size:${hs}pt;line-height:${rh}pt;white-space:nowrap" data-slot="front.hl.${i}" data-lines="1">${esc(t)}</div>`; });
+        o += FXS.logo(D, TX0 + cL*0.62, yB - 32, cL*0.38, 32, 'flex-end');
       } else { const cs2 = FXS.fitSize('Thinking about selling?', "font-family:'EB Garamond';font-weight:500", cW, 19*k, 13);
-        o += `<div class="abs fi-serif" style="left:${cR}pt;top:${y0 + as*1.2 + 4}pt;width:${cW}pt;height:${cs2*1.25}pt;font-size:${cs2}pt;line-height:${cs2*1.25}pt;color:var(--fi-on)" data-slot="front.cta" data-lines="1">Thinking about selling?</div>`; }
-      o += FXS.logo(D, cR + cW*0.55, yB - 34, cW*0.45, 34, 'flex-end');
+        o += `<div class="abs fi-serif" style="left:${cR}pt;top:${y0 + as*1.2 + 4}pt;width:${cW}pt;height:${cs2*1.25}pt;font-size:${cs2}pt;line-height:${cs2*1.25}pt;color:var(--fi-on)" data-slot="front.cta" data-lines="1">Thinking about selling?</div>`;
+        o += FXS.logo(D, cR + cW*0.55, yB - 34, cW*0.45, 34, 'flex-end'); }
       h += `<div class="fi-on">${o}</div>`;
     }
   } else {
