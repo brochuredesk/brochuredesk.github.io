@@ -167,6 +167,12 @@
   // pad: air kept over the roof and beside the walls when the house is scaled up (the scale-up stops that far short of the region's edge)
   FO.tightOf = (p, FW, FH, x0, y0, x1, y1, zmax, pad) => { const [bx0, by0, bx1, by1] = p.box, k0 = Math.max(FW/p.w, FH/p.h), fit = q => Math.min((x1 - x0 - 2*q)/((bx1 - bx0)*p.w), (y1 - y0 - q)/((by1 - by0)*p.h)), kf = fit(0);
     return {k0, kf, k: Math.max(k0, Math.min(fit(pad || 0), k0*(zmax || 1.5))), ok: kf >= k0*0.998}; };
+  // the whole house inside the clear part where FO.tight will actually place it (12/2/2026: tightOf's ok checks the scale only)
+  FO.tightPlaced = (p, FW, FH, x0, y0, x1, y1, zmax, al, pad) => { if(!(p.box && p.w && p.h)) return true;
+    const k = FO.tightOf(p, FW, FH, x0, y0, x1, y1, zmax, pad == null ? 16 : pad).k, [bx0, by0, bx1, by1] = p.box, iw = p.w*k, ih = p.h*k;
+    let ox = (x0 + x1)/2 - (bx0 + bx1)/2*iw, oy = al === 'c' ? (y0 + y1)/2 - (by0 + by1)/2*ih : y1 - by1*ih;
+    ox = Math.min(0, Math.max(FW - iw, ox)); oy = Math.min(0, Math.max(FH - ih, oy));
+    return !(ox + bx0*iw < x0 - 1 || ox + bx1*iw > x1 + 1 || oy + by0*ih < y0 - 1 || oy + by1*ih > y1 + 1); };
   FO.tightAttr = (x0, y0, x1, y1, zmax, align, pad) => `data-tight="${[x0, y0, x1, y1, zmax || 1.5, align || 'b', pad == null ? 16 : pad].join(',')}"`;
   FO.withTight = (html, attr) => html.replace('<div class="ph"', `<div class="ph" ${attr}`);
   FO.tight = D => { const issues = [];
@@ -196,9 +202,12 @@
   // photo's foot; under it two rooms, one large and one small, named in tracked caps. Nothing else: an invitation's cover is quiet.
   FO.cover = (D) => { const K = (D.sw || {}).front || {}, P = (D.sw || {}).plan || {}, hid = (P.cover || [])[0] || K.hero || 'front', p = (D.photos || {})[hid] || {};
     const CX = 62, CWd = 488, IW = CWd - 64, IH = FO.inviteH(D, IW, {max: 60, min: 40}), CH = 26 + IH + 24, OV = 62;
-    let CT = 334; if(p.box && p.w && p.h) while(CT < 400 && !FO.tightOf(p, 630, CT + OV + 9, 22, 12, 608, CT + 9 - 8, 1).ok) CT += 6;
+    let CT = 334, XA = 22, XB = 608; const okCT = c => FO.tightOf(p, 630, c + OV + 9, XA, 12, XB, c + 9 - 8, 1).ok; if(p.box && p.w && p.h){ while(CT < 400 && !okCT(CT)) CT += 6;
+      // a wide house (12/2/2026): it may run out to the print-safe edge (0.125 in inside the trim)
+      const pl = c => FO.tightPlaced(p, 630, c + OV + 9, XA, 12, XB, c + 9 - 8, 1.45, 'b');
+      if(!okCT(CT) || !pl(CT)){ const CT0 = CT; XA = 18; XB = 612; CT = 334; while(CT < 400 && !(okCT(CT) && pl(CT))) CT += 6; if(!(okCT(CT) && pl(CT))){ XA = 22; XB = 608; CT = CT0; } } }
     const HB = CT + OV;
-    let h = FO.withTight(SW.heroHtml(D, hid, -9, -9, 630, HB + 9, 'front.house', []), FO.tightAttr(22, 12, 608, CT + 9 - 8, 1.45, 'b'));
+    let h = FO.withTight(SW.heroHtml(D, hid, -9, -9, 630, HB + 9, 'front.house', []), FO.tightAttr(XA, 12, XB, CT + 9 - 8, 1.45, 'b'));
     h += FI.card(CX, CT, CWd, CH) + `<div class="fi-ink" data-oncard="1">${FO.invite(D, CX + 32, CT + 26, IW, {on: 'card', max: 60, min: 40}).html}</div>`;
     const pair = (P.coverPair || P.strip || []).slice(0, 2), PY = CT + CH + 22, PH = 768 - 19 - PY, g = 12, wL = Math.round((CW - g)*0.645), wS = CW - g - wL;
     if(pair[0]) h += FO.tileC(D, pair[0], X0, PY, wL, PH, 'front.pair0');
@@ -209,11 +218,14 @@
   // the whole house under it edge to edge, then on the paper a centered display line over the double hairline, the write-up at the
   // full measure, and two rooms of one size. No agent, no brokerage. ----------------
   FO.flyerFront = (D) => { const K = (D.sw || {}).front || {}, F = ((D.companion || {}).flyer || {}).front || {}, P = (D.sw || {}).plan || {}, hid = F.hero || K.hero || 'front', p = (D.photos || {})[hid] || {};
-    const fitsH = HH => !(p.box && p.w && p.h) || FO.tightOf(p, 630, HH, 36, 6, 594, HH - 5, 1).ok, tall = !fitsH(300);   // a tall house: a taller photo, the street a size down, three lines of write-up
+    let XA = 36, XB = 594; const fitsH = HH => !(p.box && p.w && p.h) || FO.tightOf(p, 630, HH, XA, 6, XB, HH - 5, 1).ok, tall = !fitsH(300);   // a tall house: a taller photo, the street a size down, three lines of write-up
     const io = {on: 'main', max: tall ? 44 : 54, min: 34}, IH = FO.inviteH(D, CW, io), BB = (tall ? 30 : 36) + IH + (tall ? 18 : 22);
     let h = FI.band(-9, 621, -9, BB + 9, {top: false}) + `<div class="fi-on">${FO.invite(D, X0, tall ? 30 : 36, CW, io).html}</div>`;
     const HY = BB + 5; let HH = 262; while(HH < 352 && !fitsH(HH)) HH += 4;
-    h += FO.withTight(SW.heroHtml(D, hid, -9, HY, 630, HH, 'front.house', []), FO.tightAttr(36, 6, 594, HH - 5, 1.4, 'b'));
+    // a wide house (12/2/2026): it may run out to the print-safe edge (0.125 in inside the trim) instead of the 0.5 in margin
+    const pl = hh => FO.tightPlaced(p, 630, hh, XA, 6, XB, hh - 5, 1.4, 'b');
+    if(!fitsH(HH) || !pl(HH)){ const HH0 = HH; XA = 18; XB = 612; HH = 262; while(HH < 352 && !(fitsH(HH) && pl(HH))) HH += 4; if(!(fitsH(HH) && pl(HH))){ XA = 36; XB = 594; HH = HH0; } }
+    h += FO.withTight(SW.heroHtml(D, hid, -9, HY, 630, HH, 'front.house', []), FO.tightAttr(XA, 6, XB, HH - 5, 1.4, 'b'));
     const hy = HY + HH + (tall ? 11 : 16), head = String(F.head || '').replace(/\.$/, ''), hs = head ? FXS.fitSize(head, GAR, CW, tall ? 25 : 28, 20) : 0;
     let wy = hy;
     if(head){ h += `<div class="abs fi-serif" style="left:${X0}pt;top:${hy}pt;width:${CW}pt;height:${hs*1.2}pt;font-size:${hs}pt;line-height:${hs*1.2}pt;text-align:center" data-slot="front.head" data-lines="1">${esc(head)}</div>` + FI.dbl(306, hy + hs*1.2 + 3, 110, 'main'); wy = hy + hs*1.2 + 3 + 4 + (tall ? 9 : 12); }

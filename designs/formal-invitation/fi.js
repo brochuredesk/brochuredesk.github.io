@@ -154,10 +154,13 @@
       const score = (L.fill >= 0.8 ? 1000 : 500) - pick.length * 10 + L.fill + (el.dataset.lfill ? 20*L.min : 0);   // the fewest, fullest sentences that fill the box; the last line well filled
       if(!best || score > best.score) best = {score, pick, fill: L.fill};
     };
-    let leaves = 0, stop = false;
+    let leaves = 0, stop = false; const t0 = performance.now();
     const walk = (m, i, acc) => {
       if(stop) return;
-      if(i === n){ if(++leaves > 3000000) stop = true; test(acc); return; }   // a big pool: a hard cap on sets looked at, so a page stays under the renderer's 30 s
+      // a time cap besides the count (12/3/2026): the order page's stand-in pools (many sentences, each with several lengths) made
+      // this search run millions of sets per box and froze the rough draft for ~7 minutes; SW.PICK_MS per box is far above what
+      // a real listing's box takes, so print files are unchanged
+      if(i === n){ if(++leaves > 3000000 || ((leaves & 1023) === 0 && performance.now() - t0 > SW.PICK_MS)) stop = true; test(acc); return; }   // a big pool: a hard cap on sets looked at, so a page stays under the renderer's 30 s
       if(!(m >> i & 1)){ walk(m, i + 1, acc); return; }
       for(const alt of S[i]) walk(m, i + 1, acc.concat(alt));
     };
@@ -180,6 +183,7 @@
     el.style.width = base + 'pt'; return maxK === 0 ? null : pickFor(el, T);   // no narrowing allowed: the one search already ran
   };
   SW.PICK_BUDGET = 1500;
+  SW.PICK_MS = 400;   // per box search, see walk() in pickFor
   SW.pfN = pfN;   // FO.grow re-picks a write-up's sentences at a bigger size (fi-fo.js)
   const LH = 12.5, CAPPAD = 5;
   SW.resetFill = () => { PLACED.clear(); FACTS.clear(); G4.clear(); };
