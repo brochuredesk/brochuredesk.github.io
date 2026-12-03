@@ -65,6 +65,12 @@
     spread: 'A fenced yard, a flex room off the kitchen and a closet in every hall.',
     easy: 'Everything used day to day sits on one floor, with a yard that asks little of a weekend.',
   };
+  // previews before the agent types the event (design gallery, rough draft, extras) show a stand-in: the package's own
+  // kind and hours on the coming Saturday, so no Open House piece draws an empty event block (owner 12/2/2026: "no date,
+  // no time" on almost every Open House flyer). The final proof still needs the agent's real date before approval.
+  const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const ohStandIn = () => Object.assign({kind: 'public', start: '13:00', end: '16:00'}, pkg && pkg.openHouse, {date: nextSat()});
   const SAMPLE_AGENT = {name: 'Avery Morgan', designation: 'REALTOR®', nar: false, phone: '713.555.0123', phoneLabel: 'Call / Text',
     email: 'avery@yourbrokerage.com', web: 'yourbrokerage.com', qrLabel: 'Scan for details', headshot: null, qr: '/designs/qr.png'};
   const SAMPLE_BRAND = {brokerage: 'Any Brokerage', accent: '#1f4e5f', paper: '#f3f0ea', ink: '#232323', muted: '#5a5a5a',
@@ -1256,6 +1262,7 @@
       kit && kit.contact ? Object.fromEntries(Object.entries(kit.contact).filter(([, v]) => v)) : {});
     const written = final && pkg.copy[designId];
     const oh = pkg.openHouse && pkg.openHouse.date ? ProofEditor.forPrint(ProofEditor.toFields(pkg.openHouse), ohFit) : null;
+    const ohPreview = final ? oh : (oh || ProofEditor.toFields(ohStandIn()));
     const kitNow = brandKit() || {};
     if(oh) await ohPhotosReady();
     const food = oh && oh.refreshments ? ProofEditor.foodFor(oh, (kitNow.foodPhotos || []).map(shown), foodLib, '/designs/food/') : null;
@@ -1268,7 +1275,7 @@
     const pre = written ? null : await previewCopy(designId, ids);
     const fp = pkg.floorPlan, plan = !written && fp && fp.active && fp.art ? fp.art.map(a => ({src: a.src, tinted: a.tinted, label: a.label})) : null;
     const out = Object.assign({template: designId, sample: true, brand, agent, listing: pkg.listing, mailVendor: null, photos: P,
-      openHouse: final ? oh : null,
+      openHouse: ohPreview,
       copy: written ? written.copy : pre.copy,
       companion: written ? Object.assign({fineprint: FINE_PRINT}, written.companion) : pre.companion,
       copyPending: false}, written ? {} : {preview: true}, plan ? {planPreview: plan, planNote: plan.some(a => a.tinted === false) ? PLAN_NOTE_ROUGH : PLAN_NOTE} : {},
@@ -1577,7 +1584,7 @@
       // a library-born set's own flyer is its library flyer (piece "library"), so it takes that flyer's cards (owner 11/28/2026)
       const own = ohP && ohP.library && ohDesign === id ? (libOf(ohP.library).length ? libOf(ohP.library) : libOf(String(ohP.library).replace(/-(public|refresh|realtor)$/, ''))) : [];
       const cards = f.design === 'oh-library' ? lib : own.length ? own : (OX.pieces || []).filter(p => !p.flyer && p.design === ohDesign);
-      const front = ohxFront(), ev = pkg.openHouse && pkg.openHouse.date ? pkg.openHouse : null;
+      const front = ohxFront(), ev = pkg.openHouse && pkg.openHouse.date ? pkg.openHouse : ohStandIn();
       for(const p of cards) out.push({group: p.kind === 'signin' ? 'Open House sign-in sheet' : 'Broker feedback card', dir: 'oh-extras',
         label: (p.kind === 'signin' ? 'Sign-in sheet' : 'Feedback card') + (p.bw ? ', black and white' : ''),
         look: {ohx: {front, openHouse: ev}}, piece: p});

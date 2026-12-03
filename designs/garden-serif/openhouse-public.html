@@ -25,6 +25,7 @@
   .time{font:600 18pt/23pt 'Instrument Sans';white-space:nowrap;overflow:hidden;color:var(--accent-on-main)}
   .addr{font:600 17pt/20pt 'Instrument Sans'}
   .place{font:400 10pt/13pt 'Instrument Sans';white-space:nowrap;overflow:hidden;opacity:.9}
+  .wu{font:400 12pt/17pt 'Instrument Sans';text-align:justify;opacity:.95}
   .evb{font:500 12pt/16pt 'Instrument Sans';color:var(--ink)}
   .evb.b{font-weight:700}
   .oh-agent-name{font-family:'Libre Baskerville';font-weight:700;font-style:italic}
@@ -50,7 +51,7 @@ OHL.start(['italic 700 10pt "Libre Baskerville"', '700 10pt "Libre Baskerville"'
     {bg:'#fff', line:'var(--accent-on-main)', lineW:1, padY:9, padX:16, scale:((D.openHouse||{}).box||{}).w});
   const ev = mkEv(0);
   const ph = 584 - (ev.h ? ev.h + 10 : 0) - py;
-  const fr = OHL.fitHero(D, hero, W, ph);
+  const fr = OHL.fitHero(D, hero, W, OHL.wideH(D, hero, W, ph, ph*0.75));   // a wide house (12/2/2026): the photo steps shorter so the whole house fits
   h += OHL.photo(D, hero, `left:${X + (W - fr.w)/2}pt;top:${py}pt;width:${fr.w}pt;height:${fr.h}pt`);
   const cx = X + W - cs, cy = 24;
   h += `<div class="circ" style="left:${cx}pt;top:${cy}pt;width:${cs}pt;height:${cs}pt">${OHL.photo(D, room, `left:0;top:0;width:${cs-10}pt;height:${cs-10}pt`)}</div>`;
@@ -63,6 +64,13 @@ OHL.start(['italic 700 10pt "Libre Baskerville"', '700 10pt "Libre Baskerville"'
   h += `<div class="abs addr" style="left:${X+326}pt;top:${y+4}pt;width:${W-330}pt;height:${an*20+3}pt" data-slot="address" data-lines="${an}">${esc(L.address)}</div>`;
   h += `<div class="abs place" style="left:${X+326}pt;top:${y+8+an*20}pt;width:${W-330}pt;height:13pt" data-slot="place" data-lines="1">${esc(OHL.place(L))}</div>`;
   y += 68;
+  // a wide house leaves room under the date and address (owner 12/2/2026, wide house round 2 p13): a two- or three-line write-up about
+  // the house, centered top to bottom in that space
+  { const WLH = 17, free = 684 - 10 - (ev.h ? ev.h + 10 : 0) - y, n = Math.min(3, Math.floor((free - 6)/WLH));
+    const wu = n >= 2 ? OHL.writeup(D, 'wu', W, WLH, n) : null;
+    if(wu && wu.text){ const wy = y + (free - wu.n*WLH)/2 - 4;
+      h += `<div class="abs wu" style="left:${X}pt;top:${wy}pt;width:${W}pt;height:${wu.n*WLH}pt" data-slot="listing.body" data-para="1" data-lines="${wu.n}" data-fill="${wu.n}" data-fillbox="1">${esc(wu.text)}</div>`;
+      y += free; } }
   if(ev.h){ h += mkEv(y).html; y += ev.h + 10; }
   const issues = ph < 160 || y > 684 ? [{slot:'oh.note', kind:'overflow', detail:'the page is too full'}] : [];
   h += `<div class="abs" style="left:${X}pt;top:684pt;width:${W}pt;height:.9pt;background:var(--on-main);opacity:.35"></div>`;

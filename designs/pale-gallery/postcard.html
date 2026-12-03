@@ -154,14 +154,15 @@ window.brochureReady = (async function(){
         h += agent(cx, foot, IW, ns, true, logoH).html;
       } else {
         // a wide house hangs across the top; the band under it: the status and the street on the left, the facts, highlights and agent on the right
-        let SH = big ? 236 : 226; while(SH < H*0.66 && !SW.fits(D, pid, W - 2*M, SH)) SH += 4;
+        let SH = big ? 254 : 226; /* the 6 x 11: a taller band, never a thin strip (owner 11/30/2026, design call #1) */ while(SH < H*0.66 && !SW.fits(D, pid, W - 2*M, SH)) SH += 4;
         const BY = M + SH + GG, BH = H - M - BY, BX = M, BW = W - 2*M, cW = Math.round(BW*0.52), rX = BX + cW, rW = BW - cW;
         h += photoAt(M, M, W - 2*M, SH) + `<div class="pg-band" style="left:${BX}pt;top:${BY}pt;width:${BW}pt;height:${BH}pt"></div><div class="abs" style="left:${rX}pt;top:${BY + 14}pt;width:1pt;height:${BH - 28}pt;background:rgba(255,255,255,.4)"></div>`;
         const ls = Math.min(fitC(word, cW - 32, 40*k, 22, 700, 3.4), (BH - 40)/1.6), as = Math.min(fitC(ad, cW - 32, 17*k, 10.5, 600, 1), 18*k), blk = ls*1.05 + 6 + as*1.25, ly = BY + (BH - blk)/2;
         h += caps(word, BX + 10, ly, cW - 20, ls, 'front.status', {tr: 3.4, lh: 1.05}) + light(ad, BX + 10, ly + ls*1.05 + 6, cW - 20, as, 'front.address');
-        const ns = 13*k, logoH = 20*k, FB0 = factsBlock(0, 0, rW - 24, 9.5*k), tg = tags(rW - 30, 10*k).slice(0, 2), rh = 15*k, ag = agent(0, 0, rW - 30, ns, true, logoH);
-        const rb = FB0.h + 6 + tg.length*rh + 10 + ag.h, ry = BY + (BH - rb)/2, rcx = rX + rW/2;
-        h += factsBlock(rX + 12, ry, rW - 24, 9.5*k).html + hlBlock(tg, rcx, ry + FB0.h + 6, 10*k, rh) + agent(rcx, ry + FB0.h + 6 + tg.length*rh + 10, rW - 30, ns, true, logoH).html;
+        // the 6 x 11's band is shorter under its taller house (owner 11/30/2026): the right column's rows and gaps a little tighter
+        const ns = 13*k, logoH = (big ? 19 : 20)*k, FB0 = factsBlock(0, 0, rW - 24, 9.5*k), tg = tags(rW - 30, 10*k).slice(0, 2), rh = (big ? 14 : 15)*k, g1 = big ? 5 : 6, g2 = big ? 8 : 10, ag = agent(0, 0, rW - 30, ns, true, logoH);
+        const rb = FB0.h + g1 + tg.length*rh + g2 + ag.h, ry = BY + (BH - rb)/2, rcx = rX + rW/2;
+        h += factsBlock(rX + 12, ry, rW - 24, 9.5*k).html + hlBlock(tg, rcx, ry + FB0.h + g1, 10*k, rh) + agent(rcx, ry + FB0.h + g1 + tg.length*rh + g2, rW - 30, ns, true, logoH).html;
       }
     } else {
       const BY = M, BW = W - 2*M, cx = W/2;

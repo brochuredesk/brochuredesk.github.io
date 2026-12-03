@@ -214,13 +214,20 @@ window.brochureReady = (async function(){
       // a wide house (it cannot stand in a side panel whole): across the top, its foot cut on the slant with the stripe along it; under it one
       // band in three columns parted by leaning hairlines: the status and the street | the facts and highlights (Just Listed) or the seller
       // question and the note (Just Sold) | the agent over the one logo
-      let SH = big ? 230 : 250; while(SH < H*0.73 && !SW.fits(D, pid, W + 18, SH + 9)) SH += 4;
+      let SH = big ? 272 : 250; while(SH < H*0.73 && !SW.fits(D, pid, W + 18, SH + 9)) SH += 4;
       const FW = W + 18, v0 = Math.min(30, Math.max(0, AN.maxCut(D, pid, FW, SH + 9, 'bottom', 'top', 6))), v = v0 >= 12 ? v0 : 0, yB = SH;
       h += AN.photo(D, pid, -9, -9, FW, SH + 9, 'front.hero', 'bottom', v.toFixed(2), 'top') + AN.stripe(-9, yB, FW, v, 6);
       const y0 = yB + 6 + 12, y1 = H - 22, Hb = y1 - y0, CWd = W - 2*M, g = 20, c1 = CWd*0.40, c2 = CWd*0.33, c3 = CWd - c1 - c2 - 2*g, x1 = M, x2 = M + c1 + g, x3 = x2 + c2 + g;
       const vh = x => `<div class="abs" style="left:${x - g/2}pt;top:${y0 + 2}pt;width:1pt;height:${Hb - 4}pt;background:var(--an-rule);transform:skewX(-14deg)"></div>`;
-      h += vh(x2) + vh(x3);
       const ls = FXS.fitSize(word.toUpperCase(), COND, c1, 46*k, 26), as = FXS.fitSize(ad.toUpperCase(), COND, c1, 21*k, 13), ps = Math.min(8.5*k, FXS.fitSize(place.toUpperCase(), 'font-family:Outfit;font-weight:600;letter-spacing:2.2pt', c1, 8.5*k, 8));
+      // owner 12/1 (p3): the first leaning hairline stands centered in the open gap between the status block's widest line and the
+      // second column, clear of both (its slant swings each end by the same amount either side of that center)
+      const lw = Math.max(FXS.width(word.toUpperCase(), `${COND};font-size:${ls}pt`), FXS.width(ad.toUpperCase(), `${COND};font-size:${as}pt`),
+        FXS.width(place.toUpperCase(), `font-family:Outfit;font-weight:600;letter-spacing:2.2pt;font-size:${ps}pt`));
+      const hx1 = Math.min(x2, (x1 + Math.min(c1, lw) + x2)/2 + g/2);
+      h += vh(hx1) + vh(x3);
+      // owner 12/2 (12-01 book p1): the Just Sold seller tag and the note box sit centered side to side between the two leaning hairlines
+      const cxm = (hx1 + x3)/2 - g/2 + 0.5;
       const t1 = ls*1.02 + 4 + as*1.08 + 4 + ps*1.3, ty = y0 + (Hb - t1)/2;
       h += `<div class="abs fo-addr" style="left:${x1 - 1}pt;top:${ty}pt;width:${c1 + 2}pt;height:${ls*1.02}pt;font-size:${ls}pt;line-height:${ls*1.02}pt" data-slot="front.status" data-lines="1">${esc(word.split(' ')[0])} <span style="color:var(--an-accent)">${esc(word.split(' ').slice(1).join(' '))}</span></div>`;
       h += `<div class="abs fo-addr an-street" style="left:${x1}pt;top:${ty + ls*1.02 + 4}pt;width:${c1}pt;height:${as*1.08}pt;font-size:${as}pt;line-height:${as*1.08}pt;color:var(--an-on)" data-slot="front.address" data-lines="1">${esc(ad)}</div>`;
@@ -231,8 +238,9 @@ window.brochureReady = (async function(){
         h += tg.map((t, i) => `<div class="abs" style="left:${x2}pt;top:${y2 + nf*1.2 + 6 + i*rh}pt;width:${c2}pt;height:${rh}pt;display:flex;align-items:center;gap:8pt;font:500 ${10.5*k}pt/${rh}pt var(--an-font);color:var(--an-on);white-space:nowrap;overflow:hidden" data-slot="front.hl.${i}" data-lines="1"><span style="display:block;width:4pt;height:${10*k}pt;background:var(--an-tag);transform:skewX(-14deg);flex:none"></span>${esc(t)}</div>`).join('');
       } else {
         const nlh = 12.5*k, nn = 3, t2 = 21*k + 8 + nn*nlh + 16, y2 = y0 + (Hb - t2)/2;
-        h += AN.tag('Thinking about selling?', x2 + 3, y2, 'front.cta', {fs: Math.min(9.5*k, FXS.fitSize('THINKING ABOUT SELLING?', 'font-family:Outfit;font-weight:600;letter-spacing:1.4pt', c2 - 30, 9.5*k, 8)), h: 21*k, track: 1.4, pad: 10}).html;
-        h += `<div class="an-band" data-note-panel="1" style="left:${x2}pt;top:${y2 + 21*k + 8}pt;width:${c2}pt;height:${nn*nlh + 16}pt"></div><div class="an-deepc"><div class="abs cap"><div class="a" style="position:absolute;left:${x2 + 10}pt;top:${y2 + 21*k + 16}pt;width:${c2 - 20}pt;height:${nn*nlh}pt;font-size:${9.25*k}pt;line-height:${nlh}pt;color:var(--an-on-deep)" data-slot="front.note" data-lh="${nlh}" data-lines="${nn}" data-min="3" data-narrow="0" ${FXS.sd(capC.s)}></div></div></div>`;
+        const tqo = {fs: Math.min(9.5*k, FXS.fitSize('THINKING ABOUT SELLING?', 'font-family:Outfit;font-weight:600;letter-spacing:1.4pt', c2 - 30, 9.5*k, 8)), h: 21*k, track: 1.4, pad: 10}, xn = cxm - c2/2;
+        h += AN.tag('Thinking about selling?', cxm - AN.tag('Thinking about selling?', 0, 0, 'front.cta', tqo).w/2, y2, 'front.cta', tqo).html;
+        h += `<div class="an-band" data-note-panel="1" style="left:${xn}pt;top:${y2 + 21*k + 8}pt;width:${c2}pt;height:${nn*nlh + 16}pt"></div><div class="an-deepc"><div class="abs cap"><div class="a" style="position:absolute;left:${xn + 10}pt;top:${y2 + 21*k + 16}pt;width:${c2 - 20}pt;height:${nn*nlh}pt;font-size:${9.25*k}pt;line-height:${nlh}pt;color:var(--an-on-deep)" data-slot="front.note" data-lh="${nlh}" data-lines="${nn}" data-min="3" data-narrow="0" ${FXS.sd(capC.s)}></div></div></div>`;
       }
       const nm = Math.min(sold ? ls*0.5 : 19*k, FXS.fitSize(A.name || '', "font-family:'Asap Condensed';font-weight:700", c3, 19*k, 13)), t3 = nm*1.15 + 15*k + 8 + 30*k, y3 = y0 + (Hb - t3)/2;
       h += `<div class="abs" style="left:${x3}pt;top:${y3}pt;width:${c3}pt;text-align:center"><div style="font:700 ${nm}pt/${nm*1.15}pt var(--an-cond);color:var(--an-on);white-space:nowrap" data-slot="agent.name" data-lines="1">${esc(A.name || '')}</div><div style="font:600 ${12*k}pt/${15*k}pt var(--an-font);color:var(--an-on);white-space:nowrap" data-slot="agent.phone" data-lines="1">${esc(A.phone || '')}</div></div>` + FXS.logo(D, x3, y3 + nm*1.15 + 15*k + 8, c3, 30*k, 'center');

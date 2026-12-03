@@ -184,7 +184,7 @@
   FO.front = (D, o) => { o = o || {};
     const L = D.listing, K = (D.sw || {}).front || {}, F = ((D.companion || {}).flyer || {}).front || {}, P = (D.sw || {}).plan || {};
     const hood = FXS.hood(L), city = FXS.placeLine(L).replace(/\s+\d{5}(-\d{4})?$/, ''), hero = FO.heroId(D, F.hero || K.hero || 'front');
-    const lean = !!((D.photos || {})[hero] || {}).lean, strip0 = (o.strip || P.strip || []).slice(0, 3), strip = lean ? strip0.slice(2) : strip0, RH = strip.length ? 150 : 0, HY = 30;
+    const lean = !!((D.photos || {})[hero] || {}).lean, strip0 = (o.strip || P.strip || []).filter(id => id !== hero).slice(0, 3), strip = lean ? strip0.slice(2) : strip0, RH = strip.length ? 150 : 0, HY = 30;
     const BH = 222, HH = 762 - HY - 8 - BH - (RH ? 8 + RH : 0);
     let h = FO.hang(D, hero, X0, HY, CW, HH, lean ? strip0 : null).html;
     const BY = HY + HH + 8; h += FO.band(X0, BY, CW, BH);

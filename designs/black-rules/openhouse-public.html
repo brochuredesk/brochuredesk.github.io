@@ -53,8 +53,9 @@ OHL.start(['700 10pt "Red Hat Display"', '700 10pt "Libre Franklin"', '600 10pt 
     {bg:'#fff', line:'var(--dark)', lineW:1, padY:8, padX:16, scale:((D.openHouse||{}).box||{}).w});
   h += ev.html; y += ev.h + (ev.h ? 12 : 0);
   // the grid: house (2/3 width) + two rooms stacked; a row of three rooms
-  const cy = 690, gh = cy - 16 - y, topH = Math.round((gh - G)*0.62), botH = gh - G - topH;
-  const hw = Math.round((W - G)*0.66), sw = W - G - hw;
+  const cy = 690, gh = cy - 16 - y, hw = Math.round((W - G)*0.66), sw = W - G - hw;
+  // a wide house (12/2/2026): the house row gets shorter so the whole house fits; the row of three rooms takes the room
+  const topH = OHL.wideH(D, hero, hw, Math.round((gh - G)*0.62), Math.round((gh - G)*0.5)), botH = gh - G - topH;
   const fr = OHL.fitHero(D, hero, hw, topH);
   h += OHL.photo(D, hero, `left:${X + (hw - fr.w)/2}pt;top:${y}pt;width:${fr.w}pt;height:${topH}pt`);
   const sh = (topH - G)/2;
@@ -64,8 +65,8 @@ OHL.start(['700 10pt "Red Hat Display"', '700 10pt "Libre Franklin"', '600 10pt 
   const issues = gh < 300 ? [{slot:'oh.note', kind:'overflow', detail:'the grid is squeezed too small'}] : [];
   // two contact blocks
   h += `<div class="rule" style="top:${cy}pt;height:2pt"></div>`;
-  h += `<div class="abs k" style="left:${X}pt;top:${cy + 10}pt;width:250pt;height:11pt">Your agent</div>`;
-  h += OHL.contact(D, {x:X, y:cy + 22, w:W, h:62, tone:'light', nameSize:18, logoW:170, logoH:46, nameFont:"'Red Hat Display'", nameWeight:700, bodyFont:"'Libre Franklin'"});
+  // no "Your agent" label: it bumped into the agent's details (owner 12/2/2026, wide house book p15); the block centers under the rule
+  h += OHL.contact(D, {x:X, y:cy + 10, w:W, h:74, tone:'light', nameSize:18, logoW:170, logoH:46, nameFont:"'Red Hat Display'", nameWeight:700, bodyFont:"'Libre Franklin'"});
   h += `<div class="abs fine" style="left:${X}pt;top:778pt;width:${W}pt;height:8pt" data-slot="fineprint" data-lines="1" data-fine="1">${esc(C.fineprint || 'Information deemed reliable but not guaranteed.')}</div>`;
   const f = OHL.frame(D, h);
   f.issues = issues;

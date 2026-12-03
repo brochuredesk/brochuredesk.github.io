@@ -217,7 +217,9 @@
   // goes (the neighborhood the band's light word), the place and the one line; under the band "At a glance" across the page. ----------------
   FO.front = (D, o) => { o = o || {};
     const L = D.listing, K = (D.sw || {}).front || {}, F = ((D.companion || {}).flyer || {}).front || {}, hero = FO.heroId(D, F.hero || K.hero || 'front');
-    const hood = FXS.hood(L), st = String(L.address || ''), BY = 492, BH = 160;
+    const hood = FXS.hood(L), st = String(L.address || ''), BH = 160; let BY = 492;
+    // a wide house (12/2/2026): a taller frame only cuts its sides, so the house frame gets shorter, the band moves up and "At a glance" takes the room
+    if(!SW.fits(D, hero, CW, BY - 18 - M)){ let s = BY; while(s > 400 && !SW.fits(D, hero, CW, s - 18 - M)) s -= 4; if(SW.fits(D, hero, CW, s - 18 - M)) BY = s; }
     let h = SW.heroHtml(D, hero, X0, M, CW, BY - 18 - M, 'front.house', []);
     h += FO.band(BY, BH);
     let parts = hood ? [[st, 0], [hood, 1]] : [[st, 0]], f = FO.twoFit(parts, 560, 60, 30);

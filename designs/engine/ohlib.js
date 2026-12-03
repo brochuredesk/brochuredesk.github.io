@@ -226,6 +226,15 @@
     if(capTall && p.w && p.h) maxH = Math.min(maxH, Math.floor(fw*p.h/p.w));
     return min <= maxH ? {w: fw, h: maxH} : {w: Math.round(fw*maxH/min), h: maxH};
   };
+  // A wide house (12/2/2026): the tallest frame height, from h down to floor, in which the whole house fits fw wide (the crop then
+  // aimed at it by OHL.steerHouses). h itself when the house already fits, has no box, or fits at no height in range.
+  OHL.wideH = (D, id, fw, h, floor) => {
+    const p = (D.photos||{})[id] || {}, m = p.house || (Array.isArray(p.box) && p.box.length === 4 ? {left: +p.box[0], top: +p.box[1], right: +p.box[2], bottom: +p.box[3]} : null);
+    if(!m || !p.w || !p.h) return h;
+    const ok = s => { const k = Math.max(fw/p.w, s/p.h), iw = p.w*k, ih = p.h*k; return (m.right - m.left)*iw <= fw*(1 - .012) && m.bottom*ih <= s - .5; };
+    if(ok(h)) return h;
+    for(let s = Math.floor(h); s >= (floor || h*0.7); s -= 1) if(ok(s)) return s;
+    return h; };
   OHL.maskFits = (D, id, fw, fh, clear) => OHL.polyFits(D, id, fw, fh, [[-1,-1],[2,-1],[2,clear-0.005],[-1,clear-0.005]], 0.015);
   // a clip-path polygon() from fraction points, and the matching data-poly for the check
   OHL.clip = poly => `clip-path:polygon(${poly.map(([x,y]) => `${(x*100).toFixed(2)}% ${(y*100).toFixed(2)}%`).join(',')})`;

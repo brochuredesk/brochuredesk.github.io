@@ -194,7 +194,7 @@
     parts.forEach((p, i) => { const cx = x + i*(cw + g), bh = nf*1.05 + 5 + lf*1.3, top = y + (h - bh)/2;
       t += `<div class="abs" style="left:${cx}pt;top:${y}pt;width:${cw}pt;height:${h}pt;background:${color}"></div>`;
       t += `<div class="abs" style="left:${cx}pt;top:${top}pt;width:${cw}pt;height:${nf*1.05}pt;font-family:Barlow;font-weight:700;font-size:${nf}pt;line-height:${nf*1.05}pt;color:#ffffff;text-align:center;white-space:nowrap" data-slot="${slot}.${i}" data-lines="1">${esc(p.n)}</div>`;
-      t += `<div class="abs" style="left:${cx}pt;top:${top + nf*1.05 + 5}pt;width:${cw}pt;height:${lf*1.3}pt;font-family:Barlow;font-weight:600;font-size:${lf}pt;line-height:${lf*1.3}pt;letter-spacing:2pt;text-transform:uppercase;color:var(--dg-stripe);text-align:center;white-space:nowrap" data-slot="${slot}.${i}.l" data-lines="1">${esc(p.l)}</div>`; });
+      t += `<div class="abs" style="left:${cx}pt;top:${top + nf*1.05 + 5}pt;width:${cw}pt;height:${lf*1.3}pt;font-family:Barlow;font-weight:600;font-size:${lf}pt;line-height:${lf*1.3}pt;letter-spacing:2pt;text-transform:uppercase;color:${o.lc || 'var(--dg-stripe)'};text-align:center;white-space:nowrap" data-slot="${slot}.${i}.l" data-lines="1">${esc(p.l)}</div>`; });
     return t; };
   // the street as the two-tone headline: the number and the name broken where it sets largest in `rows` lines or fewer, the last line in the
   // accent (the sign-in sheet's PLEASE / SIGN IN); returns the lines and the size
@@ -205,13 +205,82 @@
       const sc = f + 30*Math.min(1, ls.length*f*0.94/maxH); if(!best || sc > best.sc) best = {ls, f, sc}; });
     return best; };
 
+  // ---------------- COVER, a wide house (owner 12/2/2026, wide-house book p26: "same redesign") ----------------
+  // A long, low house cannot fill the approved cover frame without losing its ends, so it takes its own cover on the set's one line. The
+  // whole house runs across the head as a panorama, its foot cut on the rising line with the stripe; the street stands under it as the
+  // two-tone headline, the neighborhood under the stripe and the town beside its short last line; three rooms climb a second line
+  // parallel to the first (the inside pages' rows), the last rising beside the street's short line, their names under them; the write-up
+  // across the measure; the kit's dark bar closes the page with the facts as the sign-in sheet's squares. No agent, no brokerage, no price.
+  // where SW.focus will put the house of a boxed photo in a w x h frame at (x, y): page pt, or null without a box
+  FO.houseAt = (D, id, x, y, w, h) => { const p = (D.photos || {})[id]; if(!p || !p.box || !p.w || !p.h) return null;
+    const ia = p.w/p.h, ta = w/h, vis = ia > ta ? {w: ta/ia, h: 1} : {w: 1, h: ia/ta}, [x0, y0, x1, y1] = p.box, off = (lo, hi, v) => v >= 1 ? 0 : Math.min(1 - v, Math.max(0, (lo + hi)/2 - v/2));
+    const ox = p.lean === 'left' && vis.w < 1 ? Math.max(0, Math.min(x0, x1 + .02 - vis.w)) : off(x0, x1, vis.w), oy = off(y0, y1, vis.h);
+    return {x0: x + (x0 - ox)/vis.w*w, x1: x + (x1 - ox)/vis.w*w, y0: y + (y0 - oy)/vis.h*h, y1: y + (y1 - oy)/vis.h*h}; };
+  // the cover's rooms: the plan's cover picks first, then the listing's own order; never the house, never a photo, image or room another
+  // panel of the fold-over shows (the order page lists one photo under two ids); the rooms outside stand last
+  FO.coverRooms = (D, hero, n) => { const P = (D.sw || {}).plan || {}, C = P.dg || {}, ph = D.photos || {}, src = id => (ph[id] || {}).src || id, room = id => String((ph[id] || {}).tags || id).split(',')[0].trim().toLowerCase();
+    const inside = C.left || C.right ? Object.entries(C).filter(([k]) => !/^(flyer|cover)/.test(k)).map(([, v]) => v) : [P.left, P.right, P.back, P.backNoplan, P.strip, P.backRow];
+    const used = [hero].concat(...inside.map(v => [].concat(v || []))).filter(id => ph[id]), tS = new Set(used.map(src)), tR = new Set(used.filter(id => !ph[id].box).map(room)), tP = new Set(used.map(id => SW.space(D, id))), out = [];
+    for(const id of [].concat(C.cover || [], Object.keys(ph))){ const p = ph[id]; if(out.length >= n) break; if(!p || p.box || tS.has(src(id)) || tR.has(room(id)) || tP.has(SW.space(D, id))) continue;
+      tS.add(src(id)); tR.add(room(id)); tP.add(SW.space(D, id)); out.push(id); }
+    const outdoors = id => /pool|yard|patio|deck|terrace|balcony|pergola|garden|barn|acre|outdoor|gazebo/i.test(id + ' ' + ((ph[id] || {}).tags || ''));
+    return out.filter(id => !outdoors(id)).concat(out.filter(outdoors)); };
+  FO.frontWide = (D, o, hero) => { const L = D.listing, K = (D.sw || {}).front || {}, F = ((D.companion || {}).flyer || {}).front || {}, intro = o.intro || K.summary || F.intro || [], BT = 690, W = 621 - FO.FG, rooms = FO.coverRooms(D, hero, 3); if(rooms.length < 2) return '';
+    // the house: the shortest frame whose crop shows it whole, 30 pt of sky over the roof, the cut 10 pt clear of its foot
+    let CL = 0;
+    for(let c = 200; c <= 464 && !CL; c += 2){ const l = DG.y(-9, c), H = l(FO.FG) + 9; if(!SW.fits(D, hero, W, H)) continue; const r = FO.houseAt(D, hero, FO.FG, -9, W, H); if(!r) return '';
+      if(l(Math.min(621, r.x1)) >= r.y1 + 10 && l(Math.max(FO.FG, r.x0)) >= r.y1 + 10 && r.y0 >= 30) CL = c; }
+    if(!CL) return '';
+    // a kit whose accent is its main color would lose the stripe and the squares' words on the field: they take the readable accent
+    const ln = DG.y(-9, CL), k = DG.colors(D), ac = DG.contrast(k.accent, k.main) < 1.6 ? 'var(--dg-accent)' : '';
+    let h = DG.cut(D, hero, FO.FG, -9, W, ln(FO.FG) + 9, 'front.house', 'foot', ln(FO.FG), ln(621), {stripe: 'st-front'}) + DG.stripe(-9, CL, 621, ln(621), 7, 'st-front', ac || undefined);
+    // the street: the largest size that leaves the rooms 84 pt at their low end over their names and the write-up
+    const fam = f => `font-family:Barlow;font-weight:700;letter-spacing:-.5pt;font-size:${f}pt`, wl = 3, wlh = 16, RB = BT - 14 - wl*wlh - 12 - 20, top0 = ln(X0) + 26, g = 8, n = rooms.length, rw = (CW - (n - 1)*g)/n;
+    // (the checks read a photo's whole box, so a room that stands under a line of the street keeps its box clear of that line's letters)
+    // every two-line break is tried at its own largest size; the break that sets largest with a full first line wins
+    let S = null, lh, ty, Y2; const wd = l => FXS.width(l, fam(S.f)), parts = String(L.address || '').toUpperCase().split(/\s+/).filter(Boolean);
+    const place = T => { let y = top0, y2 = 0; const l2 = +(T.f*0.94).toFixed(2), w = l => FXS.width(l, fam(T.f));
+      T.ls.forEach((l, i) => { const need = ln(X0 + w(l)) + 14 - (y + i*l2); if(need > 0) y += need; });
+      for(let j = 0; j < n; j++){ const x = X0 + j*(rw + g); T.ls.forEach((l, i) => { if(X0 + w(l) > x - 6) y2 = Math.max(y2, y + (i + 1)*l2 + T.f*0.13 + 6 + DG.S*(x + rw - X0)); }); }
+      return {ty: y, Y2: y2, lh: l2, w1: w(T.ls[0])}; };
+    for(let i = 1; i <= Math.max(1, parts.length - 1); i++){ const ls = parts.length > 1 ? [parts.slice(0, i).join(' '), parts.slice(i).join(' ')] : parts;
+      for(let f = 112; f >= 30; f -= 0.5){ const T = {ls, f}; if(ls.some(l => FXS.width(l, fam(f)) > CW - 4)) continue; const q = place(T); if(q.Y2 > RB - 84) continue;
+        const sc = f*Math.min(1, q.w1/(CW*0.9)); if(!S || sc > S.sc) S = {ls, f, sc, q}; break; } }
+    if(!S) return '';
+    ({ty, Y2, lh} = S.q);
+    h += DG.two(S.ls, X0 - 2, ty, CW + 4, S.f, lh, 'address');
+    // the neighborhood right-aligned under the stripe, where the cut has climbed clear of the street (the approved cover's place); the town
+    // in the same caps beside the last line, where that line stops short of the margin
+    const hood = FXS.hood(L).toUpperCase(), town = FXS.placeLine(L).replace(/\s+\d{5}(-\d{4})?$/, '').toUpperCase(), pc = 'font-family:Barlow;font-weight:600;letter-spacing:3pt', t1 = hood || town;
+    const hf = FXS.fitSize(t1, pc, 300, 12, 9), pw = t => FXS.width(t, `${pc};font-size:${hf}pt`) + 6, last = S.ls.length - 1, free = X1 - (X0 + wd(S.ls[last])) - 24;
+    if(t1) h += `<div class="dg-place" style="left:${X1 - pw(t1)}pt;top:${Math.min(ty + S.f*0.13 - 10 - hf*1.3, Math.max(ln(X1 - pw(t1)) + 22, ln(FO.FG) + 12))}pt;width:${pw(t1)}pt;height:${hf*1.3}pt;font-size:${hf}pt;line-height:${hf*1.3}pt;letter-spacing:3pt;text-align:right" data-slot="front.place" data-lines="1">${esc(t1)}</div>`;
+    const tyT = ty + last*lh + lh*0.5 - hf*0.65;   // centered on the last line's capitals; left out where the rooms' line would come within 8 pt of it
+    if(hood && town && pw(town) <= free && DG.y(X0, Y2)(X1 - pw(town)) >= tyT + hf*1.3 + 8){
+      h += `<div class="dg-place" style="left:${X1 - pw(town)}pt;top:${tyT.toFixed(2)}pt;width:${pw(town)}pt;height:${hf*1.3}pt;font-size:${hf}pt;line-height:${hf*1.3}pt;letter-spacing:3pt;text-align:right;color:var(--dg-soft)" data-slot="front.town" data-lines="1">${esc(town)}</div>`; }
+    // the rooms: one row margin to margin, their heads on the second line, straight feet, their names under them
+    const rl = DG.y(X0, Y2);
+    rooms.forEach((id, i) => { const x = X0 + i*(rw + g), top = rl(x + rw);
+      h += DG.cut(D, id, x, top, rw, RB - top, 'front.room' + i, 'top', rl(x), rl(x + rw));
+      h += `<div class="dg-place" style="left:${x}pt;top:${RB + 8}pt;width:${rw}pt;height:12pt;font-size:8.6pt;line-height:12pt;letter-spacing:2.2pt" data-slot="front.room${i}.label" data-lines="1">${esc(FO.lead(D, id).split(/ and |, /)[0].toUpperCase())}</div>`; });
+    // the write-up across the measure, centered between the rooms' names and the bar
+    h += FO.full(`<div class="abs wu" data-slot="front.summary" data-lines="${wl}" data-try="${wl}" data-lh="${wlh}" ${FXS.sd(intro)} style="left:${X0}pt;top:${RB + 20 + (BT - RB - 20 - wl*wlh)/2}pt;width:${CW}pt;height:${wl*wlh}pt;font-size:11pt;line-height:${wlh}pt"></div>`);
+    h += `<div class="dg-bandbg" style="left:-9pt;top:${BT}pt;width:630pt;height:${801 - BT}pt"></div>`;
+    h += FO.factTiles(L, X0, BT + 18, CW, 766 - BT - 18 - 2, 'front.fact', 'var(--dg-main)', {lc: ac});
+    return h; };
+
   // Diagonal cover (11/16): the house fills the top of the cover, bleeding off three edges; its foot is cut on the set's rising line with the
   // accent stripe riding the cut. Under it, on the main color, the street as the two-tone headline in Barlow 700 caps at the largest size the
   // room allows (the last line in the accent), the neighborhood in accent caps tucked under the stripe where the cut climbs away from the
   // street; the kit's dark bar across the foot (P22's bar) carries the facts as the sign-in sheet's squares. No agent, no brokerage.
   FO.front = (D, o) => { o = o || {};
     const L = D.listing, K = (D.sw || {}).front || {}, F = ((D.companion || {}).flyer || {}).front || {};
-    const hero = FO.heroId(D, F.hero || K.hero || 'front'), CL = 468, ln = DG.y(-9, CL), BT = 690;
+    const hero = FO.heroId(D, F.hero || K.hero || 'front'), BT = 690; let CL = 468;
+    // a house too wide for the approved frame takes its own cover (owner 12/2/2026, wide-house book p26)
+    if(!SW.fits(D, hero, 621 - FO.FG, DG.y(-9, CL)(FO.FG) + 9)){ const wide = FO.frontWide(D, o, hero); if(wide) return wide; }
+    // a wide house (12/2/2026): the cut line climbs until the whole house fits above it; the street headline takes the room
+    { const fitAt = c => { const l = DG.y(-9, c); return SW.fits(D, hero, 621 - FO.FG, l(FO.FG) + 9); };   // the box as drawn: down to the cut's low end
+      if(!fitAt(CL)){ for(let c = 464; c >= 380; c -= 4) if(fitAt(c)){ CL = c; break; } } }
+    const ln = DG.y(-9, CL);
     let h = DG.cut(D, hero, FO.FG, -9, 621 - FO.FG, ln(FO.FG) + 9, 'front.house', 'foot', ln(FO.FG), ln(621), {stripe: 'st-front'}) + DG.stripe(-9, CL, 621, ln(621), 7, 'st-front');
     // the street: the room between the cut (at the text's left) and the bar
     const top0 = ln(X0) + 30, room = BT - 22 - top0, S = FO.streetLines(L.address, CW, room, 112, 3), lh = +(S.f*0.94).toFixed(2), bh = S.ls.length*lh;

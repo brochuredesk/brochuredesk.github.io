@@ -45,10 +45,17 @@ window.brochureReady = (async function(){
 
   if(front){
     // ---------- front ----------
-    const hx = 30, hy = 30, hh = big ? 214 : 208, R = W - 30, hw = AT.houseW(D, hero, hh, big ? 404 : 300, big ? 440 : 356), cx = hx + hw + 30, cw = R - cx;
+    const hx = 30, hy = 30, R = W - 30, txt = big ? PC.front11 : PC.front9, flh = big ? 16 : 15, tcls = big ? 'ptxt3' : 'ptxt2';
+    let hh = big ? 214 : 208, hw, nl, ty, tb;
+    const lay = () => { hw = AT.houseW(D, hero, hh, big ? 404 : 300, big ? 440 : 356); nl = AT.linesNeeded(tcls, txt, hw, flh); ty = hy + hh + 15; tb = ty + nl*flh + 1; };
+    lay();
+    // owner 11/30/2026 (design call #2): the interiors across the bottom never go thin (wider than 3.1:1; laid out for 2.8, as later fitting nudges the row). A long write-up under the
+    // photo pushes them down; the photo then gives up height (to 176 pt) so the row keeps its shape. Just Listed and Just Sold alike
+    if(big){ const n0 = Math.min(4, (PC.strip || []).length) || 4, sw0 = (R - hx - 12*(n0 - 1))/n0, minSh = Math.ceil(sw0/2.8), shOf = () => 402 - (Math.max(tb, hy - 5 + 276) + 13);
+      while(shOf() < minSh && hh > 176){ hh -= 2; lay(); } }
+    const cx = hx + hw + 30, cw = R - cx;
     h += kf(hx - 5, hy - 5, hw + 10, hh + 10);
     h += AT.photo(D, hero, `position:absolute;left:${hx}pt;top:${hy}pt;width:${hw}pt;height:${hh}pt`, 'front.hero', 'hero key');
-    const txt = big ? PC.front11 : PC.front9, flh = big ? 16 : 15, tcls = big ? 'ptxt3' : 'ptxt2', nl = AT.linesNeeded(tcls, txt, hw, flh), ty = hy + hh + 15, tb = ty + nl*flh + 1;
     const nrcBig = Math.max(276, tb - (hy - 5));   // 6x11: the column runs down to the last line of the write-up beside the photo
     const S = big ? 58 : 52, LH = S - 3;   // 6x11: type about 1.1x the 6x9, the photo about 1.35x
     let bottom;

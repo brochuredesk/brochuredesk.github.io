@@ -159,13 +159,36 @@ window.brochureReady = (async function(){
   if(side === 'front'){
     const FBOT = 752;   // no contact card or brokerage logo on a flyer front (owner 11/10/2026): the page runs down to the fine print
     const K = FL.front || {}, caps = (K.caps || []).slice(0, 3), stack = (K.stack || []).slice(0, 2), heroId = K.hero || 'hero';
+    // the room row never repeats the house photo over it (wide house book Q2, 12/2/2026: a repeated wide house is cut in a room-sized frame):
+    // that spot takes the listing's next room photo not already on the front
+    { const P = D.photos || {}, idOf = x => x && typeof x === 'object' ? x.id : x, used = new Set([heroId, ...stack.map(idOf), ...caps.map(idOf)]);
+      // the words already written for each photo elsewhere in the package (the fold-over's and the flyer back's captions), so the photo
+      // that takes the spot carries its own write-up, never the one written for the house photo it replaces (real orders, 12/3/2026)
+      const said = {}, walk = o => { if(Array.isArray(o)) return o.forEach(walk); if(!o || typeof o !== 'object') return;
+        if(typeof o.id === 'string' && o.text && !(o.id in said)) said[o.id] = o; Object.values(o).forEach(walk); };
+      walk(D.companion); walk(D.copy);
+      const ok = id => !used.has(id) && !P[id].house && !Array.isArray(P[id].box) && !/front|exterior|aerial|street|elevation/i.test(id + ' ' + (P[id].tags || '') + ' ' + (P[id].room || ''));
+      caps.forEach((c, i) => { if(c.id !== heroId) return;
+        const alt = Object.keys(P).find(id => ok(id) && said[id] && Array.isArray(said[id].text)) || Object.keys(P).find(id => ok(id) && said[id]) || Object.keys(P).find(ok);   // flyer-sized captions first
+        // its heading names the room in the photo that took the spot (never the house's old label over a bedroom), its second line the rest of the photo's own description
+        if(alt){ const w = said[alt] || {}, nm = String(w.name || P[alt].room || String(P[alt].tags || '').split(',')[0] || alt.replace(/[-_]?\d+$/, '').replace(/[-_]/g, ' ')).trim().replace(/\b\w/g, m => m.toUpperCase());
+          const rest = String(P[alt].tags || '').split(',').slice(1).join(',').trim(), tg = w.tag || w.size || (rest ? rest[0].toUpperCase() + rest.slice(1) : c.tag);
+          // a written caption as one string becomes sentences (the first kept, the rest optional, as the fitter expects)
+          const tx = Array.isArray(w.text) ? w.text : typeof w.text === 'string' ? (w.text.match(/[^.!?]+[.!?]+/g) || [w.text]).map(s => s.trim()) : null;
+          caps[i] = Object.assign({}, c, {id: alt, name: nm, tag: tg}, tx ? {text: tx} : {}); used.add(alt); } }); }
     const GAP = 12, CAPW = (CW - 2*GAP)/3, LW = 352, RX = X0 + LW + 10, RW = X0 + CW - RX;
     const capN = commonN(caps.map(c => c.text), CAPW, CAPSTYLE, [3, 4, 5]) || 3;
     let pick = null;
-    outer: for(const PH of [104, 100, 96, 92, 108, 88]) for(const N of [7, 8, 6, 9]){
-      const capTop = FBOT - capH(capN) - 6 - PH, wb = capTop - 14, HH = wb - N*14 - 120;
-      if(HH >= 232 && HH <= 360 && commonN([K.intro], LW, BODYSTYLE, [N])){ pick = {PH, N, capTop, wb, HH}; break outer; }
-    }
+    // no wide step (owner 12/2/2026, wide house round 2 p17/Q2): every house keeps the original layout with the bigger photos on top, and
+    // the room row never repeats the house photo (every listing). Of the original choices, the first that shows the whole house wins
+    // (exterior crops keep the whole house, owner 11/7); a house that fits none takes the first choice as before
+    const hp = (D.photos || {})[heroId] || {}, hm = hp.house || (Array.isArray(hp.box) ? {left: +hp.box[0], top: +hp.box[1], right: +hp.box[2], bottom: +hp.box[3]} : null);
+    const fitsW = hh => { if(!hm || !hp.w || !hp.h) return true; const k = Math.max(LW/hp.w, hh/hp.h); return (hm.right - hm.left)*hp.w*k <= LW*0.988 && hm.bottom*hp.h*k <= hh; };
+    for(const need of [true, false]){ if(pick) break;
+      outer: for(const PH of [104, 100, 96, 92, 108, 88]) for(const N of [7, 8, 6, 9]){
+        const capTop = FBOT - capH(capN) - 6 - PH, wb = capTop - 14, HH = wb - N*14 - 120;
+        if(HH >= 232 && HH <= 360 && (!need || fitsW(HH)) && commonN([K.intro], LW, BODYSTYLE, [N])){ pick = {PH, N, capTop, wb, HH}; break outer; }
+      } }
     if(!pick){ const PH = 96, N = 7, capTop = FBOT - capH(capN) - 6 - PH, wb = capTop - 14; pick = {PH, N, capTop, wb, HH: wb - N*14 - 120}; }
     const {PH, N, capTop, wb, HH} = pick, sh = (HH - 10)/2;
     let ph = SP.photo(D, heroId, X0, 36, LW, HH, 'front.hero');
@@ -219,13 +242,22 @@ window.brochureReady = (async function(){
       // the pale board: a photo, then the rooms floor by floor
       const PW = 262, RX = X0 + PW + 16, RW = X0 + CW - RX, pn = V.panel || {}, iw = PW - 24;
       h += `<div class="board" style="left:${X0}pt;top:${TOP}pt;width:${PW}pt;height:${HB}pt"></div>`;
-      const pitch = 17, lh = legendH(floors, pitch);
-      let best = null;
-      for(const n of [6, 5, 7, 4, 8]){ const pH = HB - 24 - lh - 14 - 6 - capH(n), a = iw/pH; if(pH >= 90 && a >= 0.95 && a <= 2.2 && commonN([pn.text], iw, CAPSTYLE, [n])){ const sc = Math.abs(a - 1.3); if(!best || sc < best.sc) best = {n, pH, sc}; } }
-      if(!best){ const n = 6; best = {n, pH: HB - 24 - lh - 14 - 6 - capH(n)}; }
-      h += SP.photo(D, pn.id, X0 + 12, TOP + 12, iw, best.pH, 'back.panel');
-      h += cap(pn, 'back.panel', X0 + 12, TOP + 12 + best.pH + 6, iw, best.n, 'panel');
-      h += legend(floors, X0 + 12, TOP + HB - 12 - lh, iw, pitch, 'back');
+      // owner 11/30/2026 (design call #2): the board's photo never goes thin. A long room list closes its rows up (17 pt, then 15, then
+      // 13.5) and the caption gives up lines (to 3); when the photo still can't keep a real shape, the board holds the rooms alone
+      let pitch = 17, lh = legendH(floors, pitch), best = null;
+      const tryPhoto = ns => { for(const n of ns){ const pH = HB - 24 - lh - 14 - 6 - capH(n), a = iw/pH; if(pH >= 90 && a >= 0.95 && a <= 2.2 && commonN([pn.text], iw, CAPSTYLE, [n])){ const sc = Math.abs(a - 1.3); if(!best || sc < best.sc) best = {n, pH, sc}; } } };
+      tryPhoto([6, 5, 7, 4, 8]);
+      if(!best && HB - 24 - lh - 14 - 6 - capH(6) >= 0.9*iw/2.2){ const n = 6; best = {n, pH: HB - 24 - lh - 14 - 6 - capH(n)}; }   // (as drawn before, where the photo still keeps its shape)
+      for(const p2 of [15, 13.5]){ if(best) break; pitch = p2; lh = legendH(floors, pitch); tryPhoto([6, 5, 4, 3]); }
+      if(best){
+        h += SP.photo(D, pn.id, X0 + 12, TOP + 12, iw, best.pH, 'back.panel');
+        h += cap(pn, 'back.panel', X0 + 12, TOP + 12 + best.pH + 6, iw, best.n, 'panel');
+        h += legend(floors, X0 + 12, TOP + HB - 12 - lh, iw, pitch, 'back');
+      } else {
+        for(pitch = 17; pitch < 26 && legendH(floors, pitch + .5) <= HB - 24; pitch += .5);
+        lh = legendH(floors, pitch);
+        h += legend(floors, X0 + 12, TOP + (HB - lh)/2, iw, pitch, 'back');
+      }
       // two captioned photos and the Around row
       const ps = (V.photos || []).slice(0, 2), region = stripY - 14 - TOP, each = (region - 14)/2;
       let pb = null;

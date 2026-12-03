@@ -48,19 +48,24 @@ window.brochureReady = (async function(){
   h += `<div class="rule" style="left:${X}pt;top:${162 + dy}pt;width:${W}pt"></div>`;
 
   // the four windows: the whole house big, three room views beside it
-  const gt = 172 + dy, gh = 300 - dy, hw = 352, rx = X + hw + 12, rw = X + W - rx, sh = (gh - 24)/3;
+  const gt = 172 + dy, hw = 352, rx = X + hw + 12, rw = X + W - rx, hid = C.hero || 'front';
+  // a wide house (12/2/2026): when the whole house doesn't fit the approved frame, the windows step shorter until it does and the
+  // write-up under the facts takes the freed room; the sample houses fit, so they draw as before
+  const gh0 = 300 - dy, gh = (() => { const p = (D.photos || {})[hid] || {}, m = p.house || (Array.isArray(p.box) ? {left: +p.box[0], right: +p.box[2]} : null);
+    if(!m || !p.w || !p.h) return gh0; const ok = s => (m.right - m.left)*p.w*Math.max(hw/p.w, s/p.h) <= hw*0.988;
+    if(ok(gh0)) return gh0; for(let s = Math.floor(gh0); s >= gh0*0.75; s--) if(ok(s)) return s; return gh0; })(), up = gh0 - gh, sh = (gh - 24)/3;
   const ids = (C.photos || []).slice(0, 3);
-  let g = SP.photo(D, C.hero || 'front', X, gt, hw, gh, 'oh.hero');
+  let g = SP.photo(D, hid, X, gt, hw, gh, 'oh.hero');
   ids.forEach((id, i) => { g += SP.photo(D, id, rx, gt + i*(sh + 12), rw, sh, 'oh.photo' + i); });
   h += `<div class="abs" data-gapcheck="oh.windows" style="left:0;top:0">${g}</div>`;
 
   // the address, city, the tag, the facts row
   const flood = SP.floodStated(L.description);
-  h += `<div class="abs addr" style="left:${X - 1}pt;top:482pt;width:${W}pt;height:38pt;font-size:32pt;line-height:38pt" data-slot="address" data-lines="1" data-fit="22">${esc(L.address)}</div>`;
-  h += `<div class="abs city" style="left:${X}pt;top:523pt;width:340pt;height:12pt" data-slot="place" data-lines="1">${esc(SP.placeZip(L).toUpperCase())}</div>`;
-  if(flood) h += `<div class="abs" style="left:${X + 240}pt;top:520pt;width:${W - 240}pt;height:17pt;text-align:right"><span class="tag" data-slot="front.tag" data-lines="1">Never flooded</span></div>`;
-  h += `<div class="abs facts" style="left:${X}pt;top:542pt;width:${W}pt">${SP.stats(L).map((t, i) => `<span data-slot="oh.fact${i}" data-lines="1">${esc(t)}</span>`).join('')}</div>`;
-  h += `<div class="abs ab" style="left:${X}pt;top:580pt;width:${W}pt;height:80pt" data-slot="oh.blurb" data-para="1" data-min="4" data-fillbox="1">${esc(C.text || '')}</div>`;
+  h += `<div class="abs addr" style="left:${X - 1}pt;top:${482 - up}pt;width:${W}pt;height:38pt;font-size:32pt;line-height:38pt" data-slot="address" data-lines="1" data-fit="22">${esc(L.address)}</div>`;
+  h += `<div class="abs city" style="left:${X}pt;top:${523 - up}pt;width:340pt;height:12pt" data-slot="place" data-lines="1">${esc(SP.placeZip(L).toUpperCase())}</div>`;
+  if(flood) h += `<div class="abs" style="left:${X + 240}pt;top:${520 - up}pt;width:${W - 240}pt;height:17pt;text-align:right"><span class="tag" data-slot="front.tag" data-lines="1">Never flooded</span></div>`;
+  h += `<div class="abs facts" style="left:${X}pt;top:${542 - up}pt;width:${W}pt">${SP.stats(L).map((t, i) => `<span data-slot="oh.fact${i}" data-lines="1">${esc(t)}</span>`).join('')}</div>`;
+  h += `<div class="abs ab" style="left:${X}pt;top:${580 - up + (up ? ((80 + up) % 18)/2 : 0)}pt;width:${W}pt;height:${up ? Math.floor((80 + up)/18)*18 : 80}pt${up ? ';font-size:12.3pt;line-height:18pt;text-align:justify' : ''}" data-slot="oh.blurb" data-para="1" data-min="4" data-fillbox="1"${up ? ` data-fill="${Math.floor((80 + up)/18)}" data-lines="${Math.floor((80 + up)/18)}"` : ''}>${esc(C.text || '')}</div>`;
 
   h += SP.card(D, [X, 670, W, 86], {layout: 'panel', fieldAccent: true});
   h += `<div class="abs" style="left:${X}pt;top:764pt;width:${W}pt;height:8pt;font-size:6pt;line-height:8pt;color:var(--muted);white-space:nowrap;overflow:hidden" data-slot="fineprint" data-lines="1" data-fine="1">${esc(PC.fineprint || 'Information deemed reliable but not guaranteed.')}</div>`;

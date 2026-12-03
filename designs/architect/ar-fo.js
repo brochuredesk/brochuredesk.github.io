@@ -240,7 +240,12 @@
     const A = FO.addr(L.address, X0 - 6, y, CW + 12, 78, 'address'); t += A.html; y = A.y + 10;
     t += `<div class="ar-rule" style="left:${X0}pt;top:${y}pt;width:${CW}pt"></div>`; y += 1 + 24;
     // the house: as wide as the page and tall enough for the whole house; a narrower frame centered when the house is tall
-    const SL = 4, SLH = 21, dimGap = 30, sumTop = FOOT - SL*SLH; let HH = sumTop - 22 - dimGap - y, HW = CW;
+    let SL = 4; const SLH = 21, dimGap = 30; let sumTop = FOOT - SL*SLH, HH = sumTop - 22 - dimGap - y, HW = CW;
+    // a wide house (owner 12/2/2026, wide-house book p8: "a lot more going on under the main front photo"): the house frame gets shorter
+    // and full width, the facts on their dimension line, then a row of three rooms inside their ticks, then the write-up to the foot
+    if(!SW.fits(D, hero, CW, HH)){ const W = FO.wideFront(D, hero, y, intro, FOOT); if(W) return W + t; }
+    // no three rooms to show: the house frame gets shorter and the write-up takes more lines
+    if(!SW.fits(D, hero, CW, HH)){ let n = SL; while(n < 9 && !SW.fits(D, hero, CW, FOOT - (n + 1)*SLH - 22 - dimGap - y)) n++; if(n < 9){ SL = n + 1; sumTop = FOOT - SL*SLH; HH = sumTop - 22 - dimGap - y; } }
     while(HW > 380 && !SW.fits(D, hero, HW, HH)) HW -= 10;
     HW = FO.tightW(D, hero, HW, HH, 380);
     const hx = X0 + (CW - HW)/2;
@@ -249,6 +254,33 @@
     t += FO.full(`<div class="abs wu" data-slot="front.summary" data-z0="${sumTop}" data-z1="${FOOT}" data-lines="${SL}" data-try="${SL},${SL - 1}" data-lh="${SLH}" ${FXS.sd(intro)} style="left:${X0}pt;top:${sumTop}pt;width:${CW}pt;height:${SL*SLH}pt;font-size:13pt;line-height:${SLH}pt;color:var(--ar-soft)"></div>`);
     return h + t;
   };
+  // the cover's rooms for a wide house: rooms (never the house) that the back does not show, rooms the inside does not show first, the
+  // widest living spaces first; one physical space once
+  FO.wideRooms = (D, hero, n, o) => { o = o || {}; const K = D.sw || {}, P = K.plan || {}, ph = D.photos || {}, A = D.agent || {};
+    const topId = (P.back || [])[0] || (P.backNoplan || [])[0], usedIn = new Set([].concat(P.left || [], P.right || [], [topId, (P.strip || [])[0]]));
+    const freeRow = (P.strip || []).slice(1).filter(id => ph[id] && !usedIn.has(id) && FXS.cardFor(D, id));
+    const rowIds = D.plan && (P.backNoplan || [])[0] ? [P.backNoplan[0]] : (P.backRowNoplan || (freeRow.length ? [freeRow[0]] : P.backRow) || ['bath2']);
+    const sp = x => SW.space(D, x), outside = [hero].concat(rowIds, D.plan ? [] : [topId]).filter(Boolean), inside = new Set([].concat(P.left || [], P.right || [], [(P.strip || [])[0]]));
+    const src = x => (ph[x] || {}).src || x, lcss = 'font-family:Instrument Sans;font-weight:600;font-size:8.6pt;letter-spacing:2pt', lblW = id => FXS.width(FO.lead(D, id).split(/ and |, /)[0].toUpperCase(), lcss);
+    const cand = [...new Set([].concat(P.strip || [], ((K.front || {}).row || []).map(r => r.photo), P.flyerStrip || [], P.left || [], P.right || [], P.flyerBack || []))]
+      .filter(id => id && ph[id] && id !== A.headshot && FXS.cardFor(D, id) && !FXS.isHouse(D, id) && !(FXS.OUTSIDE && FXS.OUTSIDE.test(id)) && lblW(id) <= (o.minW || 150) - 4
+        && !outside.some(q => q === id || src(q) === src(id) || sp(q) === sp(id)));
+    const ord = cand.map((id, i) => [inside.has(id) ? 0 : 1, FXS.archScore(D, id), -i, id]).sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2]).map(x => x[3]), out = [];
+    ord.forEach(id => { if(out.length < n && !out.some(x => sp(x) === sp(id) || src(x) === src(id))) out.push(id); });
+    return out; };
+  FO.wideFront = (D, hero, y, intro, FOOT) => { const L = D.listing, g = 18, ws0 = [0.31, 0.38, 0.31].map(k => Math.round((CW - 2*g)*k)), rooms = FO.wideRooms(D, hero, 3, {minW: ws0[0]}); if(rooms.length < 3) return null;
+    const SL = 3, SLH = 21, sumTop = FOOT - SL*SLH, dimGap = 26, LBL = 24;
+    let RH = 144, HH = sumTop - 18 - LBL - RH - 26 - dimGap - y;
+    while(RH > 112 && !SW.fits(D, hero, CW, HH)){ RH -= 4; HH += 4; }
+    if(!SW.fits(D, hero, CW, HH)) return null;
+    let h = FO.inset(D, hero, X0, y, CW, HH, 'front.house');
+    const fy = y + HH + dimGap; h += FO.dim(X0, fy, CW, FO.factLine(L, CW, 10), 'front.facts.0', {fs: 10, tr: 2.2});
+    // three rooms of unequal width, the widest in the middle, each inside its ticks with its name under it
+    const ry = fy + 26; ws0[1] = CW - 2*g - ws0[0] - ws0[2];
+    const order = [rooms[1], rooms[0], rooms[2]]; let x = X0;
+    order.forEach((id, i) => { h += FO.tileC(D, id, x, ry, ws0[i], RH, 'front.room' + i); x += ws0[i] + g; });
+    h += FO.full(`<div class="abs wu" data-slot="front.summary" data-z0="${sumTop}" data-z1="${FOOT}" data-lines="${SL}" data-try="${SL}" data-lh="${SLH}" ${FXS.sd(intro)} style="left:${X0}pt;top:${sumTop}pt;width:${CW}pt;height:${SL*SLH}pt;font-size:13pt;line-height:${SLH}pt;color:var(--ar-soft)"></div>`);
+    return h; };
   // FLYER FRONT (a different piece from the cover): the house first, tall, inside its ticks; under it the street in Baskerville regular and the
   // place stand on one drafting rule (the flyer's date-and-address line); the facts on a dimension line; two rooms of unequal width inside
   // their ticks; the write-up.

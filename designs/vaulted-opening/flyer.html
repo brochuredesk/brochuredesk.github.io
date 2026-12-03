@@ -369,19 +369,34 @@ window.brochureReady = (async function(){
       const rl = (BK0.roomList || []).filter(f => f.rows && f.rows.length);
       const LW = 178, RX = X + LW + 18, RWd = X + W - RX;
       let ys = 96, sec = '', yy = ys;
-      const RH = 16, HH = 20, FGAP = 12;
-      const totalRows = rl.reduce((n, f) => n + f.rows.length, 0), listH = rl.length*HH + totalRows*RH + (rl.length - 1)*FGAP;
-      rl.forEach((f, ci) => {
-        sec += `<div class="abs sect" style="left:${X}pt;top:${yy}pt;width:${LW}pt;height:12pt;border-bottom:1.1pt solid var(--signal);padding-bottom:3pt" data-slot="back.floor${ci}" data-lines="1">${esc(f.floor)}</div>`;
-        f.rows.forEach((r, ri) => { sec += `<div class="abs rr2" style="left:${X}pt;top:${yy + HH + ri*RH}pt;width:${LW}pt;height:${RH}pt"><span class="n" style="font-size:9.5pt" data-slot="back.floor${ci}.r${ri}.n" data-lines="1">${esc(r[0])}</span>${r[1] ? `<span class="d" data-slot="back.floor${ci}.r${ri}.d" data-lines="1">${esc(feetOnly(r[1]))}</span>` : ''}</div>`; });
-        yy += HH + f.rows.length*RH + FGAP; });
+      // owner 11/30/2026 (design call #2): the row of three photos never goes thin (wider than 3.1:1). A long room list first closes up;
+      // still too long, it runs in columns across the page (a floor may run on into the next column) and the wide photo beside it steps out
+      let RH = 16, HH = 20, FGAP = 12, wide = null;
+      const listHOf = fl => fl.length*HH + fl.reduce((n, f) => n + f.rows.length, 0)*RH + (fl.length - 1)*FGAP;
+      const minHr = Math.ceil((W - 28)/3/3.1), hrOf = ha => NB - (ys + ha + 14) - capH(3);
+      if(hrOf(Math.max(listHOf(rl), 236)) < minHr){ RH = 13.5; HH = 17; FGAP = 8; }
+      if(hrOf(Math.max(listHOf(rl), 236)) < minHr){
+        const flat = []; rl.forEach(f => f.rows.forEach(r => flat.push({floor: f.floor, r})));
+        const build = part => { const out = []; part.forEach(x => { const last = out[out.length - 1]; if(last && last.key === x.floor) last.rows.push(x.r); else out.push({key: x.floor, floor: x.floor, rows: [x.r]}); }); return out; };
+        for(const k of [2, 3]){ const per = Math.ceil(flat.length/k), cs = [];
+          for(let i = 0; i < k; i++){ const c = build(flat.slice(i*per, (i + 1)*per)); if(cs.length && c.length && c[0].key === cs[cs.length - 1].slice(-1)[0].key) c[0].floor = c[0].key + ' (continued)'; if(c.length) cs.push(c); }
+          wide = cs; if(hrOf(Math.max(...cs.map(listHOf))) >= minHr) break; }
+      }
+      const totalRows = rl.reduce((n, f) => n + f.rows.length, 0), listH = wide ? Math.max(...wide.map(listHOf)) : listHOf(rl);
+      const listCols = wide || [rl], lcw = wide ? (W - (wide.length - 1)*18)/wide.length : LW;
+      let fi0 = 0;
+      listCols.forEach((col, k) => { const lx = X + k*(lcw + 18); yy = ys;
+        col.forEach(f => { const ci = fi0++;
+        sec += `<div class="abs sect" style="left:${lx}pt;top:${yy}pt;width:${lcw}pt;height:12pt;border-bottom:1.1pt solid var(--signal);padding-bottom:3pt" data-slot="back.floor${ci}" data-lines="1">${esc(f.floor)}</div>`;
+        f.rows.forEach((r, ri) => { sec += `<div class="abs rr2" style="left:${lx}pt;top:${yy + HH + ri*RH}pt;width:${lcw}pt;height:${RH}pt"><span class="n" style="font-size:9.5pt" data-slot="back.floor${ci}.r${ri}.n" data-lines="1">${esc(r[0])}</span>${r[1] ? `<span class="d" data-slot="back.floor${ci}.r${ri}.d" data-lines="1">${esc(feetOnly(r[1]))}</span>` : ''}</div>`; });
+        yy += HH + f.rows.length*RH + FGAP; }); });
       h += sec;
-      const HA = Math.max(listH, 236);
-      const feat = pick(BK.features, 1, folIds), rw = pick(BK.row, 3, folIds), rw3 = (W - 2*14)/3;
+      const HA = wide ? listH : Math.max(listH, 236);
+      const feat = wide ? [] : pick(BK.features, 1, folIds), rw = pick(BK.row, 3, folIds), rw3 = (W - 2*14)/3;
       // (captions: their written sentences from the first, then the photo's own true extra lines; rows match, nothing written dropped)
       const rkR = f => (f.exact ? 2 : 0) + (f.ok ? 1 : 0) + (f.min || 0);
-      let fr1 = null; for(const nn of [5, 4, 6, 3]){ const g1 = FX.fillRowPrefix(feat.map(poolPlus), {w: RWd, fs: 9, lh: 12.5, wt: 400}, nn); if(!fr1 || rkR(g1) > rkR(fr1)) fr1 = g1; if(g1.ok) break; }
-      const fn = fr1.n, fch = 6 + 14 + 1.5 + fn*12.5;
+      let fr1 = wide ? {n: 0, ok: true} : null; if(!wide) for(const nn of [5, 4, 6, 3]){ const g1 = FX.fillRowPrefix(feat.map(poolPlus), {w: RWd, fs: 9, lh: 12.5, wt: 400}, nn); if(!fr1 || rkR(g1) > rkR(fr1)) fr1 = g1; if(g1.ok) break; }
+      const fn = fr1.n, fch = wide ? 0 : 6 + 14 + 1.5 + fn*12.5;
       let rr1 = null; for(const nn of [5, 4, 6, 3]){ const g1 = FX.fillRowPrefix(rw.map(id => poolPlus(id, rw)), {w: rw3, fs: 8.5, lh: DB, wt: 400}, nn); if(!rr1 || rkR(g1) > rkR(rr1)) rr1 = g1; if(g1.ok) break; }
       const rn = rr1.n; fitlog.push(['feat', fn, fr1.ok, 'row', rn, rr1.ok]);
       const rch = capH(rn), gap2 = 14;

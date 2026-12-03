@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="four-windows.css">
 <script src="../engine/planink.js"></script>
 <script src="four-windows.js"></script>
+<script src="../engine/photofill.js"></script>
 <!--
   BrochureDesk · The Four Windows · 11 x 17 fold-over
   11 x 17 sheet folded once across the middle: four landscape 11 x 8.5 panels (792 x 612 pt), 0.125 in (9 pt) bleed.
@@ -116,7 +117,11 @@ window.brochureReady = (async function(){
     return h;
   }
 
-  const panels = {front: cover(), back: back(), top: top(), bottom: bottom()};
+  // never a photo twice (owner 11/30/2026): the inside spread draws before the back, so a photo the listing is short of stays inside
+  // and a later box becomes a room write-up, the plan or the room sizes (templates/_shared/photofill.js); with enough photos nothing changes
+  PF.install(FW, {mode: 'before', look: {bg: '#8fd3b8', ink: '#182d2d', sub: '#182d2d', rule: '#182d2d', headWeight: 800, kickWeight: 700, pad: 12, alt: {bg: 'transparent', ink: '#ffffff', sub: '#8fd3b8', rule: '#8fd3b8', border: '2.5pt solid #8fd3b8', pad: 10}}}); PF.start(FW);
+  const panels = {}; panels.front = cover(); panels.top = top(); panels.bottom = bottom(); panels.back = back();
+  for(const k in panels) panels[k] = PF.resolve(FW, D, panels[k], k);
   const panel = (cls, h) => `<div class="panel ${cls||''}">${h}</div>`;
   let html = '';
   if(mode === 'print'){
@@ -131,7 +136,8 @@ window.brochureReady = (async function(){
   ContactCard.fit(document);
   document.body.dataset.version = `${Math.max(1, Math.min(4, Math.round(+L.stories || 1)))}-story-${hasPlan ? 'plan' : 'noplan'}`;
   if(window.PlanInk) PlanInk.applyAll(D, true);   // owner 11/10/2026 (p2): the listing plan's background is clear
-  window.brochureCheck = () => FW.check(D, issues);
+  await document.fonts.ready; PF.fit(document);   // after every other fitting pass, so the fills keep their own sizes
+  window.brochureCheck = () => FW.check(D, issues).concat(PF.check(document));
 })();
 </script>
 </body>

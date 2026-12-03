@@ -19,8 +19,9 @@
   .pill{position:absolute;border:1.4pt solid var(--main-on-paper);border-radius:99pt;display:flex;align-items:center;justify-content:center;font:500 12pt/14pt Lexend;white-space:nowrap;overflow:hidden}
   .hl{font:600 60pt/66pt Lexend;letter-spacing:-2pt;text-align:center;white-space:nowrap;overflow:hidden;color:var(--main-on-paper)}
   .photo.round{border-radius:12pt}
-  .addr{font:600 17pt/21pt Lexend}
-  .place{font:400 9.5pt/12pt Lexend;white-space:nowrap;overflow:hidden}
+  .addr{font:600 22pt/25pt Lexend}
+  .wu{font:400 10.5pt/16pt Lexend;color:var(--ink);text-align:justify}
+  .place{font:400 12.5pt/15pt Lexend;white-space:nowrap;overflow:hidden}
   .date{font:600 22pt/27pt Lexend;text-align:right;white-space:nowrap;overflow:hidden;color:var(--main-on-paper)}
   .wd{font:600 9.5pt/12pt Lexend;letter-spacing:2.4pt;text-transform:uppercase;text-align:right;white-space:nowrap;overflow:hidden}
   .time{font:500 18pt/23pt Lexend;text-align:right;white-space:nowrap;overflow:hidden}
@@ -52,21 +53,30 @@ OHL.start(['600 10pt Lexend', '500 10pt Lexend', '400 10pt Lexend'], D => {
   const evLines = [[E.refreshments, 'oh.refreshments', 'evb b'], [E.note, 'oh.note', 'evb']];
   const evOpt = {bg:'#fff', line:'var(--main-on-paper)', lineW:.8, radius:12, scale:((D.openHouse||{}).box||{}).w, padX:14, padY:9};
   const evH0 = (b => b ? b + 10 : 0)(Ivory.eventBox(evLines, X + 16, 0, W - 32, 16, 3, evOpt).h);
-  const fy = 176, fh = 700 - 14 - (84 + evH0) - 12 - fy;
+  // the address and the city and state larger (owner 12/2/2026, wide house round 2 p5): the address box grows to hold them when the
+  // address takes two lines; its left block and the date block each centered top to bottom in it
+  const AW = 300, an = Ivory.linesNeeded('addr', L.address, AW, 25), blockH = an*25 + 3 + 15, BASE = Math.max(84, blockH + 28);
+  const fy = 176, fh0 = 700 - 14 - (BASE + evH0) - 12 - fy, fh1 = OHL.wideH(D, hero, W - 24, fh0 - 24, (fh0 - 24)*0.75) + 24, fh = fh1 < fh0 ? Math.min(fh1, fh0 - (3*16 + 14)) : fh1, xh = fh0 - fh;   // wide: at least three write-up lines' room (a shorter frame only trims sky and lawn off a wide house)   // a wide house (12/2/2026): the house frame steps shorter, the address box takes the room
   h += `<div class="rbox" style="left:${X}pt;top:${fy}pt;width:${W}pt;height:${fh}pt"></div>`;
   const fr = OHL.fitHero(D, hero, W - 24, fh - 24);
   h += OHL.photo(D, hero, `left:${X + 12 + (W - 24 - fr.w)/2}pt;top:${fy + 12}pt;width:${fr.w}pt;height:${fr.h}pt`, 'round');
   // address and date
-  const by = fy + fh + 12, bh = 84 + evH0;
+  const by = fy + fh + 12, bh = BASE + evH0 + xh;
+  // a wide house (owner 12/2/2026, wide house book p10: "add a write-up about the house in that box"): the address and date sit at the
+  // top of the taller box and a write-up about the house fills the rest; a short step (under two lines' room) just centers as before
+  const WLH = 16, wuN = Math.floor((xh - 14) / WLH), wu = wuN >= 2 ? OHL.writeup(D, 'wu', W - 40, WLH, wuN) : null;
+  const byc = wu && wu.text ? by : by + xh/2;
   h += `<div class="rbox" style="left:${X}pt;top:${by}pt;width:${W}pt;height:${bh}pt"></div>`;
-  const an = Ivory.linesNeeded('addr', L.address, 270, 21);
-  h += `<div class="abs addr" style="left:${X+20}pt;top:${by+14}pt;width:270pt;height:${an*21+4}pt;margin-top:8pt" data-slot="address" data-lines="${an}">${esc(L.address)}</div>`;
-  h += `<div class="abs place" style="left:${X+20}pt;top:${by+18+an*21}pt;width:270pt;height:12pt" data-slot="place" data-lines="1">${esc(OHL.place(L))}</div>`;
+  const at = byc + (BASE - blockH)/2, ds = (BASE - 64)/2 - 12;
+  h += `<div class="abs addr" style="left:${X+20}pt;top:${at}pt;width:${AW}pt;height:${an*25+2}pt" data-slot="address" data-lines="${an}">${esc(L.address)}</div>`;
+  h += `<div class="abs place" style="left:${X+20}pt;top:${at + an*25 + 3}pt;width:${AW}pt;height:15pt" data-slot="place" data-lines="1">${esc(OHL.place(L))}</div>`;
   // weekday as a small label, the month and day large, then the time
-  if(E.weekday) h += `<div class="abs wd" style="left:${X+290}pt;top:${by+12}pt;width:${W-310}pt;height:12pt" data-slot="oh.weekday" data-lines="1">${esc(E.weekday)}</div>`;
-  h += `<div class="abs date" style="left:${X+290}pt;top:${by+25}pt;width:${W-310}pt;height:27pt" data-fit="22,18" data-slot="oh.date" data-lines="1">${esc(E.weekday ? E.monthDay : E.long)}</div>`;
-  if(E.time) h += `<div class="abs time" style="left:${X+290}pt;top:${by+53}pt;width:${W-310}pt;height:23pt" data-slot="oh.time" data-lines="1">${esc(E.time)}</div>`;
-  h += Ivory.eventBox(evLines, X + 16, by + 82, W - 32, 16, 3, evOpt).html;
+  if(E.weekday) h += `<div class="abs wd" style="left:${X+330}pt;top:${byc+12+ds}pt;width:${W-350}pt;height:12pt" data-slot="oh.weekday" data-lines="1">${esc(E.weekday)}</div>`;
+  h += `<div class="abs date" style="left:${X+330}pt;top:${byc+25+ds}pt;width:${W-350}pt;height:27pt" data-fit="22,18" data-slot="oh.date" data-lines="1">${esc(E.weekday ? E.monthDay : E.long)}</div>`;
+  if(E.time) h += `<div class="abs time" style="left:${X+330}pt;top:${byc+53+ds}pt;width:${W-350}pt;height:23pt" data-slot="oh.time" data-lines="1">${esc(E.time)}</div>`;
+  h += Ivory.eventBox(evLines, X + 16, byc + BASE - 2, W - 32, 16, 3, evOpt).html;
+  if(wu && wu.text){ const wy = by + BASE + evH0 + (bh - BASE - evH0 - wuN*WLH - 12)/2;
+    h += `<div class="abs wu" style="left:${X+20}pt;top:${wy}pt;width:${W - 40}pt;height:${wuN*WLH}pt" data-slot="listing.body" data-para="1" data-lines="${wuN}" data-fill="${wuN}" data-fillbox="1">${esc(wu.text)}</div>`; }
   const cy = Math.max(by + bh + 14, 700);
   const issues = by + bh + 14 > 704 ? [{slot:'oh.note', kind:'overflow', detail:'the event box runs into the agent card'}] : [];
   h += OHL.contact(D, {x:X, y:Math.min(cy, 704), w:W, h:62, tone:'light', nameSize:17, phoneSize:13, lineSize:9.5, logoW:176, logoH:50});

@@ -329,7 +329,7 @@ window.brochureReady = (async function(){
       // each paragraph's sizes that set it with full lines (the best tracking per size), then the pair closest in size that reads best
       const lo = tall ? 10.5 : 9.5, hi = tall ? 13.01 : 11.76, mnMin = .75;
       const hero = document.querySelector('.ph.hero'), hp = hero && (D.photos || {})[hero.dataset.photo] || {}, heroBox = hp.box && hp.w ? hp.box : null, heroA = hp.w/hp.h;
-      const cands = cps.map(el => { const out = [];
+      const search = hi => { const cands = cps.map(el => { const out = [];
         for(let fs = lo; fs <= hi; fs += 0.125){ let bb = null;
           for(const ls of [0, .006, -.006, .012, -.012]){ setOne(el, +fs.toFixed(3), ls); const [n, last, mn, gp] = fracs(el); if(last < .8 || mn < mnMin || gp > .6) continue;
             const v = (last >= .9 ? 3 : 0) + last - Math.abs(ls)*20; if(!bb || v > bb.v) bb = {v, fs: +fs.toFixed(3), ls, last, n}; }
@@ -346,7 +346,12 @@ window.brochureReady = (async function(){
           if(F < heroA*(heroBox[2] - heroBox[0]) + .01 || F > heroA/(heroBox[3] - heroBox[1]) - .01) cut = 1; }
         const avg = fsz.reduce((p, q) => p + q, 0)/fsz.length;
         const sc = c.reduce((p, x) => p + x.v, 0) - spread*4 + (tall ? fill*12 : -Math.abs(avg - 10.5)) - cut*10;
-        if(!best || sc > best.sc) best = {sc, c, fill: +fill.toFixed(2)}; }
+        if(!best || sc > best.sc) best = {sc, c, fill: +fill.toFixed(2), cut, room: heroBox && !tall ? (() => { const q = hero.getBoundingClientRect(); return pt(q.height - q.width/(heroA*(heroBox[2] - heroBox[0]) + .012)); })() : 0}; }
+      return best; };
+      let best = search(hi);
+      // a wide house (12/2/2026): when the hero would still cut it by more than the lower band's few points can give, the cover's
+      // write-up may set larger (to 13 pt, the tall cover's top size), so the band grows from words, not from an empty strip
+      if(!tall && heroBox && best && best.room >= 30){ const b2 = search(13.01); if(b2 && b2.room < best.room) best = b2; }
       if(best) best.c.forEach((x, i) => setOne(cps[i], x.fs, x.ls)); else cps.forEach(el => setOne(el, tall ? 11.5 : 10.5, 0));
       cps.forEach(el => { el.style.textAlign = 'justify'; el.style.textAlignLast = 'left'; });
       // the tall column's few spare points open up the fact rows, so the column reads full top to bottom (no blank foot)

@@ -240,7 +240,7 @@
       xx += ww + gap; if(i < items.length - 1) t += `<div class="abs" style="left:${xx - gap/2}pt;top:${y + 4}pt;width:1.2pt;height:24pt;background:var(--an-accent);transform:skewX(-14deg)"></div>`; });
     return t; };
   // after the fill: the cover's write-up keeps its place (the room band was cut to clear it); nothing moves
-  FO.frontSnug = () => {};
+  FO.frontSnug = () => { if(FO.wideSlant) FO.wideSlant(); };   // (the wide flyer front's block takes its slant here)
 
   // ---------------- FLYER FRONT: a different piece from the cover ----------------
   // The house as large as it stands whole, its foot on the slant with the stripe; under it two columns: the place on its tag and the street
@@ -254,7 +254,8 @@
     const ad = String(L.address || ''), hood = FXS.hood(L), place = [hood, FXS.placeLine(L)].filter(Boolean).join('  ·  ');
     const items = FXS.statItems(L).map(q => FXS.statParts(q)).map(p => ({n: p.n, l: String(p.l).replace(/^Bedrooms?$/i, L.beds == 1 ? 'Bed' : 'Beds')})), rh = 31, RX = 388;
     let best = null;
-    for(let FH = 640; FH >= 470 && !best; FH -= 10){ if(!SW.fits(D, hero, FW, FH)) continue; const r = AN.maxCut(D, hero, FW, FH, 'bottom', 'top', 8); if(r < 70) continue;
+    for(let FH = 640; FH >= 400 && !best; FH -= 10){ if(FH === 460){ const wide = FO.flyerFrontWide(D, o); if(wide) return wide; }   // a house too wide for the approved frame takes its own composition (owner 12/2/2026)
+      if(!SW.fits(D, hero, FW, FH)) continue; const r = AN.maxCut(D, hero, FW, FH, 'bottom', 'top', 8); if(r < 70) continue;   // down to 400 for a wide house (12/2/2026)
       const v = Math.min(157, r), yB = -9 + FH, ang = Math.atan2(v, FW), cut = x => yB - v*(x + 9)/FW, c = Math.cos(ang);
       const as = FXS.fitSize(ad.toUpperCase(), COND, (X1 - X0 - 20)/c, 76, 40), ah = as*1.04, bandH = 9 + 12 + ah + 4 + 14;
       const wTop = cut(X0) + bandH + 18, n = Math.min(6, Math.floor((768 - wTop)/18)), sTop = cut(RX) + bandH + 16;
@@ -277,6 +278,77 @@
     const lh = 18, wy = wTop + Math.max(0, (768 - wTop - n*lh)/2), ww = RX - 26 - (X0 + 16);
     h += FO.bar(X0, wy, n*lh, 'front.summary') + FO.full(`<div class="abs wu" data-slot="front.summary" data-lines="${n}" data-try="${n},${n - 1}" data-lh="${lh}" ${FXS.sd(intro)} style="left:${X0 + 16}pt;top:${wy}pt;width:${ww}pt;height:${n*lh}pt;font-size:12pt;line-height:${lh}pt"></div>`);
     return h; };
+
+  // ---------------- FLYER FRONT, a wide house (owner 12/2/2026, wide-house book p25: "needs a full redesign") ----------------
+  // A long, low house cannot fill the approved wedge without losing its ends, so it takes its own page, built on the set's two parallel
+  // slants. The whole house runs trim to trim across the head as a panorama, its foot cut on the slant with the stripe. Everything on the
+  // field is ONE block laid on the slant (owner 12/2/2026: "show a version with the write-up set on a slant to match the design"): the
+  // street at poster scale, the place under it, then the write-up beside its accent bar and the facts stacked beside a rule, every line
+  // parallel to the cut. Then the second stripe, and the rooms fill the foot of the page edge to edge (the cover's foot), their heads on
+  // the slant, each room's name on a tag hanging from the stripe. No agent, no brokerage, no price.
+  // Three rooms for it: never the house, never a photo the back shows, never one image twice (the order page lists a photo under two ids).
+  FO.wideRooms = (D, hero, n) => { const P = (D.sw || {}).plan || {}, ph = D.photos || {}, src = id => (ph[id] || {}).src || id, sp = new Set(), out = [];
+    const taken = new Set([hero].concat(P.flyerBack || [], P.flyerRow4 || [], P.flyerTop || [], P.cover || []).filter(id => ph[id]).map(src));
+    for(const id of [].concat(P.flyerStrip || [], P.left || [], P.strip || [], P.right || [], P.backNoplan || [], Object.keys(ph))){ const p = ph[id]; if(out.length >= n) break;
+      if(!p || p.box || taken.has(src(id)) || sp.has(SW.space(D, id))) continue; taken.add(src(id)); sp.add(SW.space(D, id)); out.push(id); }
+    return out; };
+  FO.flyerFrontWide = (D, o) => { o = o || {};
+    const L = D.listing, K = (D.sw || {}).front || {}, F = ((D.companion || {}).flyer || {}).front || {}, intro = F.intro || K.summary || [], hero = F.hero || K.hero || 'front', FW = 630;
+    if(!((D.photos || {})[hero] || {}).box) return '';
+    const rooms = FO.wideRooms(D, hero, 3); if(rooms.length < 2) return '';
+    const ad = String(L.address || ''), hood = FXS.hood(L), place = [hood, FXS.placeLine(L)].filter(Boolean).join('  ·  ');
+    const items = FXS.statItems(L).map(q => FXS.statParts(q)).map(p => ({n: p.n, l: String(p.l).replace(/^Bedrooms?$/i, L.beds == 1 ? 'Bed' : 'Beds')}));
+    // the house: the shortest frame that shows it whole and still lets the foot take a 100 pt cut (the crop stays centered, so sky holds over the roof)
+    let G = null;
+    for(let FH = 300; FH <= 400; FH += 10){ if(!SW.fits(D, hero, FW, FH)) continue; const r = AN.maxCut(D, hero, FW, FH, 'bottom', null, 8); if(!G || r > G.r) G = {FH, r}; if(r >= 100) break; }
+    if(!G || G.r < 40) return '';
+    const FH = G.FH, v = Math.min(100, G.r), yB = -9 + FH, s = v/FW, ang = Math.atan2(v, FW), c = Math.cos(ang), sn = Math.sin(ang), cut = x => yB - s*(x + 9);
+    // the block's own frame: u runs along the slant from the left margin, w square to it; a row whose foot is at w may run to uR(w) (the right margin)
+    const Ox = X0, Oy = cut(X0) + 9 + 13, uR = w => (CW - w*sn)/c;
+    const as = FXS.fitSize(ad.toUpperCase(), COND, uR(80) - 4, 76, 40), ah = as*1.04, wP = ah + 3, st = 7;
+    // the write-up's lines: as many (7 at most) as leave the rooms a good height at the foot. T = from the block's head to the second stripe, square
+    // to the slant; a foot too tall for its photos (the tallest room stays under 276 pt, so a 1200 px photo still prints at 300 ppi) opens the
+    // leading first, then the air over the write-up and under it
+    const y2at = (T, x) => Oy - s*(x - Ox) + T/c, hL = T => 801 - (y2at(T, -9) + st), hR = T => 801 - (y2at(T, 621) + st - 2), T0 = n => wP + 14 + 19 + n*18.5 + 17;
+    let n = 7; while(n >= 4 && hL(T0(n)) < 132) n--; if(n < 4) return '';
+    const ex = Math.max(0, Math.min(hR(T0(n)) - 276, hL(T0(n)) - 132))*c, lh = 18.5 + Math.min(2, ex/n), rem = ex - n*(lh - 18.5), wR = wP + 14 + 19 + Math.min(5, rem/2), gB = 17 + Math.min(6, rem/2);
+    const fs = +(12 + (lh - 18.5)*0.35).toFixed(2), H = n*lh, Tt = wR + H, y2 = x => y2at(Tt + gB, x);
+    let h = AN.photo(D, hero, -9, -9, FW, FH, 'front.house', 'bottom', v.toFixed(2)) + AN.stripe(-9, yB, FW, v, 9);
+    // the block (turned to the cut's angle by FO.frontSnug once the write-up is filled, so its lines are measured level; registered as a ribbon for the checks)
+    let b = `<span class="abs" style="left:-2pt;top:0;width:${(uR(ah) + 2).toFixed(1)}pt;height:${ah.toFixed(2)}pt;font:700 ${as}pt/${ah.toFixed(2)}pt var(--an-cond);color:var(--an-on);white-space:nowrap;letter-spacing:.4pt" data-slot="address" data-lines="1">${esc(ad)}</span>`;
+    b += `<span class="abs" style="left:1pt;top:${wP.toFixed(2)}pt;width:${(uR(wP + 14) - 1).toFixed(1)}pt;height:14pt;font:600 10pt/14pt var(--an-font);letter-spacing:2.2pt;text-transform:uppercase;color:var(--an-accent);white-space:nowrap" data-slot="front.place" data-lines="1">${esc(place)}</span>`;
+    // the facts: big numerals, right-aligned, their words beside them, one row per fact down the write-up's height, against the right margin
+    const rh = H/items.length, nf = Math.min(36, Math.floor(rh*0.88*2)/2), lf = 9.5, fN = `font-family:'Asap Condensed';font-weight:700;font-size:${nf}pt`, fL = `font-family:Outfit;font-weight:600;font-size:${lf}pt;letter-spacing:1.8pt`;
+    const nw = Math.ceil(Math.max(...items.map(p => FXS.width(p.n, fN)))) + 2, lw = Math.ceil(Math.max(...items.map(p => FXS.width(p.l.toUpperCase(), fL)))) + 4, fw = nw + 9 + lw, uF = uR(Tt) - fw, uRule = uF - 17, ww = uRule - 19 - 16;
+    if(ww < 230) return '';
+    items.forEach((p, i) => { b += `<div class="abs" style="left:${uF.toFixed(2)}pt;top:${(wR + i*rh).toFixed(2)}pt;width:${fw + 2}pt;height:${rh.toFixed(2)}pt;white-space:nowrap;display:flex;align-items:baseline" data-slot="front.fact${i}" data-lines="1"><span class="fo-fn" style="font-size:${nf}pt;line-height:${rh.toFixed(2)}pt;min-width:${nw}pt;text-align:right;overflow:visible">${esc(p.n)}</span><span class="fo-fl" style="font-size:${lf}pt;margin-left:9pt;overflow:visible">${esc(p.l.toUpperCase())}</span></div>`; });
+    b += `<div class="abs" style="left:${uRule.toFixed(2)}pt;top:${(wR + 3).toFixed(2)}pt;width:1.4pt;height:${(H - 6).toFixed(2)}pt;background:var(--an-accent)"></div>`;
+    // the write-up beside its accent bar, the full height of the facts
+    b += `<div class="an-bar" style="left:0;top:${(wR + 3).toFixed(2)}pt;height:${(H - 6).toFixed(2)}pt"></div>` + FO.full(`<div class="abs wu" data-slot="front.summary" data-lines="${n}" data-try="${n},${n - 1}" data-lh="${lh.toFixed(2)}" ${FXS.sd(intro)} style="left:16pt;top:${wR.toFixed(2)}pt;width:${ww.toFixed(1)}pt;height:${H.toFixed(2)}pt;font-size:${fs}pt;line-height:${lh.toFixed(2)}pt"></div>`).replace('data-lfill="0.8"', 'data-lfill="0.84"');
+    h += `<div class="abs" data-ribbon="1" data-wslant="${(-ang*180/Math.PI).toFixed(3)}" data-wy="${wR.toFixed(2)}" style="left:${Ox}pt;top:${Oy.toFixed(2)}pt;width:${uR(0).toFixed(1)}pt;height:${Tt.toFixed(2)}pt;transform-origin:0 0">${b}</div>`;
+    // the second horizon: the rooms fill the foot edge to edge under the stripe (the dark band shows between them), each name on a tag hanging from the stripe
+    const g = 6, W = (FW - (rooms.length - 1)*g)/rooms.length, hh = 20;
+    h += `<div class="an-band" data-shape="top" data-sv="${v.toFixed(2)}" style="left:-9pt;top:${y2(621).toFixed(2)}pt;width:630pt;height:${(801 - y2(621)).toFixed(2)}pt"></div>`;
+    let t = ''; rooms.forEach((id, i) => { const x = -9 + i*(W + g), top = y2(x + W) + st - 2, xt = Math.max(X0, x + 16);
+      h += FO.slantTop(FXS.box(D, id, x, top, W, 801 - top, 'front.room' + i), s, W);
+      t += AN.rtag(FO.lead(D, id).split(/ and |, /)[0], xt, y2(xt - hh*sn) + st + hh*c, ang, hh, 'front.room' + i + '.label', {fs: 9}); });
+    return h + AN.stripe(-9, y2(-9), 630, v, st) + t; };
+  // after the fill: the wide flyer front's block is turned to the slant (only that block carries data-wslant; every other piece is untouched).
+  // Its write-up was picked and sized level, so here, still level, it is centered in its height, its bar set to its lines, and its lines are
+  // fixed and run out to the full measure, one block per line (the same word-gap limit as FO.gaps, measured before the turn: a turned line's
+  // boxes read wider than they are); a write-up whose gaps would open too far, or that breaks inside a word, is left as it was set.
+  FO.wideSlant = () => document.querySelectorAll('[data-wslant]').forEach(wp => { const el = wp.querySelector('[data-slot="front.summary"]'), bar = wp.querySelector('.an-bar');
+    if(el && el.textContent.trim()){ const H = +el.dataset.h0, eh = parseFloat(el.style.height) || H, top = +wp.dataset.wy + Math.max(0, (H - eh)/2);
+      el.style.top = top.toFixed(2) + 'pt'; if(bar){ bar.style.top = (top + 3).toFixed(2) + 'pt'; bar.style.height = Math.max(6, eh - 6).toFixed(2) + 'pt'; }
+      const was = el.style.textAlign, tn = el.firstChild, lines = []; let whole = el.childNodes.length === 1 && tn.nodeType === 3; el.style.textAlign = 'left';
+      if(whole){ const re = /\S+/g, tx = tn.textContent; let m; while((m = re.exec(tx))){ const r = document.createRange(); r.setStart(tn, m.index); r.setEnd(tn, m.index + m[0].length);
+          if([...r.getClientRects()].filter(q => q.width > .5).length !== 1){ whole = false; break; } const q = r.getBoundingClientRect(), l = lines.find(x => Math.abs(x.top - q.top) < q.height*0.5);
+          if(l){ l.w.push(m[0]); l.r = Math.max(l.r, q.right); } else lines.push({top: q.top, w: [m[0]], l: q.left, r: q.right}); } }
+      const box = el.getBoundingClientRect(), sp = parseFloat(getComputedStyle(el).fontSize)*0.28, last = lines[lines.length - 1], fits = l => l.w.length > 1 && (box.right - l.r)/(l.w.length - 1) + sp <= sp*3.2;
+      if(whole && lines.length >= 2 && lines.every(fits) && (last.r - last.l)/box.width >= 0.9) el.innerHTML = lines.map(l => `<span style="display:block;white-space:nowrap;text-align:justify;text-align-last:justify">${SW.esc(l.w.join(' '))} </span>`).join('');
+      else el.style.textAlign = was; }
+    else if(bar) bar.remove();
+    wp.style.transform = `rotate(${wp.dataset.wslant}deg)`; });
 
   // ---------------- INSIDE LEFT: the kitchen ----------------
   // The kitchen big, edge to edge across the top (stopping 0.25 in short of the fold), its foot cut on the spread's slant; the accent stripe

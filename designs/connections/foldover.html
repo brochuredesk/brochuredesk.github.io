@@ -157,6 +157,16 @@ window.brochureReady = (async function(){
   await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
   document.querySelectorAll('#street').forEach(st => { let fs = 44; while(st.scrollWidth > st.clientWidth + 1 && fs > 30){ fs -= 1; st.style.fontSize = fs + 'pt'; } });
   CN.fitTexts();
+  // a wide house (12/2/2026): when the cover's house frame would cut the house's sides, the write-up under it takes more lines (as
+  // many as it fills honestly) until the frame is short enough; the sample houses already fit, so their covers draw as before
+  { const F = K.front || {}, hb = document.querySelector('[data-slot-photo="front.hero"]'), para = document.querySelector('[data-slot="front.house"][data-fillto]');
+    const fits = () => CN.fits(D, F.hero, hb.clientWidth*.75, hb.clientHeight*.75);
+    if(hb && para && F.hero && para.style.height !== 'auto' && !fits()){
+      const T0 = +para.dataset.lines, f0 = para.dataset.fillto; let ok = false, best = 0;
+      for(let T = T0 + 1; T <= T0 + 6 && !ok; T++){ para.dataset.fillto = `${T}-${T}`; CN.fitTexts(); if(para.style.height === 'auto') break; best = T; ok = fits(); }
+      // a few points short at the most lines it fills: the lines open up a little (16 to at most 17.5 pt)
+      if(!ok && best) for(const lh of [16.5, 17, 17.5]){ para.dataset.fillto = `${best}-${best}`; para.dataset.lh = lh; para.style.lineHeight = lh + 'pt'; CN.fitTexts(); if(para.style.height !== 'auto' && fits()){ ok = true; break; } }
+      if(!ok){ para.dataset.fillto = f0; para.dataset.lh = 16; para.style.lineHeight = '16pt'; CN.fitTexts(); } } }
   CN.fitPairs();
   CN.fill();
   ContactCard.fit(document);

@@ -212,9 +212,27 @@
     if(l2){ const S2 = fitHL(l2, CW, 124, 28), y2 = capB + Math.max(12, S2*0.16); t += FO.hlLine(l2, X0 - S2*0.03, y2 - S2*FO.CAPT, S2, 'address.l1', true, CW + S2*0.08); capB = y2 + S2*CAPH; }
     const ry = capB + 15, sy = ry + 13;
     t += `<div class="po-heavy" style="left:${X0}pt;top:${ry}pt;width:${CW}pt"></div>` + FO.stats(D, X0, sy, CW, 22);
-    const HY = sy + 24 + 20 + 7, PW = CW - 14, HH = FOOT - 7 - HY, PX = X0 + 7;
+    const HY = sy + 24 + 20 + 7, PW = CW - 14, PX = X0 + 7; let HH = FOOT - 7 - HY;
+    // a wide house (wide house book Q1, 12/2/2026): when the whole house doesn't fit, FO.WIDE picks what fills the room a shorter frame
+    // frees: 'A' three named rooms under it (as on the flyer front), 'B' a short write-up with the accent bar, 'C' leave it (cut a little).
+    // The sample houses fit, so they draw as approved. The owner picked B (wide house round 2 Q1, 12/2/2026).
+    const opt = FO.WIDE || 'B';
+    let extra = '';
+    if(opt !== 'C' && !SW.fits(D, id, PW, HH)){ let s = HH; while(s > HH*0.55 && !SW.fits(D, id, PW, s)) s -= 4;
+      if(SW.fits(D, id, PW, s)){
+        const P = (D.sw || {}).plan || {}, F = ((D.companion || {}).flyer || {}).front || {}, intro = F.intro || K.summary || [];
+        const fitsAt = hh => SW.fits(D, id, PW, hh);
+        if(opt === 'A'){ const ph = D.photos || {}, srcOf = x => (ph[x] || {}).src || x, strip = [];
+          for(const x of (P.flyerStrip || P.strip || []).concat(Object.keys(ph))) if(strip.length < 3 && x !== id && ph[x] && !strip.some(y => srcOf(y) === srcOf(x)) && srcOf(x) !== srcOf(id) && !ph[x].house && !Array.isArray(ph[x].box) && !/front|exterior|aerial|street|plan/i.test(x + ' ' + (ph[x].tags || '') + ' ' + (ph[x].room || ''))) strip.push(x);
+          let SH = 0; for(const c of [170, 160, 150, 140, 130]) if(fitsAt(HH - c - 18)){ SH = c; break; }
+          if(strip.length === 3 && SH){ const gap = 12, sw_ = (CW - 2*gap)/3; HH = HH - SH - 18; const SY = HY + HH + 7 + 18;
+            strip.forEach((sid, i) => { extra += FO.tile(D, sid, X0 + i*(sw_ + gap), SY, sw_, SH - 18, 'front.strip' + i); }); } }
+        else if(opt === 'B'){ const lh = 19; let n = 0; for(const k of [6, 5, 4, 3]) if(fitsAt(FOOT - k*lh - 18 - 7 - HY)){ n = k; break; }
+          if(n){ const wy = FOOT - n*lh; HH = wy - 18 - 7 - HY;
+          extra += `<div class="po-bar" data-role="front-bar" style="left:${X0}pt;top:${wy + 3}pt;height:${n*lh - 6}pt"></div>`;
+          extra += FO.full(`<div class="abs po-pq" data-slot="front.summary" data-lines="${n}" data-try="${n}" data-lh="${lh}" data-fill="${n}" ${FXS.sd(intro)} style="left:${X0 + 14}pt;top:${wy}pt;width:${CW - 14}pt;height:${n*lh}pt;font-size:13pt;line-height:${lh}pt"></div>`); } } } }
     const h = FO.ofr(PX, HY, PW, HH) + zoomed(SW.heroHtml(D, id, PX, HY, PW, HH, 'front.house', []), D, id, PW, HH);
-    return h + t; };
+    return h + t + extra; };
   // THE FLYER FRONT: the house first, in P02's frame, across the top; under it the number and the street name locked up side by side
   // (number in the paper color, street stacked in the accent, one block as wide as the measure), the heavy rule, the four facts,
   // three rooms named, and the write-up with the accent bar. No agent, no brokerage.

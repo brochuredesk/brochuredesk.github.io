@@ -244,6 +244,8 @@
   FO.flyerFront = (D) => { const L = D.listing, K = (D.sw || {}).front || {}, F = ((D.companion || {}).flyer || {}).front || {}, intro = F.intro || K.summary || [];
     const hero = F.hero || K.hero || 'front', room = FO.flyerInterior(D), BY = 652;
     let HH = 474; while(HH < 520 && !SW.fits(D, hero, 630, HH)) HH += 4;
+    // a wide house (12/2/2026): a taller frame only cuts its sides more, so the frame steps shorter and what sits under it moves up
+    if(!SW.fits(D, hero, 630, HH)){ let s = 474; while(s > 380 && !SW.fits(D, hero, 630, s)) s -= 4; if(SW.fits(D, hero, 630, s)) HH = s; }
     let h = `<div class="abs" style="left:-9pt;top:-9pt;width:630pt;height:${HH}pt">${SW.photo(D, hero, 'position:absolute;inset:0', 'front.house')}</div>`;
     const MY = HH - 9 + 6, RX = room ? 368 : 621;
     if(room) h += FXS.box(D, room, RX, MY, 621 - RX, BY - MY, 'front.strip0');

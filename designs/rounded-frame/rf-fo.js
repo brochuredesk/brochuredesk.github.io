@@ -188,8 +188,11 @@
     // stacked as big numerals; then a tint cell with the write-up. No agent, no brokerage.
     const L = D.listing, K = (D.sw || {}).front || {}, F = ((D.companion || {}).flyer || {}).front || {};
     const hood = FXS.hood(L), hero = FO.heroId(D, F.hero || K.hero || 'front');
-    const HH = 452, HY = M; let h = RF.cell(M, HY, 564, HH) + SW.heroHtml(D, hero, M + 10, HY + 10, 544, HH - 20, 'front.house', []);
-    const y1 = HY + HH + G, CH = 192, AW = 368, FXW = 564 - AW - G;
+    let HH = 452, EX = 0; const HY = M;
+    // a wide house (12/2/2026): a taller frame only cuts its sides, so the house cell gets shorter and the address and facts cells take the room
+    if(!SW.fits(D, hero, 544, HH - 20)){ let s = HH; while(s > 360 && !SW.fits(D, hero, 544, s - 20)) s -= 4; if(SW.fits(D, hero, 544, s - 20)){ EX = HH - s; HH = s; } }
+    let h = RF.cell(M, HY, 564, HH) + SW.heroHtml(D, hero, M + 10, HY + 10, 544, HH - 20, 'front.house', []);
+    const y1 = HY + HH + G, CH = 192 + EX, AW = 368, FXW = 564 - AW - G;
     h += RF.cell(M, y1, AW, CH, {fill: 'main'});
     const ad = String(L.address || ''), m = /^(\d+[A-Za-z]?)\s+(.*)$/.exec(ad), num = m ? m[1] : '', street = m ? m[2] : ad, tw = AW - 40;
     const dfam = 'font-family:Lexend;font-weight:600;letter-spacing:-2pt', ns = num ? FXS.fitSize(num, dfam, tw, 84, 40) : 0, ss = FXS.fitSize(street, 'font-family:Lexend;font-weight:600;letter-spacing:-1pt', tw, 38, 20);

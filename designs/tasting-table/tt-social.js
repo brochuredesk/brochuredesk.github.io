@@ -235,13 +235,18 @@
     return null; };
   // the writer's lines (the house's story and what is nearby): sentences in order (the first always kept), every line 80%+ and the
   // last 90%+ of the measure, the measure narrowed a little or the type raised up to 12% to get there
-  const writeUp = (T, D, w, s0, maxN) => { T.wu = T.wu || {}; const key = [Math.round(w), s0, maxN].join('|'); if(key in T.wu) return T.wu[key];
-    const pool = SocialSet.sentences(D, Ivory.facts(D.listing)).slice(0, 7), near = /\bmiles?\b/i; let best = null;
-    for(let mask = 1; mask < (1 << pool.length); mask += 2){ const pk = pool.filter((_, i) => mask & (1 << i)); if(pk.length > 4) continue; const t = pk.join(' ');
-      for(const m of [1, .96, .92]) for(const s of [s0, r2(s0*1.06), r2(s0*1.12)]){ const r = T.rows(t, F.note(s), w*m, s*1.42); if(r.n > maxN || r.n < 2) continue;
-        if(r.last < .9*w*m || r.ws.slice(0, -1).some(x => x < .8*w*m)) continue;
-        const sc = r.n*100 + (near.test(t) ? 80 : 0) + m*20 - (s - s0)*2 + t.length*.1; if(!best || sc > best.sc) best = {t, n: r.n, s, w: w*m, sc, just: r.ws.slice(0, -1).every(x => x >= .88*w*m)}; } }
-    if(best){ best.h = best.n*best.s*1.42 + best.s*.15;
+  const writeUp = (T, D, w, s0, maxN, strict) => { s0 = Math.round(s0*4)/4; T.wu = T.wu || {}; T.wc = T.wc || {}; const key = [Math.round(w), s0, maxN, strict ? 1 : 0].join('|'); if(key in T.wu) return T.wu[key];
+    // every candidate for this measure and size is found once (any line count up to 8) and reused for each maxN (12/2: the wide and
+    // Google layouts ask for many line counts at many widths)
+    const ck = [Math.round(w), s0, strict ? 1 : 0].join('|');
+    if(!(ck in T.wc)){ const pool = SocialSet.sentences(D, Ivory.facts(D.listing)).slice(0, 7), near = /\bmiles?\b/i, cs = [];
+      for(let mask = 1; mask < (1 << pool.length); mask += 2){ const pk = pool.filter((_, i) => mask & (1 << i)); if(pk.length > 6) continue; const t = pk.join(' ');
+        for(const m of [1, .96, .92]) for(const s of [s0, r2(s0*1.06), r2(s0*1.12)]){ const r = T.rows(t, F.note(s), w*m, s*1.42); if(r.n > 8 || r.n < 2) continue;
+          if(r.last < .9*w*m || r.ws.slice(0, -1).some(x => x < (strict ? .82*w : .8*w*m))) continue;   // (strict: every line 80%+ of the full measure, the photo's width above it)
+          cs.push({t, n: r.n, s, w: w*m, k: pk.length, sc: r.n*100 + (near.test(t) ? 80 : 0) + m*20 - (s - s0)*2 + t.length*.1, just: r.ws.slice(0, -1).every(x => x >= .88*w*m)}); } }
+      T.wc[ck] = cs; }
+    let best = null; for(const c of T.wc[ck]){ if(c.n > maxN || c.k > (maxN > 4 ? 6 : 4)) continue; if(!best || c.sc > best.sc) best = c; }
+    if(best){ best = Object.assign({}, best); best.h = best.n*best.s*1.42 + best.s*.15;
       best.html = (x, y, W0) => txt('writeup', best.t, x + (W0 - best.w)/2, y, best.w, best.s, 1.42, F.note, SOFT, {n: best.n}); }
     return (T.wu[key] = best); };
 
@@ -295,11 +300,14 @@
   const tall = (D, L, W, H, shape) => {
     const T = kit(D, shape), {f, FE, FB, FS} = T, X = heroKit(D, f), Li = D.listing, sold = D.piece.moment === 'js', story = shape === 'story', BOT = story ? H - Math.max(94, r2(100*f)) : H;
     const sq = shape === 'square', m = r2((sq ? 11 : 13)*f), pad = r2(16*f), g = r2((sq ? 6.5 : 8)*f), pw = W - 2*m, cw = W - 2*pad, FL = factList(D), ov = r2((sq ? 26 : 34)*f), CR = capRow(T, 1), rw = r2(1.1*f);
-    const rowMin = story ? H - m - (BOT - 3*f) + CR.h + 3*f : 0;   // the room plates under their numbers: the numbers end above the last 250 px
+    const rowMin = story ? H - m - (BOT - 3*f) + CR.h + 3*f : 0, wOnly = !sold && (shape === 'post' || sq);   // the room plates under their numbers: the numbers end above the last 250 px
     const build = (k, o) => {
       const hd = (sq && blockRow(T, Li, cw, k)) || blockWide(T, Li, cw, k); if(!hd) return null;
-      const list = sold ? null : FL.slice(0, o.nf), body = sold ? sell(D, T, cw, k, {lines: o.nl, side: sq}) : o.c4 ? factRows(T, list, cw, Math.min(k, .8), 4) : (factRows(T, list, cw, k, 2) || factRows(T, list, cw, k, 1)); if(!body || (sold && body.n < Math.min(o.nl, 2))) return null;
-      const wu = !sold && o.wl ? writeUp(T, D, cw, r2(Math.max(FB, FB*1.05*k)), o.wl) : null; if(!sold && o.wl && (!wu || wu.n < Math.min(o.wl, 2))) return null;
+      // owner 12/2/2026 (Fable 9 sets book p99/p101): the Just Listed post and square carry a write-up about the house that fills the
+      // space the facts rows had (no facts block)
+      const wO = wOnly && !o.facts, wb = wO ? writeUp(T, D, cw, r2(Math.max(FB, FB*1.05*k)), o.wl, 1) : null; if(wO && (!wb || wb.n < Math.min(o.wl, 3))) return null;
+      const list = sold ? null : FL.slice(0, o.nf), body = sold ? sell(D, T, cw, k, {lines: o.nl, side: sq}) : wO ? {h: wb.h, n: wb.n, html: (x, y) => wb.html(x, y, cw)} : o.c4 ? factRows(T, list, cw, Math.min(k, .8), 4) : (factRows(T, list, cw, k, 2) || factRows(T, list, cw, k, 1)); if(!body || (sold && body.n < Math.min(o.nl, 2))) return null;
+      const wu = !sold && !wO && o.wl ? writeUp(T, D, cw, r2(Math.max(FB, FB*1.05*k)), o.wl) : null; if(!sold && !wO && o.wl && (!wu || wu.n < Math.min(o.wl, 2))) return null;
       const ag = agent(D, T, cw, k, 'row', 'any'); if(!ag) return null;
       const tp = r2(11*f*Math.min(k, 1.3)), lower = g*1.5 + body.h + (wu ? g*1.2 + wu.h : 0) + g*1.3 + rw + g*1.1 + ag.h;
       const fixed = story ? m + g*1.2 + hd.h + g*1.7 + lower + g*1.8 + m : tp + hd.h + g*1.4 + lower + m*.95;
@@ -307,7 +315,7 @@
     };
     const nfs = [5, 4, 2].filter(n => n <= FL.length); if(!nfs.length) nfs.push(FL.length);
     const opts = sold ? (story || shape === 'pin' ? [6, 5, 4, 3, 2, 1] : [4, 3, 2, 1]).map(nl => ({nl}))
-      : [].concat(...nfs.map(nf => (story || shape === 'pin' ? [4, 3, 2, 0] : sq ? [0] : [3, 2, 0]).map(wl => ({nf, wl})).concat(sq && nf === 4 ? [{nf: 4, wl: 0, c4: 1}] : [])));
+      : wOnly ? [8, 7, 6, 5, 4, 3, 2].map(wl => ({nf: 0, wl})) : [].concat(...nfs.map(nf => (story || shape === 'pin' ? [4, 3, 2, 0] : sq ? [0] : [3, 2, 0]).map(wl => ({nf, wl})).concat(sq && nf === 4 ? [{nf: 4, wl: 0, c4: 1}] : [])));
     const KMAX = {post: 1.6, pin: 1.7, story: 1.6}[shape] || 1.5, KMIN = .6, PMAX = Math.min(X.max(pw), X.nat(pw)*1.03);
     let pick = null;
     for(const o of opts){
@@ -316,7 +324,7 @@
       let k = KMIN; for(let t = KMAX; t >= KMIN; t -= .025){ const b = build(t, o); if(b && b.room >= need){ k = t; break; } }
       pick = {o, k}; break;
     }
-    pick = pick || {o: sold ? {nl: 1} : {nf: Math.min(2, FL.length), wl: 0}, k: KMIN};
+    pick = pick || {o: sold ? {nl: 1} : {nf: Math.min(2, FL.length), wl: 0, facts: 1}, k: KMIN};   // (a listing whose lines cannot fill a write-up, e.g. the square on a 4-story tall house: the facts rows; owner 12/3/2026 Q1: keep them there, never shrink the house photo below its minimum)
     const B = build(pick.k, pick.o) || build(KMIN, pick.o);
     let h = CSS, y;
     const lowerAt = (y0, e) => { let yy = y0 + g*1.5 + e, s = '';
@@ -351,7 +359,8 @@
   const land = (D, L, W, H, shape) => {
     const T = kit(D, shape), {f, FE, FB, FS} = T, X = heroKit(D, f), Li = D.listing, sold = D.piece.moment === 'js', wide = shape === 'wide';
     const m = r2(Math.min(13*f, H*.045)), pad = r2(Math.min(16*f, W*.035)), g = r2(Math.min(8*f, H*.026)), gC = r2(Math.min(14*f, W*.03)), FL = factList(D), lm = r2(FB*2.05);
-    const lmW = r2(W*(wide ? .27 : .23));
+    const lmW = r2(W*(wide ? .27 : .23)), wOnlyL = !sold;
+    const wStrip = (u, w, s0, mx) => ({h: u.h, n: u.n, len: u.t.length, html: (x, y) => u.html(x, y, w), re: w2 => { const v = writeUp(T, D, w2, s0, mx, 1); return v && wStrip(v, w2, s0, mx); }});
     const KS = [1.6, 1.4, 1.25, 1.1, 1, .9, .8, .7, .6], hsWant = OHL.cardMode(D) === 'headshot' && !!(D.agent || {}).headshot;
     let pick = null; const take = c => { if(!pick || c.sc > pick.sc) pick = c; };
     // the narrowest the agent sets (the rows or the note may run wider than the house, up to the agent's column)
@@ -365,9 +374,11 @@
         let strip = null, ph = 0;
         for(const ks of KS){ const room = H - 2*m - g*1.3 - pMin; let b = null;
           if(sold){ b = sell(D, T, sw, ks, {room, max: 4}) || sell(D, T, sw, ks, {room, side: 1, max: 4}); if(b && b.h > room) b = null; }
+          else if(wOnlyL){ const s0 = r2(Math.max(T.FB, T.FB*1.05*ks));   // owner 12/2/2026 (p103/p104): a write-up about the house under the house plate, no facts block
+            for(let mx = Math.min(7, Math.floor(room/(s0*1.42))); mx >= 3 && !b; mx--){ const u = writeUp(T, D, sw, s0, mx, 1); if(u && u.h <= room && u.n >= 3) b = wStrip(u, sw, s0, mx); } }
           else if(ks <= (wide ? .8 : 1.1)) for(const [n, cols] of [[4, 2], [4, 1], [2, 2], [2, 1]]){ if(b || n > FL.length) continue; const c = factRows(T, FL.slice(0, n), sw, ks, cols); if(c && c.h <= room){ b = c; b.re = w2 => factRows(T, FL.slice(0, n), w2, ks, cols); } }
           if(!b) continue;
-          const p = Math.min(pMax, H - 2*m - g*1.3 - b.h), sc = (sold ? Math.min(b.len, 200)*3 + (b.n >= 2 ? 120 : 0) - (b.slim ? 200 : 0) - (b.fb ? 160 : 0) : b.n*300) + ks*40 + p*2 - (H - 2*m - g*1.3 - b.h - p)*5;
+          const p = Math.min(pMax, H - 2*m - g*1.3 - b.h), sc = (sold ? Math.min(b.len, 200)*3 + (b.n >= 2 ? 120 : 0) - (b.slim ? 200 : 0) - (b.fb ? 160 : 0) : wOnlyL ? 700 + Math.min(b.len, 240)*.6 - Math.max(0, b.n - 5)*150 : b.n*300) + ks*40 + p*2 - (H - 2*m - g*1.3 - b.h - p)*5;
           if(!strip || sc > strip.sc){ strip = Object.assign({sc, ks}, {b}); ph = p; } }
         if(!strip) continue;
         const lfL = H - 2*m - g*1.3 - strip.b.h - ph, cwA = W - pad - m - sw - gC;
@@ -376,7 +387,7 @@
           const tk = tight ? .62 : 1, tp = r2(Math.min(11*f*Math.min(k, 1.3), H*.04)*tk), bp = r2(Math.min(10*f*Math.min(k, 1.3), H*.035)*tk), BH = tp + hd.h + bp;
           if(BH < m + 26*f || BH > m + ph - 9*f) continue;   // the plate crosses the block's foot
           const avail = H - m*.85*tk - BH - g*1.2*(tight ? .8 : 1); T.lgGap = tight ? 3 : 6;
-          let ags = [2.2, 1.8, 1.5, 1.25, 1, .8, .6].map(ka => agent(D, T, cwA, Math.max(.6, k*ka), 'stack', 'center', lmW)).filter(a => a && a.h <= avail).slice(0, 2);
+          let ags = (wOnlyL ? [3, 2.6] : []).concat([2.2, 1.8, 1.5, 1.25, 1, .8, .6]).map(ka => agent(D, T, cwA, Math.max(.6, k*ka), 'stack', 'center', lmW)).filter(a => a && a.h <= avail).slice(0, 2);
           // (Google: an agent whose lines and logo would leave tall room above and below them: a narrower headshot gives the lines and
           // the logo the width to grow into that room)
           if(!wide && ags.length && ags[0].hs && avail - ags[0].h > H*.07){ T.hsK = .5; ags = ags.concat([2.6, 2.2, 1.8, 1.5].map(ka => agent(D, T, cwA, Math.max(.6, k*ka), 'stack', 'center', r2(W*.3))).filter(a => a && a.h <= avail).slice(0, 2).map(a => Object.assign(a, {lgB: 1}))); T.hsK = 0; }

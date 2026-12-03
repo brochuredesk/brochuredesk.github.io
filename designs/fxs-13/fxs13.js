@@ -450,7 +450,10 @@
     const hsSrc = A.headshot && ((D.photos||{})[A.headshot] ? D.photos[A.headshot].src : A.headshot) || '';
     const X0 = 90, X1 = 588, CW = X1 - X0, Y0 = o.y0 == null ? 27 : o.y0;
     const rooms = FXS.coverRooms(D).slice(0, 2), heroId = F.hero || K.hero || 'front';
-    const heroH = o.heroH || 330, rowY = Y0 + heroH + 9, rowH = o.rowH || 146, gap = 9, rw = (CW - gap)/2;
+    let heroH = o.heroH || 330, rowH = o.rowH || 146;
+    // a wide house (12/2/2026): a taller frame only cuts its sides, so the house frame gets shorter and the two rooms under it take the room
+    if(!SW.fits(D, heroId, CW, heroH)){ let s_ = heroH; while(s_ > heroH*0.7 && !SW.fits(D, heroId, CW, s_)) s_ -= 2; if(SW.fits(D, heroId, CW, s_)){ rowH += heroH - s_; heroH = s_; } }
+    const rowY = Y0 + heroH + 9, gap = 9, rw = (CW - gap)/2;
     let h = '';
     h += FXS.vAddress(L.address, 45, Y0 + 205, 430, 36, 26);
     h += `<div class="vrule" style="left:44.5pt;top:${Y0 + 432}pt;height:50pt"></div>`;
@@ -480,7 +483,10 @@
     if(rooms.length < 3) rooms = rooms.concat([pick(['family', 'living', 'family2', 'openplan']), pick(['dining', 'dining2']), pick(['game', 'game2', 'game3'])].filter(id => id && !rooms.includes(id)));
     Object.keys(D.photos || {}).forEach(id => { if(rooms.length < 3 && id !== heroId && !rooms.includes(id) && !FXS.isHouse(D, id) && !/^pv\d|^plan|^hall|toilet|powder|^bath/.test(id)) rooms.push(id); });
     rooms = rooms.slice(0, 3);
-    const heroH = 410, hx = X0, hw = 621 - X0, sy = heroH, sh = 96, pw = (CW - (rooms.length - 1)*gap)/rooms.length;
+    let heroH = 410, sh = 96; const hx = X0, hw = 621 - X0;
+    // a wide house (12/2/2026): the house frame gets shorter and the room row under it takes the room
+    if(!SW.fits(D, heroId, hw, heroH)){ let s_ = heroH; while(s_ > 300 && !SW.fits(D, heroId, hw, s_)) s_ -= 2; if(SW.fits(D, heroId, hw, s_)){ sh += heroH - s_; heroH = s_; } }
+    const sy = heroH, pw = (CW - (rooms.length - 1)*gap)/rooms.length;
     let h = FXS.gutter(D, 28);
     h += SW.heroHtml(D, heroId, hx, -9, hw, heroH, 'front.house', []);
     rooms.forEach((id, i) => { h += FXS.box(D, id, X0 + i*(pw + gap), sy, pw, sh, 'front.room' + i); });

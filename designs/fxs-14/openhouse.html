@@ -46,7 +46,7 @@ OHL.start(['400 20pt "Pinyon Script"', '400 20pt "Libre Baskerville"', '700 20pt
   const wid = FXS.width, X0 = 45, X1 = 585, CW = X1 - X0, CW0 = CW;
   let h = FXS.taupe(18, 18);
   // ---- the house, about 55% of the page wide
-  const HW = 337, fr = OHL.fitHero(D, hero, HW, 262), HH0 = Math.max(205, Math.min(262, fr.h));
+  const HW = 337, fr = OHL.fitHero(D, hero, HW, 262), HH0 = OHL.wideH(D, hero, HW, Math.max(205, Math.min(262, fr.h)), 192);   // a wide house (12/2/2026): the frame steps shorter so the whole house fits
   // the page has to fit: the hero and the date give way (never the perks or the write-up's three lines) until the rooms and the write-up have their room
   const perksN = [E.refreshments, E.note].filter(Boolean).length,
     perk2 = perksN === 2 && [E.refreshments, E.note].every(t => wid(t, "font-family:Montserrat;font-weight:700;font-size:11pt") <= (CW0 - 1)/2 - 32), dTxt0 = String(E.monthDay || E.long), tTxt0 = E.time || '';
@@ -77,6 +77,13 @@ OHL.start(['400 20pt "Pinyon Script"', '400 20pt "Libre Baskerville"', '700 20pt
     // four facts always: when the write-up already names too many, the lot size and then the remaining real facts fill in
     if(tg.length < 4 && lot && fits(lot) && !tg.includes(lot)) tg.push(lot);
     all.forEach(t => { if(tg.length < 4 && !tg.includes(t)) tg.push(t); });
+    // still short (two bullets with a big gap between them, owner 12/2/2026, wide house round 2 p11): real features the listing's own
+    // photo descriptions name fill in, so the column always reads as a full list
+    if(tg.length < 4){ const PT = Object.values(D.photos || {}).map(p => String(p.tags || p.desc || '')).join(' | ');
+      [[/fenced pool/i, 'Fenced pool'], [/\bpool\b/i, 'Pool'], [/stone fireplace/i, 'Stone fireplace'], [/fireplace/i, 'Fireplace'], [/vaulted/i, 'Vaulted ceilings'],
+       [/beamed/i, 'Beamed ceilings'], [/double wall ovens/i, 'Double wall ovens'], [/sunroom/i, 'Sunroom'], [/\bbarn\b/i, 'Barn'], [/paddock/i, 'Fenced paddock'],
+       [/kitchen[^|]*island/i, 'Kitchen island'], [/gas cooktop/i, 'Gas cooktop'], [/double vanity/i, 'Double vanity'], [/glass shower/i, 'Glass shower']]
+        .forEach(([re, t]) => { if(tg.length < 4 && re.test(PT) && fits(t) && !tg.some(x => x.toLowerCase().includes(t.toLowerCase().split(' ').pop())) && !(t.toLowerCase().match(noun) || []).some(n => low.includes(n))) tg.push(t); }); }
     tg = tg.slice(0, 4);
     // one size and letter spacing for all four: 10pt at 1.5pt (the size the tags showed at before); a long fact (Community park with a gazebo)
     // first tightens the spacing to 1pt, then steps the four down together, never under 9pt

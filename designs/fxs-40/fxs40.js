@@ -164,7 +164,10 @@
         let T = tries.find(t => pfN(el, t));
         if(!T){ let bestT = tries[0], bf = -1; tries.forEach(t => { pfN(el, t); if(el.__near && el.__near.fill > bf){ bf = el.__near.fill; bestT = t; } }); T = bestT; }
         settle(el, T);
-        if(el.dataset.lh) el.style.height = (T * +el.dataset.lh) + 'pt';
+        // a box that grew for a wide house (data-keeph, 12/2/2026) keeps its full height and line count, so the order page's
+        // preview fill (data-fill) and the writer can run it to the bottom; the owner: "write longer copy so the space is fully filled"
+        if(el.dataset.keeph){ el.dataset.lines = el.dataset.keeph; if(el.dataset.lh) el.style.height = (+el.dataset.keeph * +el.dataset.lh) + 'pt'; }
+        else if(el.dataset.lh) el.style.height = (T * +el.dataset.lh) + 'pt';
       } else settle(el, +el.dataset.lines || 1);
     };
     const isBox = e => /\.box\./.test(e.dataset.slot || '') || e.classList.contains('bul');
@@ -531,19 +534,28 @@
     const hsSrc = A.headshot && ((D.photos||{})[A.headshot] ? D.photos[A.headshot].src : A.headshot) || '';
     const M = 36, heroId = F.hero || K.hero || 'front', HW = 504;
     let hh = 427.5; while(hh < 468 && !SW.fits(D, heroId, HW, hh + 9)) hh += 4;
+    // a wide house (12/2/2026): a taller frame only cuts its sides more, so the frame steps shorter and what sits under it moves up
+    let wide = false; if(!SW.fits(D, heroId, HW, hh + 9)){ let s = 427.5; while(s > 330 && !SW.fits(D, heroId, HW, s + 9)) s -= 4; if(SW.fits(D, heroId, HW, s + 9)){ hh = s; wide = true; } }
     let h = FXS.box(D, heroId, -9, -9, HW, hh + 9, 'front.house');
     const hb = FXS.houseBottom(D, heroId, -9, -9, HW, hh + 9), d = 240, bt = Math.max(hh - 97, hb + 4), cx = 411;
     h += FXS.iconCol(FXS.statItems(L).slice(0, 4), 512, 24, 82, 80, 'fact');
     h += FXS.badge(D, cx, bt + d/2, d).html;
     // owner 11/7 (FXS-24 rules): no agent or brokerage on the cover; the write-up runs the full left column down to the blue band, a room photo fills the space under the seal
-    const bandY = 738, lh = 19.5, wuY = Math.max(hh + 19.5, 447), wuEnd = bandY - 14, nL = Math.max(3, Math.floor((wuEnd - wuY)/lh)), tr = []; for(let t = nL; t >= Math.max(3, nL - 3); t--) tr.push(t);
+    const bandY = 722, lh = 19.5, wuY = Math.max(hh + 19.5, wide ? 0 : 447), wuEnd = bandY - 14, nL = Math.max(3, Math.floor((wuEnd - wuY)/lh)), tr = []; for(let t = nL; t >= Math.max(3, nL - 3); t--) tr.push(t);
     const introPool = (o.intro || F.intro || K.summary || []), poolTxt = JSON.stringify(introPool).toLowerCase(), tagsAll = (K.tags || F.tags || []).filter(tg => !String(tg).toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4 && !/^(new|with|ceilings|floors)$/.test(w)).some(w => poolTxt.includes(w)));
-    h += `<div class="abs wu" data-slot="front.summary" data-lines="${nL}" data-try="${tr.join(',')}" data-lh="${lh}" data-narrow="5" ${sd(introPool)} style="left:${M}pt;top:${wuY}pt;width:238pt;height:${nL*lh}pt;font-size:12pt;line-height:${lh}pt"></div>`;
+    h += `<div class="abs wu" data-slot="front.summary" data-lines="${nL}" data-try="${tr.join(',')}" data-lh="${lh}" data-narrow="5" ${sd(introPool)} ${wide ? `data-fill="${nL}" data-keeph="${nL}"` : ''} style="left:${M}pt;top:${wuY}pt;width:238pt;height:${nL*lh}pt;font-size:12pt;line-height:${lh}pt"></div>`;
     { const ry = bt + d + 16, rx = 292, rw = 576 - rx, rh = wuEnd - ry, rk = x => String(x).replace(/\d+[a-z]?$/, ''), rightK = new Set([].concat(...((((D.sw || {}).right || {}).rows) || [])).map(c => rk(c.photo))), room = ((K.row || []).map(r => r.photo).concat(Object.keys(D.photos || {}))).find(id => id !== heroId && !FXS.isHouse(D, id) && !(FXS.OUTSIDE && FXS.OUTSIDE.test(id)) && !rightK.has(rk(id)) && /family|living|kitchen|primary|dining|game|bed/.test(id)); if(room && rh >= 96) h += FXS.box(D, room, rx, ry, rw, rh, 'front.room0'); }
     const tags = tagsAll.length >= 2 ? tagsAll : [];
-    h += `<div class="bluebar" style="left:-9pt;top:${bandY}pt;width:630pt;height:63pt"></div>`;
-    if(tags.length) h += FXS.capsLine(tags.slice(0, 4).join('  ·  '), M, bandY + 5, 540, 8.4, 2.2, 'var(--fx-ink)', 'front.tags', {align: 'center'});
-    h += FXS.capsLine(FXS.placeText(L), M, bandY + (tags.length ? 19 : 14), 540, 12, 4.5, 'var(--fx-ink)', 'place', {align: 'center', w: 500, font: 'var(--fx-display)'});
+    h += `<div class="bluebar" style="left:-9pt;top:${bandY}pt;width:630pt;height:${801 - bandY}pt"></div>`;
+    // the band's words larger and centered top to bottom in the band's visible part (bandY to the trim at 792) (owner 12/2/2026, wide house
+    // round 2 p1/p2); tight line boxes so the place line stays inside the 18 pt print margin (the band starts 16 pt higher for that)
+    const tagT = tags.slice(0, 4).join('  ·  '), placeT = FXS.placeText(L).toUpperCase();
+    const ts = tags.length ? FXS.fitSize(tagT.toUpperCase(), 'font-weight:600;font-family:var(--fx-font);letter-spacing:2.4pt', 536, 10.5, 8.4) : 0;
+    const ps = FXS.fitSize(placeT, 'font-weight:500;font-family:var(--fx-display);letter-spacing:5pt', 520, 15.5, 12);
+    const K1 = 1.15, G = ts ? 4 : 0, stackH = (ts ? ts*K1 + G : 0) + ps*K1, sy0 = bandY + (792 - bandY - stackH)/2;
+    const line = (t, y, sz, tr, slot, font, wt) => `<div class="abs" style="left:${M}pt;top:${y}pt;width:540pt;height:${sz*K1}pt;font:${wt} ${sz}pt/${sz*K1}pt ${font};letter-spacing:${tr}pt;padding-left:${tr}pt;box-sizing:border-box;text-transform:uppercase;color:var(--fx-ink);white-space:nowrap;overflow:hidden;text-align:center" data-slot="${slot}" data-lines="1">${esc(t)}</div>`;
+    if(ts) h += line(tagT, sy0, ts, ts*.23, 'front.tags', 'var(--fx-font)', 600);
+    h += line(FXS.placeText(L), sy0 + (ts ? ts*K1 + G : 0), ps, ps*.33, 'place', 'var(--fx-display)', 500);
     return h;
   };
 

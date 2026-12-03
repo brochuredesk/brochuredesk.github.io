@@ -54,6 +54,8 @@ window.brochureReady = (async function(){
     const X = 345, RW = 240, BOTM = 752;
     const ph = (id, x, y, w, hh, slot, rad) => `<div class="abs" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${hh}pt">${SW.photo(D, id, `position:absolute;inset:0;border-radius:${rad}pt 0 0 ${rad}pt`, slot)}</div>`;
     const heroW = smalls.length ? 352 : 540; let heroH = 286; while(heroH < 340 && !SW.fits(D, heroId, heroW, heroH)) heroH += 4;
+    // a wide house (12/2/2026): growing taller only cuts its sides more, so the frame steps shorter (the photos above take the room)
+    if(!SW.fits(D, heroId, heroW, heroH)){ let s = 286; while(s > 220 && !SW.fits(D, heroId, heroW, s)) s -= 4; if(SW.fits(D, heroId, heroW, s)) heroH = s; }
     const heroTop = BOTM - heroH, archBot = heroTop - 14, archH = archBot - 36;
     h += `<div class="abs" style="left:40pt;top:36pt;width:290pt;height:${archH}pt">${SW.photo(D, archId, `position:absolute;inset:0;border-radius:${Math.min(88, archH*.2)}pt 0 0 ${Math.min(88, archH*.2)}pt`, 'front.arch')}</div>`;
     h += ph(heroId, 40, heroTop, heroW, heroH, 'front.house', 26);

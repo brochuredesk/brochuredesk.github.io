@@ -49,13 +49,15 @@ OHL.start(['500 20pt "Bodoni Moda"', '600 20pt "Bodoni Moda"', '400 20pt "Cormor
   h += FXS.gutter(D, 30);
   // ---- hero (about 55% of the page width) with the seal and the facts beside it
   const HW = 337, fr = OHL.fitHero(D, hero, HW, 262);
-  const HH = Math.max(200, Math.min(250, fr.h));
+  const HH = OHL.wideH(D, hero, HW, Math.max(200, Math.min(250, fr.h)), 190);
+  // a wide house (12/2/2026): the frame steps shorter so the whole house fits; what sits under it moves up
   h += OHL.photo(D, hero, `left:${X0}pt;top:${Y0}pt;width:${HW}pt;height:${HH}pt`);
   const CX = X0 + HW + 14, CWD = X1 - CX;
   const sd = Math.min(CWD, 136);
   h += FXS.seal(D, CX + CWD/2, Y0 + sd/2, sd, 'oh.seal');
   const facts = FXS.statItems(L).slice(0, 4), fy = Y0 + sd + 14, fh = (Y0 + HH - fy)/facts.length;
-  facts.forEach((t, i) => { h += `<div class="abs hr" style="left:${CX}pt;top:${fy + i*fh}pt;width:${CWD}pt"></div><div class="abs fct" style="left:${CX}pt;top:${fy + i*fh + (fh - 20)/2}pt;width:${CWD}pt;height:22pt;display:flex;align-items:baseline;justify-content:center" data-slot="fact.${i}" data-lines="1">${FXS.statHtml(t, 17, 8, 1.2)}</div>`; });
+  // each fact centered top to bottom between its two hairlines (owner 12/2/2026, wide house round 2 p6)
+  facts.forEach((t, i) => { h += `<div class="abs hr" style="left:${CX}pt;top:${fy + i*fh}pt;width:${CWD}pt"></div><div class="abs" style="left:${CX}pt;top:${fy + i*fh}pt;width:${CWD}pt;height:${fh}pt;display:flex;align-items:center;justify-content:center"><div class="fct" style="position:static;display:flex;align-items:baseline;justify-content:center;line-height:1" data-slot="fact.${i}" data-lines="1">${FXS.statHtml(t, 17, 8, 1.2)}</div></div>`; });
   h += `<div class="abs hr" style="left:${CX}pt;top:${Y0 + HH}pt;width:${CWD}pt"></div>`;
   // ---- the event between two hairlines
   const EY = Y0 + HH + 16;
@@ -83,11 +85,15 @@ OHL.start(['500 20pt "Bodoni Moda"', '600 20pt "Bodoni Moda"', '400 20pt "Cormor
   // ---- two rooms, then the write-up
   const rh = perks.length ? 120 : 175, rw = (CW - 9)/2, ry = ey;
   rooms.slice(0, 2).forEach((id, i) => { h += OHL.photo(D, id, `left:${X0 + i*(rw + 9)}pt;top:${ry}pt;width:${rw}pt;height:${rh}pt`); });
-  const wy = ry + rh + 12, avail = AY - 12 - wy, maxL = Math.max(3, Math.min(5, Math.floor(avail/24)));
-  const mkWu = (n, dw) => OHL.writeup(D, 'wu', CW - (dw || 0), 24, n, null, {narrow: true});
+  const wy = ry + rh + 12, avail = AY - 12 - wy;
+  // room for three lines but not four at 24 pt: a fourth line at a tighter pitch fills the space (owner 12/2/2026, wide house round 2 p6)
+  const four = Math.floor(avail/24) === 3 && avail/4 >= 21, LH = four ? Math.floor(avail/4*2)/2 : 24, FS = +(LH*17/24).toFixed(2);
+  const maxL = four ? 4 : Math.max(3, Math.min(5, Math.floor(avail/24)));
+  if(four){ const st = document.createElement('style'); st.textContent = `.wu.p4{font-size:${FS}pt;line-height:${LH}pt}`; document.head.appendChild(st); }   // in the head now: the write-up is measured before the page is drawn
+  const mkWu = (n, dw) => OHL.writeup(D, four ? 'wu p4' : 'wu', CW - (dw || 0), LH, n, null, {narrow: true});
   let wu = mkWu(maxL);
   search: for(let n = maxL; n >= 2; n--) for(let dw = 0; dw <= 90; dw += 6){ const t2 = mkWu(n, dw); if(t2.text && t2.fill >= .75 && t2.n >= 2){ wu = t2; break search; } if(t2.fill > wu.fill) wu = t2; }
-  if(wu.text) h += `<div class="abs wu" style="left:${X0}pt;top:${wy}pt;width:${wu.w || CW}pt;height:${wu.n*24 + 2}pt" data-slot="listing.body" data-lines="${wu.n}">${esc(wu.text)}</div>`;
+  if(wu.text) h += `<div class="abs wu${four ? ' p4' : ''}" style="left:${X0}pt;top:${wy}pt;width:${wu.w || CW}pt;height:${wu.n*LH + 2}pt" data-slot="listing.body" data-lines="${wu.n}"${four ? ` data-para="1" data-fill="${wu.n}"` : ''}>${esc(wu.text)}</div>`;
   h += `<div class="abs hr" style="left:${X0}pt;top:${AY - 6}pt;width:${CW}pt"></div>`;
   h += OHL.contact(D, {x: X0, y: AY, w: 300, h: 64, tone: 'light', logo: false, nameSize: 21, phoneSize: 15, lineSize: 10, color: TK.ink, accent: TK.accent});
   h += `<div class="abs vr" style="left:421.5pt;top:${AY + 2}pt;height:62pt"></div>`;

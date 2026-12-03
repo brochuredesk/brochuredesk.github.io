@@ -191,7 +191,7 @@
     // one large serif line (the paragraph diluted the hero; its facts are inside and on the back), and the rooms larger above it
     const line = String(K.line || '').replace(/\.$/, ''), ls = line ? FXS.fitSize(line, "font-family:'Spectral';font-weight:500", CW, 23, 15) : 0, ly = 766 - ls*1.3 - 1;
     if(line) t += `<div class="abs" style="left:${X0}pt;top:${ly}pt;width:${CW}pt;height:${ls*1.3}pt;font-weight:500;font-size:${ls}pt;line-height:${ls*1.3}pt;font-family:var(--tf-serif);color:var(--tf-on);text-align:center;white-space:nowrap" data-slot="front.line" data-lines="1">${esc(line)}</div>`;
-    const strip = (o.strip || P.strip || []).slice(0, 3), gap = 12, sw_ = (CW - (strip.length - 1)*gap)/Math.max(1, strip.length), SY = HY + HH + 14, SH = (line ? ly - 15 : 762) - 19 - SY;
+    const strip = (o.strip || P.strip || []).filter(id => id !== hero).slice(0, 3), gap = 12, sw_ = (CW - (strip.length - 1)*gap)/Math.max(1, strip.length), SY = HY + HH + 14, SH = (line ? ly - 15 : 762) - 19 - SY;
     strip.forEach((id, i) => { h += FO.tileC(D, id, X0 + i*(sw_ + gap), SY, sw_, SH, 'front.strip' + i); });
     return h + t + FO.frame();
   };

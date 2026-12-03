@@ -242,7 +242,7 @@
   FO.front = (D, o) => { o = o || {};
     const L = D.listing, K = (D.sw || {}).front || {}, F = ((D.companion || {}).flyer || {}).front || {}, P = (D.sw || {}).plan || {};
     const hood = FXS.hood(L), city = FXS.placeLine(L), hero = FO.heroId(D, F.hero || K.hero || 'front');
-    const strip = (o.strip || P.strip || []).slice(0, 3), HB = 446, RY = strip.length ? 628 : 792;
+    const strip = (o.strip || P.strip || []).filter(id => id !== hero).slice(0, 3), HB = 446, RY = strip.length ? 628 : 792;
     let h = SW.heroHtml(D, hero, -9, -9, 630, HB + 9, 'front.house', []);
     h += CH.tab(MID, HB, hood || city, 'front.place', {fs: 9.6, h: 28, ls: 4.4, pad: 44});
     const ad = String(L.address || '').toUpperCase(), as = FXS.fitSize(ad, CRF(600, 3), CW, 58, 30), alh = +(as*1.08).toFixed(2);

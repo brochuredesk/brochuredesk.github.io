@@ -148,7 +148,7 @@ window.brochureReady = (async function(){
         h += `<div class="gs-hair" style="left:${CX0}pt;top:${H - 22 - 30*k - 6}pt;width:${TW}pt"></div>` + agentFoot(CX0, H - 22 - 30*k, TW, 30*k);
       } else {
         // a wide house runs across the top from the rail to the bleed, the round room over its top right corner; the words under it
-        let SH = big ? 214 : 206; while(SH < H*0.72 && !SW.fits(D, pid, W + 9 - CX0 + 6, SH + 9)) SH += 4;
+        let SH = big ? 254 : 206; while(SH < H*0.72 && !SW.fits(D, pid, W + 9 - CX0 + 6, SH + 9)) SH += 4;
         h += photoAt(CX0 - 6, -9, W + 15 - CX0, SH + 9);
         const room = null; if(room) h += GS.circ(D, room, W - d*0.5 - 14, SH - d*0.36, d, 'front.circle', {over: 'front.hero', ring: 5, shrink: 'tr'}).replace('class="gs-circ"', 'class="gs-circ" data-rise="0"');
         const TX1 = W - 24 - (room ? d + 4 : 0), y0 = SH + 14, yB = H - 24, cW = Math.round((W - 24 - CX0)*0.5), cR = CX0 + cW + 24, rW = W - 24 - cR;
@@ -158,7 +158,7 @@ window.brochureReady = (async function(){
         h += agentFoot(CX0, yB - 28*k, cW, 28*k, true);
         h += `<div class="gs-vhair" style="left:${cR - 12}pt;top:${y0 + 2}pt;height:${yB - y0 - 2}pt"></div>`;
         let y = y0 + 2; h += factsLine(cR, y, Math.min(rW, TX1 - cR + d)); y += 14*k + 8*k;
-        const rh = big ? 21*k : 22, nT = Math.max(1, Math.min(6, Math.floor((yB - y)/rh))); tags(rW).slice(0, nT).forEach((t, i) => { h += hl(t, i, cR, y, rW, rh); y += rh; });
+        const nT = Math.max(1, Math.min(6, Math.floor((yB - y)/(big ? 19*k : 22)))), rh = big ? Math.min(21*k, (yB - y)/nT) : 22;   /* the 6x11 rows share the column down to the foot (owner 11/30: taller house band) */ tags(rW).slice(0, nT).forEach((t, i) => { h += hl(t, i, cR, y, rW, rh); y += rh; });
       }
     } else {
       h += GS.rail('right', word + (hood ? ' · ' + hood : ''), {rx: W - RX, tx: W - RT, y0: 18, y1: H - 18, fs: 8.6*Math.min(k, 1.06)});
@@ -179,7 +179,7 @@ window.brochureReady = (async function(){
         h += `<div class="abs" style="left:${TX0}pt;top:${fy}pt;width:${TW}pt;text-align:center;white-space:nowrap"><div style="line-height:${ns*1.3}pt">${nameSpan(ns)}</div><div style="line-height:${ns*0.95}pt">${phoneSpan(ns)}${desT ? desSpan(ns*0.8) : ''}</div></div>`;
         h += FXS.logo(D, TX0, fy + ns*2.25 + 6*k, TW, 26*k, 'center');
       } else {
-        let SH = big ? 206 : 198; while(SH < H*0.7 && !SW.fits(D, pid, W - CX0 + 15, SH + 9)) SH += 4;
+        let SH = big ? 254 : 198; while(SH < H*0.7 && !SW.fits(D, pid, W - CX0 + 15, SH + 9)) SH += 4;
         h += photoAt(-9, -9, W - CX0 + 15, SH + 9);
         const TX0 = 24, TX1 = W - CX0, TW = TX1 - TX0, y0 = SH + 14, yB = H - 24, cW = Math.round(TW*0.48), cR = TX0 + cW + 24, rW = TX1 - cR;
         const as = FXS.fitSize(ad, italC, cW, 18*k, 12), ls = Math.max(24, Math.min(FXS.fitSize(word.toUpperCase(), icapsC, cW, 46*k, 22), (yB - y0 - 30*k - as*1.3 - 12)/1.1)), ns = Math.min(ls*0.5, 13*k);
