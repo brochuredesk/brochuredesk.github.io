@@ -1,0 +1,101 @@
+/* Cantilever: the look lives in ct-tokens.css (the gold is set at run time by CT.brand in ct.js); every piece reads those variables.
+   Lengths are pt. Font properties are written one by one. */
+@import url(ct-tokens.css);
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#8a8a8a}
+body{font-family:var(--ct-sans);color:var(--ct-on);-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-font-smoothing:antialiased;font-kerning:normal}
+img{display:block}
+@page{margin:0}
+.abs{position:absolute}
+.page{position:relative;background:var(--ct-night);overflow:hidden;margin:0 auto;break-after:page;page-break-after:always}
+@media screen{.page{margin:12pt auto;box-shadow:0 2pt 12pt rgba(0,0,0,.35)}}
+.panel{position:absolute;left:9pt;top:9pt;width:612pt;height:792pt;background:var(--ct-night)}
+.half{position:absolute;top:0;height:810pt;width:621pt;overflow:hidden}
+.half.l{left:0}.half.r{left:621pt}
+.half.r .panel{left:0}
+.bg-paper{position:absolute;left:-9pt;top:-9pt;right:-9pt;bottom:-9pt;background:var(--ct-night)}
+
+/* the planes: a photo (plain, nothing on it), a slab over its edge, a gold plate over the slab */
+.ph{position:absolute;overflow:hidden;background:#141a3c}
+.ph img{width:100%;height:100%;object-fit:cover}
+.sl{position:absolute;box-shadow:var(--ct-shadow);z-index:2}
+.sl.flat{box-shadow:none}
+.sl.lapis{background:var(--ct-lapis);color:var(--ct-on)}
+.sl.gold{background:var(--ct-gold);color:var(--ct-ink)}
+.sl.chalk{background:var(--ct-chalk);color:var(--ct-ink)}
+.sl.night{background:var(--ct-night);color:var(--ct-on)}
+.fa{position:absolute;background:var(--ct-gold)}
+.pl{position:absolute;font-family:var(--ct-display);font-weight:600;text-transform:uppercase;color:var(--ct-ink);white-space:nowrap;text-align:center;overflow:hidden}
+/* everything that sits on a slab is above it */
+.tx,.kick,.addr,.head,.fact,.rt,.planbox,.plan-disclosure,.logo,.nl,.big,.frow,.ret,.fine,.lab,.say,.opt,.rule,.hair,.cc{z-index:4}
+/* reading text */
+.tx{position:absolute;font-family:var(--ct-sans);font-weight:400;color:var(--ct-on);overflow:hidden;hyphens:none}
+.tx b{font-family:var(--ct-display);font-weight:600;color:var(--ct-on)}
+.tx.ink{color:var(--ct-ink)} .tx.ink b{color:var(--ct-ink)}
+.tx .sz{font-family:var(--ct-display);font-weight:500;color:var(--ct-gold);white-space:nowrap}
+.tx.ink .sz{color:var(--ct-lapis)}
+.kick{position:absolute;font-family:var(--ct-display);font-weight:600;font-size:8.8pt;line-height:12pt;letter-spacing:2.6pt;text-transform:uppercase;color:var(--ct-gold);white-space:nowrap;overflow:hidden}
+.kick.ink{color:var(--ct-lapis)}
+.addr{position:absolute;font-family:var(--ct-display);font-weight:600;color:var(--ct-on);white-space:nowrap;letter-spacing:-.035em}
+.head{position:absolute;font-family:var(--ct-display);font-weight:500;color:var(--ct-on);letter-spacing:-.02em}
+.head.ink,.addr.ink{color:var(--ct-ink)}
+/* a fact: a large gold figure, its word in tracked capitals */
+.fact{position:absolute;display:flex;flex-direction:column;justify-content:center}
+.fact .n{font-family:var(--ct-display);font-weight:500;line-height:1;color:var(--ct-gold);white-space:nowrap;letter-spacing:-.03em}
+.fact .l{font-family:var(--ct-display);font-weight:600;font-size:8.6pt;line-height:11pt;letter-spacing:1.8pt;text-transform:uppercase;color:var(--ct-on);white-space:nowrap;margin-top:5pt}
+.fact.ink .n{color:var(--ct-ink)} .fact.ink .l{color:var(--ct-ink)}
+.hair{position:absolute;background:var(--ct-line)}
+/* room sizes: tight ruled rows */
+.rt{position:absolute;display:flex;flex-direction:column}
+.rt .r{flex:1;display:flex;align-items:center;justify-content:space-between;gap:6pt;border-top:.75pt solid var(--ct-line-ink);white-space:nowrap;min-height:0}
+.rt .r:first-child{border-top:0}
+.rt .r .a{font-family:var(--ct-sans);font-weight:500;color:var(--ct-ink);overflow:hidden}
+.rt .r .b{font-family:var(--ct-display);font-weight:500;color:var(--ct-ink)}
+/* on the dark a row's rule is drawn at a full point (a border snaps to whole screen pixels and comes out thinner) */
+.rt.on .r{border-top:0;background:linear-gradient(var(--ct-line),var(--ct-line)) 0 0/100% 1pt no-repeat} .rt.on .r:first-child{background:none} .rt.on .r .a{color:var(--ct-on)} .rt.on .r .b{color:var(--ct-gold)}
+/* floor plan */
+.planbox{position:absolute;display:flex;align-items:center;justify-content:center}
+.planbox img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.plan-disclosure{position:absolute;font-family:var(--ct-sans);font-size:7pt;line-height:9pt;white-space:nowrap;overflow:hidden}
+/* logos float: never boxed */
+.logo{position:absolute;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.logo img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+/* mail-vendor zones on postcard proofs */
+.mg{position:absolute;box-sizing:border-box;color:rgba(0,0,0,.45);font-family:var(--ct-sans);font-weight:600;font-size:6pt;line-height:1.4;letter-spacing:.45pt;text-transform:uppercase;z-index:9}
+.mg-stamp{border:.75pt dashed rgba(0,0,0,.35);text-align:center;padding-top:36pt}
+.mg-addr{border:.75pt solid rgba(0,0,0,.2)}
+.mg-bar{border:.75pt dashed rgba(0,0,0,.3)}
+.mg .gl{position:absolute}
+.mg .aline{position:absolute;height:.75pt;background:rgba(0,0,0,.2)}
+.mailp{position:absolute;background:#f6f7fb;z-index:8}
+/* the shared agent card in this set's hand */
+body .cc .cc-name{font-weight:600;letter-spacing:-.02em}
+body .cc .cc-phone{font-weight:600}
+body .cc .cc-panel:not(.cc-band){border-left-width:1.5pt}
+body .cc .cc-band{border-top-width:1.5pt}
+body .cc.cc-post .cc-panel{border:0}
+.hsbox{overflow:hidden;background:#141a3c}
+.hsbox img{width:100%;height:100%;object-fit:cover;object-position:center 22%}
+/* the "what's new" list */
+.nl{position:absolute;display:flex;flex-direction:column;justify-content:space-between;font-family:var(--ct-sans);font-weight:500;color:var(--ct-on);overflow:hidden}
+.nl .it{border-top:1.5pt solid var(--ct-line);padding-top:5pt}
+.nl .it:first-child{border-top:0;padding-top:0}
+/* single pieces */
+.big{position:absolute;font-family:var(--ct-display);font-weight:700;text-transform:uppercase;letter-spacing:-.01em;color:var(--ct-on);white-space:nowrap}
+.big.ink{color:var(--ct-ink)}
+.fact.tight .l{letter-spacing:1.1pt}
+.frow{position:absolute;display:flex;align-items:baseline;justify-content:space-between}
+.frow .fi{display:flex;align-items:baseline;gap:6pt;white-space:nowrap}
+.frow .fi .n{font-family:var(--ct-display);font-weight:500;line-height:1;color:var(--ct-gold);letter-spacing:-.02em}
+.frow .fi .l{font-family:var(--ct-display);font-weight:600;font-size:8.6pt;line-height:11pt;letter-spacing:1.5pt;text-transform:uppercase;color:var(--ct-on)}
+.ret{position:absolute;font-family:var(--ct-sans);font-weight:400;font-size:7.4pt;line-height:10pt;color:var(--ct-on);z-index:7}
+.ret b{font-weight:600}
+.fine{position:absolute;font-family:var(--ct-sans);font-weight:400;font-size:6.6pt;line-height:9pt;color:var(--ct-soft);overflow:hidden}
+.lab{position:absolute;font-family:var(--ct-display);font-weight:600;font-size:9pt;line-height:11.5pt;color:var(--ct-ink)}
+.lab.on{color:var(--ct-on)}
+.say{position:absolute;font-family:var(--ct-sans);font-weight:500;font-size:10pt;line-height:13pt;color:var(--ct-on);white-space:nowrap}
+.say.ink{color:var(--ct-ink)}
+.opt{position:absolute;display:flex;align-items:center;justify-content:space-between;font-family:var(--ct-sans);font-weight:500;font-size:8.6pt;line-height:11pt;color:var(--ct-ink);white-space:nowrap}
+.opt i{display:inline-block;width:8pt;height:8pt;border:.75pt solid var(--ct-ink);border-radius:50%;margin-right:4pt;vertical-align:-1pt}
+.opt .d{display:inline-flex;align-items:center;justify-content:center;width:15pt;height:15pt;border:.75pt solid var(--ct-ink);border-radius:50%;font-weight:600}
+.rule{position:absolute;height:.75pt;background:var(--ct-line-ink)}

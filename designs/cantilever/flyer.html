@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* Site is in private testing: visitors without the test pass go to the Coming soon page. */try{if(localStorage.getItem("bd-open")!=="1")location.replace("/")}catch(e){location.replace("/")}</script>
+<meta charset="utf-8">
+<title>BrochureDesk · Cantilever flyers</title>
+<link rel="stylesheet" href="ct.css">
+<script src="ct.js"></script>
+<script src="planink.js"></script>
+<script src="../engine/baths.js"></script>
+<script src="../engine/factrepeat.js"></script>
+<script src="../engine/agentcard.js"></script>
+<script src="ct-fo.js"></script>
+<script src="ct-pieces.js"></script>
+</head>
+<body>
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+// the two-sided 8.5 x 11 flyer (front; back with the listing's plan and every room's size) and the Open House flyer (piece.variant "openhouse")
+CT.run(D => { const P = D.piece || {};
+  if(P.variant === 'openhouse') return CTP.openHouse(D);
+  if(P.side === 'back') return {W: 612, H: 792, html: FO.back(D, {flyer: true})};
+  return CTP.flyerFront(D); });
+</script>
+</body>
+</html>

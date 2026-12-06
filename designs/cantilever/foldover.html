@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* Site is in private testing: visitors without the test pass go to the Coming soon page. */try{if(localStorage.getItem("bd-open")!=="1")location.replace("/")}catch(e){location.replace("/")}</script>
+<meta charset="utf-8">
+<title>BrochureDesk · Cantilever fold-over</title>
+<link rel="stylesheet" href="ct.css">
+<script src="ct.js"></script>
+<script src="planink.js"></script>
+<script src="../engine/baths.js"></script>
+<script src="../engine/factrepeat.js"></script>
+<script src="../engine/agentcard.js"></script>
+<script src="ct-fo.js"></script>
+<!--
+  BrochureDesk · Cantilever · 11 x 17 fold-over: one sheet folded once down the middle into four upright 8.5 x 11 panels, 0.125 in (9 pt) bleed.
+    FRONT  the house full bleed; the lapis slab over the lawn with the street and the write-up; the facts down the night; the gold plate.
+    LEFT   a room full bleed; the long lapis slab (it runs across the fold) with the headline and the write-up; the "what's new" list down
+           the night; a room and its lines against the fold.
+    RIGHT  the same slab, carried across; a room against the fold, two rooms stacked at the outer edge, each with its lines.
+    BACK   the listing's plan on a chalk slab, every room's size beside it; two photos, the lapis slab over their feet; the half-height card.
+  Photos on the inside spread stop 0.05 in short of the fold. Modes: proof = four panel pages; print = two spreads, each half clipped at the fold.
+-->
+</head>
+<body>
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+window.brochureReady = (async function(){
+  const D = CT.data();
+  if(!D.listing){ document.getElementById('pages').innerHTML = '<p style="padding:20pt">No data injected.</p>'; return; }
+  const mode = D.mode || 'proof', issues = [];
+  await CT.setup(D);
+  const panels = {front: FO.front(D), back: FO.back(D), left: FO.left(D), right: FO.right(D)};
+  const panel = h => `<div class="panel"><div class="bg-paper"></div>${h}</div>`;
+  let html = '';
+  if(mode === 'print'){
+    html += `<div class="page" data-page="outside" style="width:1242pt;height:810pt"><div class="half l">${panel(panels.back)}</div><div class="half r">${panel(panels.front)}</div></div>`;
+    html += `<div class="page" data-page="inside" style="width:1242pt;height:810pt"><div class="half l">${panel(panels.left)}</div><div class="half r">${panel(panels.right)}</div></div>`;
+  } else for(const id of ['front', 'back', 'left', 'right']) html += `<div class="page" data-page="${id}" style="width:630pt;height:810pt">${panel(panels[id])}</div>`;
+  document.getElementById('pages').innerHTML = html;
+  FO.fitLists();
+  await CT.finish(D);
+  const ids = k => [...String(panels[k]).matchAll(/data-photo="([^"]+)"/g)].map(m => m[1]);
+  CT.spaceRepeats(D, ['front', 'back', 'left', 'right'].flatMap(ids)).forEach(([sp, ps]) => issues.push({slot: 'foldover.' + sp, kind: 'space-twice-in-foldover', detail: `${ps.join(' and ')} show one physical space twice`}));
+  window.brochureCheck = () => CT.check(D, issues);
+  window.photoPlacements = CT.placements;
+})();
+</script>
+</body>
+</html>
