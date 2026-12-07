@@ -1,0 +1,81 @@
+/* Glasshouse: the whole page is photograph and every word sits on frosted glass. The glass itself is drawn by gh.js (GH.glaze):
+   each .glass element gets a canvas baked from the photo behind it (blurred, lifted or deepened), so it prints. Lengths are pt on
+   print pieces; socials and the email set --u to px. No color here but ink and white: every other color is the listing photo's. */
+@font-face{font-family:'Figtree';font-weight:300;src:url(../../fonts/pool/figtree-latin-300-normal.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-weight:400;src:url(../../fonts/pool/figtree-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-weight:500;src:url(../../fonts/pool/figtree-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-weight:600;src:url(../../fonts/pool/figtree-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-weight:700;src:url(../../fonts/pool/figtree-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:500;src:url(../../fonts/pool/cormorant-garamond-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:600;src:url(../../fonts/pool/cormorant-garamond-latin-600-normal.woff2) format('woff2')}
+:root{--gh-ink:#10141a;--gh-white:#ffffff;--gh-font:'Figtree',sans-serif;--gh-display:'Cormorant Garamond',serif;--gh-accent:#4a2c4f;--ink:#10141a;
+  --cc-paper:transparent;--cc-ink:var(--ink);--cc-muted:var(--ink);--cc-accent:var(--ink);--cc-line:transparent;--cc-display:'Figtree';--cc-body:'Figtree'}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#8a8a8a}
+body{font-family:var(--gh-font);font-weight:400;color:var(--gh-ink);-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-font-smoothing:antialiased;font-kerning:normal;font-variant-numeric:lining-nums}
+img{display:block}
+@page{margin:0}
+.abs{position:absolute}
+.page{position:relative;background:#fff;overflow:hidden;margin:0 auto;break-after:page;page-break-after:always}
+@media screen{.page{margin:12pt auto}}
+/* fold-over: a panel is the 612 x 792 trim inside its 630 x 810 page; print mode sets two panels side by side, each half clipped at the fold */
+.panel{position:absolute;left:9pt;top:9pt;width:612pt;height:792pt}
+.half{position:absolute;top:0;height:810pt;width:621pt;overflow:hidden}
+.half.l{left:0}.half.r{left:621pt}
+.half.r .panel{left:0}
+.sheetbox{position:absolute}
+
+/* photos */
+.ph{position:absolute;overflow:hidden;background:#d9dde2}
+.ph img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.ph.inset{border-radius:14pt;box-shadow:0 5pt 16pt rgba(6,10,18,.26);z-index:3}
+.ph.inset::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.2pt rgba(255,255,255,.78);pointer-events:none}
+.vph{position:absolute;visibility:hidden;pointer-events:none}
+
+/* glass */
+.glass{position:absolute;border-radius:22pt;box-shadow:0 6pt 20pt rgba(6,10,18,.22);--ink:#10141a;color:var(--ink);z-index:2}
+.glass[data-level="0"]{border-radius:34pt;box-shadow:0 0 26pt rgba(6,10,18,.20);z-index:1}
+.glass[data-level="2"]{box-shadow:0 4pt 14pt rgba(6,10,18,.18)}
+.glass[data-used="dark"]{--ink:#ffffff}
+.glass > canvas.gz{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:inherit;z-index:0;pointer-events:none}
+.glass > *:not(canvas){z-index:1}
+.glass .in{position:absolute;inset:0}
+.chip{position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:999pt;white-space:nowrap;font-weight:600;box-shadow:0 2pt 8pt rgba(6,10,18,.18);z-index:4}
+.chip.abs{position:absolute}
+.chip > span{position:relative;z-index:1}
+.chip .dot{display:inline-block;border-radius:50%;background:var(--gh-accent);flex:none}
+.chips{position:absolute;display:flex;flex-wrap:wrap;align-content:space-between;justify-content:space-between}
+.chips .chip{flex:1 1 auto}
+
+/* type */
+.tx{position:absolute;color:var(--ink);overflow:hidden}
+.t-addr{font-family:var(--gh-display);font-weight:500;letter-spacing:-.005em;white-space:nowrap;color:var(--ink)}
+.t-air{font-weight:300;letter-spacing:-.012em;color:var(--ink)}
+.t-lab{font-weight:600;letter-spacing:.02em;color:var(--ink);white-space:nowrap}
+.t-body{font-weight:400;color:var(--ink)}
+.cap{position:absolute}
+.cap .a{position:absolute;left:0;top:0;width:100%;color:var(--ink);overflow:hidden}
+/* a table on glass: rows parted by one etched light line */
+.rt{position:absolute;display:flex;flex-direction:column}
+.rt .r{flex:1 1 0;display:flex;align-items:center;justify-content:space-between;border-top:1pt solid rgba(255,255,255,.62);color:var(--ink);white-space:nowrap}
+.rt .r:first-child{border-top:0}
+.glass[data-used="dark"] .rt .r{border-top-color:rgba(255,255,255,.34)}
+.rt .r b{font-weight:600}
+.rt .r span{font-weight:400;font-variant-numeric:tabular-nums lining-nums}
+/* mail markups on postcard backs: small clear zones set into the photo */
+.mz{position:absolute;background:#fff;border-radius:5pt;z-index:5}
+.mz .g{position:absolute;font-size:6.5pt;line-height:8pt;font-weight:500;color:#8b9099;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.mz .al{position:absolute;height:0;border-top:.75pt solid #c9cdd3}
+.fine{position:absolute;font-size:6.6pt;line-height:8.6pt;font-weight:500;color:var(--ink);white-space:nowrap}
+/* the shared contact card on glass: no paper, no rule, ink from the pane */
+.ccwrap{position:absolute;inset:0}
+.ccwrap .cc, .ccwrap [class^="cc-"]{background-color:transparent}
+/* sign-in sheet and feedback card writing lines */
+.wl{position:absolute;border-bottom:1pt solid rgba(16,20,26,.55)}
+.org{position:absolute;width:0;height:0;z-index:1}
+.bleedfill{z-index:0}
+.bleedfill img{transform:scaleX(-1)}
+/* the contact card takes its ink from the pane it sits on (white on smoked glass) */
+.glass{--cc-ink:var(--ink);--cc-muted:var(--ink);--cc-accent:var(--ink)}
+.glass[data-used="dark"], .glass[data-tone="dark"]{--cc-ink:#ffffff;--cc-muted:#ffffff;--cc-accent:#ffffff}
+.glass[data-tone="dark"] .ccwrap, .glass[data-tone="dark"] .ccwrap *{color:#ffffff}

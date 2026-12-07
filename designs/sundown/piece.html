@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* Site is in private testing: visitors without the test pass go to the Coming soon page. */try{if(localStorage.getItem("bd-open")!=="1")location.replace("/")}catch(e){location.replace("/")}</script>
+<meta charset="utf-8">
+<title>BrochureDesk · Sundown</title>
+<link rel="stylesheet" href="ag.css">
+<script src="ag.js"></script>
+<script>window.Ivory = {esc: s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))};</script>
+<script src="plan.js"></script>
+<script src="planink.js"></script>
+<script src="../engine/baths.js"></script>
+<script src="../engine/agentcard.js"></script>
+<script src="ag-pieces.js"></script>
+<!-- Sundown · every single piece of the set (two-sided flyer, Open House flyer, Just Listed and Just Sold postcards, sign-in sheet,
+     feedback card). data.piece (from pieces.json) picks the builder in ag-pieces.js. Print adds 0.125 in bleed on the cards and the
+     white home-printer margin on the letter-size pieces. -->
+</head>
+<body>
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+window.brochureReady = (async function(){
+  const D = AG.data();
+  if(!D.listing){ document.getElementById('pages').innerHTML = '<p style="padding:20pt">No data injected.</p>'; return; }
+  await AG.setup(D);
+  const B = PC.build(D), issues = [...(B.issues || [])];
+  const f = AG.frame(D, B.W, B.H, B.html, B.glows);
+  document.getElementById('pages').innerHTML = f.html;
+  window.pieceSize = {W: f.W, H: f.H, bleed: f.bleed};
+  await AG.loaded();
+  AG.grain();
+  AG.fitWide();
+  if(PC.ctaFit) PC.ctaFit();
+  AG.snug();
+  AG.fill();
+  AG.notesFit();
+  if(window.ContactCard) ContactCard.fit(document);
+  if(D.plan && window.PlanInk) PlanInk.applyAll(D, true);
+  issues.push(...AG.focus(D));
+  window.brochureCheck = () => AG.check(D, issues);
+  window.photoPlacements = AG.placements;
+})();
+</script>
+</body>
+</html>

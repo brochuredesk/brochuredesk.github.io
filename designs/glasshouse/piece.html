@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* Site is in private testing: visitors without the test pass go to the Coming soon page. */try{if(localStorage.getItem("bd-open")!=="1")location.replace("/")}catch(e){location.replace("/")}</script>
+<meta charset="utf-8">
+<title>BrochureDesk · Glasshouse piece</title>
+<link rel="stylesheet" href="gh.css">
+<script src="gh.js"></script>
+<script src="planink.js"></script>
+<script src="../engine/baths.js"></script>
+<script src="../engine/factrepeat.js"></script>
+<script src="../engine/agentcard.js"></script>
+<script src="gh-fo.js"></script>
+<script src="gh-pc.js"></script>
+<script src="gh-extras.js"></script>
+<!-- Glasshouse single pieces, picked by the piece in pieces.json: the two-sided flyer (variant flyer, side front / back), the Open House
+     flyer (variant openhouse), the Just Listed and Just Sold postcards (size 6x9 / 6x11, side, card) and the Open House sign-in sheet
+     and feedback card (extra signin / feedback). -->
+</head>
+<body data-mode="email">
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+window.brochureReady = (async function(){
+  const D = GH.data();
+  if(!D.listing){ document.getElementById('pages').innerHTML = '<p style="padding:20pt">No data injected.</p>'; return; }
+  const P = D.piece || {};
+  document.body.dataset.mode = D.mode || 'email';
+  await GH.setup(D);
+  const [W, H] = P.trim || [612, 792];
+  const h = P.extra ? GX[P.extra](D, W, H) : P.variant === 'openhouse' ? FO.openHouse(D) : P.variant === 'flyer' ? (P.side === 'back' ? FO.flyerBack(D) : FO.flyerFront(D)) : PC.card(D, W, H);
+  const f = GH.frame(D, W, H, h);
+  document.getElementById('pages').innerHTML = f.html;
+  window.pieceSize = {W: f.W, H: f.H, bleed: f.bleed};
+  const issues = await GH.finish(D);
+  window.brochureCheck = () => GH.check(D, issues);
+  window.photoPlacements = GH.placements;
+})();
+</script>
+</body>
+</html>

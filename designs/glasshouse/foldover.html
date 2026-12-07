@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* Site is in private testing: visitors without the test pass go to the Coming soon page. */try{if(localStorage.getItem("bd-open")!=="1")location.replace("/")}catch(e){location.replace("/")}</script>
+<meta charset="utf-8">
+<title>BrochureDesk · Glasshouse fold-over</title>
+<link rel="stylesheet" href="gh.css">
+<script src="gh.js"></script>
+<script src="planink.js"></script>
+<script src="../engine/baths.js"></script>
+<script src="../engine/factrepeat.js"></script>
+<script src="../engine/agentcard.js"></script>
+<script src="gh-fo.js"></script>
+<!--
+  BrochureDesk · Glasshouse · 11 x 17 fold-over: one sheet folded once into four upright 8.5 x 11 panels, 0.125 in (9 pt) bleed.
+    FRONT  the house between two sheets of glass: the sky's reflection carries the street, the lawn's carries the words.
+    LEFT   the kitchen to the fold; its reflection under one sheet that runs across the fold; the dining area and the "What's new" pills.
+    RIGHT  the living room on the same horizon; three rooms as small sharp photos on the glass; the write-up.
+    BACK   the backyard; the listing's plan and every room's size on raised panes; the half-height contact card on its own pane.
+  Modes: proof = four panel pages 8.75 x 11.25 in; print = two spreads 17.25 x 11.25 in, each half clipped at the fold.
+-->
+</head>
+<body>
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+window.brochureReady = (async function(){
+  const D = GH.data();
+  if(!D.listing){ document.getElementById('pages').innerHTML = '<p style="padding:20pt">No data injected.</p>'; return; }
+  const mode = D.mode || 'proof';
+  await GH.setup(D);
+  const panels = {front: FO.front(D), back: FO.back(D, {}), left: FO.left(D), right: FO.right(D)};
+  const panel = h => `<div class="panel sheetbox">${h}</div>`;
+  let html = '';
+  if(mode === 'print'){
+    html += `<div class="page" data-page="outside" style="width:1242pt;height:810pt"><div class="half l">${panel(panels.back)}</div><div class="half r">${panel(panels.front)}</div></div>`;
+    html += `<div class="page" data-page="inside" style="width:1242pt;height:810pt"><div class="half l">${panel(panels.left)}</div><div class="half r">${panel(panels.right)}</div></div>`;
+  } else for(const id of ['front', 'back', 'left', 'right']) html += `<div class="page" data-page="${id}" style="width:630pt;height:810pt">${panel(panels[id])}</div>`;
+  document.getElementById('pages').innerHTML = html;
+  const issues = await GH.finish(D);
+  { const seen = new Map(); document.querySelectorAll('.page').forEach(pg => pg.querySelectorAll('.ph[data-photo]').forEach(el => { const id = el.dataset.photo, k = pg.dataset.page; if(seen.has(id) && seen.get(id) !== k) issues.push({slot: k + '.' + id, kind: 'photo-twice-in-foldover', detail: `${id} is on two panels`}); else seen.set(id, k); })); }
+  window.brochureCheck = () => GH.check(D, issues);
+  window.photoPlacements = GH.placements;
+})();
+</script>
+</body>
+</html>

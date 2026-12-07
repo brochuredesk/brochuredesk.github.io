@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* Site is in private testing: visitors without the test pass go to the Coming soon page. */try{if(localStorage.getItem("bd-open")!=="1")location.replace("/")}catch(e){location.replace("/")}</script>
+<meta charset="utf-8">
+<title>BrochureDesk · Glasshouse · Open House email</title>
+<link rel="stylesheet" href="gh.css">
+<script src="gh.js"></script>
+<script src="../engine/baths.js"></script>
+<script src="../engine/factrepeat.js"></script>
+<script src="gh-fo.js"></script>
+<script src="gh-email.js"></script>
+<!-- The email version of the Glasshouse Open House flyer (gh-email.js): one 600 px wide picture, drawn in CSS px, shot at 2x. -->
+<style>
+html,body{background:#fff}
+.page.email{margin:0}
+/* a room photo on the glass: sharp, round-cornered, raised; it is not an inset here so the glass beside it can show its mirror image */
+.ph.ge-room{box-shadow:0 5px 16px rgba(6,10,18,.26);z-index:3}
+.ph.ge-room::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.6px rgba(255,255,255,.78);pointer-events:none}
+</style>
+</head>
+<body data-mode="email">
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+window.brochureCheck = () => [{slot: 'page', kind: 'not-ready', detail: 'the email did not finish drawing'}];
+window.brochureReady = (async function(){
+  const D = GH.data();
+  if(!D.listing){ document.getElementById('pages').innerHTML = '<p style="padding:20px">No data injected.</p>'; return; }
+  await GH.setup(D);
+  GH.U = 'px'; GH.K = 1;
+  const m = GE.email(D);
+  document.getElementById('pages').innerHTML = `<div class="page email" data-page="${GH.esc((D.piece || {}).id || 'email')}" style="width:${m.W}px;height:${m.H}px"><div class="sheetbox sheet" style="left:0;top:0;width:${m.W}px;height:${m.H}px">${m.html}</div></div>`;
+  let issues = await GH.finish(D);
+  const refilled = GE.refill(D);   // narrow captions the engine's fill left ragged
+  issues = issues.filter(c => !(c.kind === 'last-line-short' && refilled.includes(c.slot)));
+  window.brochureCheck = () => GH.check(D, issues);
+  window.photoPlacements = GH.placements;
+})();
+</script>
+</body>
+</html>

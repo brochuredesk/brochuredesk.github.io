@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* Site is in private testing: visitors without the test pass go to the Coming soon page. */try{if(localStorage.getItem("bd-open")!=="1")location.replace("/")}catch(e){location.replace("/")}</script>
+<meta charset="utf-8">
+<title>BrochureDesk · Sundown fold-over</title>
+<link rel="stylesheet" href="ag.css">
+<script src="ag.js"></script>
+<script>window.Ivory = {esc: s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))};</script>
+<script src="plan.js"></script>
+<script src="planink.js"></script>
+<script src="../engine/baths.js"></script>
+<script src="../engine/agentcard.js"></script>
+<script src="ag-fo.js"></script>
+<!-- Sundown · 11 x 17 fold-over. Modes: proof = four panel pages 8.75 x 11.25 in; print = two spreads 17.25 x 11.25 in, each half
+     clipped at the fold. The faces are drawn in ag-fo.js; the field of each face is the page's own background. -->
+</head>
+<body>
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+window.brochureReady = (async function(){
+  const D = AG.data();
+  if(!D.listing){ document.getElementById('pages').innerHTML = '<p style="padding:20pt">No data injected.</p>'; return; }
+  const mode = D.mode || 'proof', issues = [];
+  await AG.setup(D);
+  const P = {front: FO.front(D), back: FO.back(D), left: FO.left(D), right: FO.right(D)};
+  issues.push(...(P.back.issues || []));
+  const panel = id => `<div class="panel" data-face="${id}">${P[id].html}${AG.grainTag(-9, -9, 630, 810)}</div>`;
+  const half = (id, side) => `<div class="half ${side}" style="background:${AG.bg(P[id].glows, side === 'l' ? 9 : 0, 9)}">${panel(id)}</div>`;
+  let html = '';
+  if(mode === 'print'){
+    html += `<div class="page" data-page="outside" style="width:1242pt;height:810pt">${half('back', 'l')}${half('front', 'r')}</div>`;
+    html += `<div class="page" data-page="inside" style="width:1242pt;height:810pt">${half('left', 'l')}${half('right', 'r')}</div>`;
+  } else for(const id of ['front', 'back', 'left', 'right']) html += `<div class="page" data-page="${id}" style="width:630pt;height:810pt;background:${AG.bg(P[id].glows, 9, 9)}">${panel(id)}</div>`;
+  document.getElementById('pages').innerHTML = html;
+  await AG.loaded();
+  AG.grain();
+  AG.fitWide();
+  AG.snug();
+  AG.fill();
+  AG.notesFit();
+  if(window.ContactCard) ContactCard.fit(document);
+  if(D.plan && window.PlanInk) PlanInk.applyAll(D, true);
+  issues.push(...AG.focus(D));
+  window.brochureCheck = () => AG.check(D, issues);
+  window.photoPlacements = AG.placements;
+})();
+</script>
+</body>
+</html>

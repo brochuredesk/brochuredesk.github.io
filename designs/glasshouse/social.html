@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* Site is in private testing: visitors without the test pass go to the Coming soon page. */try{if(localStorage.getItem("bd-open")!=="1")location.replace("/")}catch(e){location.replace("/")}</script>
+<meta charset="utf-8">
+<title>BrochureDesk · Glasshouse social</title>
+<link rel="stylesheet" href="gh.css">
+<style>
+/* socials are drawn in image px (gh-social.js); the page is exactly the image, no screen margin */
+html,body{margin:0;padding:0;background:#fff}
+.page{margin:0 !important}
+.srow{display:flex;align-items:center;white-space:nowrap}
+.sdot{display:inline-block;border-radius:50%;background:var(--gh-accent);flex:none}
+.t-time{font-weight:500;color:var(--ink);white-space:nowrap}
+.sx{overflow:visible}
+.evp{border:1px solid transparent;pointer-events:none}
+</style>
+<script src="gh.js"></script>
+<script src="gh-fo.js"></script>
+<script src="gh-social.js"></script>
+<!-- Glasshouse socials (Just Listed, Open House, Just Sold) in every shape, and the carousel's slides (data.piece.shape 'slide',
+     data.piece.photo). The house stands clear between two sheets of frosted glass; every word sits on glass. No slide or photo numbers. -->
+</head>
+<body data-mode="email">
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+window.brochureReady = (async function(){
+  const D = GH.data();
+  if(!D.listing){ document.getElementById('pages').innerHTML = '<p style="padding:20px">No data injected.</p>'; window.brochureCheck = () => []; return; }
+  GH.U = 'px'; GH.K = 0.5;
+  await GH.setup(D);
+  document.getElementById('pages').innerHTML = SOC.build(D);
+  const issues = SOC.fitLines(D);
+  issues.push(...await GH.finish(D));
+  window.brochureCheck = () => GH.check(D, issues);
+})();
+</script>
+</body>
+</html>

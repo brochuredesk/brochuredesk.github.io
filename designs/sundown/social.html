@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* Site is in private testing: visitors without the test pass go to the Coming soon page. */try{if(localStorage.getItem("bd-open")!=="1")location.replace("/")}catch(e){location.replace("/")}</script>
+<meta charset="utf-8">
+<title>BrochureDesk · Sundown · socials, carousel slides and the Open House email</title>
+<link rel="stylesheet" href="ag.css">
+<style>
+html,body{background:#16172b}
+.page.soc{margin:0;overflow:hidden}
+.soc .ag-grain{opacity:.3}
+.soc .t{white-space:nowrap}
+.soc .sd{font-family:var(--ag-display);font-style:italic;font-weight:400;color:#fff;letter-spacing:-.012em}
+.soc .sn{font-family:var(--ag-sans);font-weight:300;color:#fff;letter-spacing:.03em}
+.soc .sb{font-family:var(--ag-sans);font-weight:400;color:var(--ag-haze)}
+.soc .sk{font-family:var(--ag-sans);font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--ag-amber)}
+.soc .sk.w{color:#fff}
+.soc .sh{text-shadow:0 0 10px rgba(8,8,20,.9),0 0 3px rgba(8,8,20,.75)}
+.soc .ag-p{white-space:normal;text-align:left}
+.soc .row{display:flex;align-items:baseline}
+.soc .logo{position:absolute;z-index:5}
+.soc .logo img{display:block;width:100%;height:100%;object-fit:contain;object-position:right center}
+</style>
+<script src="ag.js"></script>
+<script src="../engine/baths.js"></script>
+<!-- Sundown on a screen. One file draws the Just Listed, Just Sold and Open House socials in every shape (post, story, square,
+     pin, wide, Google), the set's own carousel slides, and the Open House email. The same three marks as print: the hero melts into
+     the listing's own evening, fine grain, one thin horizon line. Type sizes come from how wide each shape shows on a phone
+     (templates/_shared/readsize.js): the event and the address at 16 px or more there, everything else at 12.
+       tall shapes    Just Listed and Open House: the hero from the top, the words under its melt. Just Sold: the words in the
+                      night sky, the house rising under them, a seller's line at the foot (never the home's features).
+       wide shapes    the house fills the frame; the horizon runs under it and the words hang from the line.
+       slides         one photo each, the room's name under its melt, three lines about it. No numbers anywhere.
+       email          600 px wide, the Open House flyer's own order: the event over the melt, the street, the facts, the agent. -->
+</head>
+<body>
+<script id="brochure-data" type="application/json">{}</script>
+<div id="pages"></div>
+<script>
+const SHOWN = {post: 393, slide: 393, square: 393, pin: 393, story: 393, wide: 330, gbp: 360, email: 360};
+const SLIDES = ['bar', 'kitchen', 'openplan', 'living2', 'dining', 'dining2', 'primary', 'primary3', 'bed2', 'laundry', 'patio', 'yard2', 'aerial', 'front3'];
+// the carousel after the post: Just Listed and Open House walk the house (photos that have their lines), Just Sold is two images
+window.SocialSlides = (D, moment) => { const rooms = ((D.companion || {}).social || {}).rooms || {}, ph = D.photos || {};
+  if(moment === 'js') return [(D.sw || {}).hero || 'front', 'living2'].filter(id => ph[id]);
+  const tags = Object.keys(rooms).filter(id => ph[id]);
+  return SLIDES.filter(id => tags.includes(id)).concat(tags.filter(id => !SLIDES.includes(id) && !/^front2?$/.test(id) && id !== 'living')); };
+
+function build(D){
+  const P = D.piece || {}, L = D.listing || {}, A = D.agent || {}, C = D.companion || {}, S = C.social || {}, esc = AG.esc, q = .75;
+  const email = P.kind === 'email', slide = P.shape === 'slide', shape = email ? 'email' : (P.shape || 'post');
+  const moment = email ? 'oh' : (P.moment || (P.kind === 'oh-social' ? 'oh' : 'jl'));
+  const IW = email ? 1200 : (P.px || [1080, 1350])[0], W = IW / 2, R = IW / (SHOWN[shape] || 393) / 2;
+  let H = email ? 868 : (P.px || [1080, 1350])[1] / 2;
+  const F = {ev: 16.6 * R, body: 12.5 * R, small: 10.5 * R, fine: 8.4 * R}, m = Math.round(W * .055);
+  const hero = ((((D.sw || {}).pc || {}).listed || {}).intro || {}).photo || (D.sw || {}).hero || 'front';
+  const O = AG.openHouse(D), word = moment === 'js' ? 'Just Sold' : 'Just Listed', J = C.justSold || {};
+  const place = [L.neighborhood, AG.place(L)].filter(Boolean).join('  ·  ');
+  const bn = window.BD && BD.bathNum ? (b => Object.assign(b, {num: String(b.num).replace(/<[^>]+>/g, '')}))(BD.bathNum(L)) : {num: L.baths, label: 'Full Baths'};   // plain text: the facts line is escaped (a half bath showed its markup)
+  const facts = [L.beds && `${L.beds} Bedrooms`, bn.num && `${bn.num} ${bn.label}`, L.sqft && `${Number(L.sqft).toLocaleString('en-US')} Square Feet`].filter(Boolean).join('  ·  ');
+  let h = '';
+  const fs = (s, lh) => `font-size:${s.toFixed(1)}px;line-height:${(lh || s * 1.22).toFixed(1)}px;`;
+  const T = (slot, x, y, html, cls, st, attrs) => `<div class="t ${cls || ''}" data-slot="${slot}" data-fixed="1" ${attrs || ''} style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;${st || ''}">${html}</div>`;
+  const TR = (slot, xr, y, html, cls, st, attrs) => `<div class="t ${cls || ''}" data-slot="${slot}" data-fixed="1" ${attrs || ''} style="right:${(W - xr).toFixed(1)}px;top:${y.toFixed(1)}px;text-align:right;${st || ''}">${html}</div>`;
+  const TC = (slot, y, html, cls, st, attrs) => `<div class="t ${cls || ''}" data-slot="${slot}" data-fixed="1" ${attrs || ''} style="left:0;width:${W}px;top:${y.toFixed(1)}px;text-align:center;${st || ''}">${html}</div>`;
+  const photo = (id, box, slot, o) => AG.ph(D, id, box.map(v => v * q), slot, o), hz = (x, y, w) => AG.hz(x * q, y * q, w * q);
+  const para = (slot, x, y, w, n, pool, size, lh) => AG.para(slot, x * q, y * q, w * q, n, pool, {fs: size * q, lh: lh * q});
+  // the agent row: name and phone at the left margin, the brokerage logo at the right one
+  const rowH = F.body * 1.6, agentRow = y => { const ns = F.body * 1.3, lh = Math.min(rowH * 1.15, 54), lw = lh * 3.7;
+    return `<div class="t row" style="left:${m}px;top:${y.toFixed(1)}px;gap:${(F.body * .8).toFixed(1)}px;height:${rowH.toFixed(1)}px">` +
+      `<span class="sd" data-slot="agent.name" data-fixed="1" style="font-style:normal;font-weight:500;letter-spacing:0;${fs(ns, rowH)}">${esc(A.name || '')}</span>` +
+      `<span class="sb" data-slot="agent.phone" data-fixed="1" style="font-weight:500;color:#fff;${fs(F.body * 1.04, rowH)}">${esc(A.phone || '')}</span></div>` +
+      (AG.logoSrc(D) ? `<div class="logo" style="right:${m}px;top:${(y + (rowH - lh) / 2).toFixed(1)}px;width:${lw.toFixed(1)}px;height:${lh.toFixed(1)}px"><img src="${esc(AG.logoSrc(D))}" alt=""></div>` : ''); };
+  // the house centered side to side and top to bottom in its space, whole (owner 12/5, Just Sold post): the photo is set wide enough
+  // that the house's middle can sit on the page's middle, never so wide that its sides leave the page; the box runs off the page edges
+  const centered = (id, y, ph, slot, melt) => { const p = (D.photos || {})[id] || {}, b = p.box; if(!b) return photo(id, [0, y, W, ph], slot, {melt, focus: '.5,.5'});
+    const a = (p.w || 3) / (p.h || 2), hc = (b[0] + b[2]) / 2, hw = b[2] - b[0], hv = b[3] - b[1];
+    let Wi = Math.max(W, ph * a, W / (2 * Math.max(.05, 1 - hc)), W / (2 * Math.max(.05, hc)));
+    Wi = Math.min(Wi, W * .94 / hw, ph * .94 * a / hv); Wi = Math.max(Wi, ph * a, W);
+    const L = Math.max(W - Wi, Math.min(0, W / 2 - hc * Wi)), Hi = Wi / a, T = Math.max(ph - Hi, Math.min(0, ph / 2 - (b[1] + b[3]) / 2 * Hi)), fy = Hi > ph + .5 ? -T / (Hi - ph) : .5;
+    return photo(id, [L, y, Wi, ph], slot, {melt, focus: `.5,${fy.toFixed(3)}`}); };
+  const p0 = (D.photos || {})[hero] || {}, a0 = (p0.w || 3) / (p0.h || 2), hb = p0.box || [.08, .1, .92, .9];
+  const capH = W / Math.max(1.2, (hb[2] - hb[0] + .05) * a0);   // the tallest box that still holds the whole house
+  const mb = shape === 'story' ? 104 : Math.round(m * 1.15);   // a story's foot clears the app's own reply bar; less left empty under the agent line (review 12/5)
+  let glows = [['violet', .2 * W, .82 * H, .7 * W, .3 * H, .8], ['rose', .92 * W, .7 * H, .5 * W, .24 * H, .5], ['ember', .5 * W, H, .5 * W, .14 * H, .35]];
+
+  if(email){
+    // ---- the Open House email: the flyer's own order at phone sizes
+    const ph = 330, ds = Math.min((W - 2 * m) / 8.95, 64); let y;
+    h += photo(hero, [0, 0, W, ph], 'email.hero', {melt: {bottom: .44}, focus: '.5,0'});
+    h += T('place', m, ph - F.small * 1.3 - 12, esc(L.neighborhood || L.city || ''), 'sk w sh', fs(F.small, F.small * 1.3));
+    y = ph + 4; h += T('oh.label', m, y, esc(O.label), 'sk w', `letter-spacing:.24em;${fs(40, 50)}`); y += 50;   // larger "Open House" tag (owner 12/5)
+    h += T('oh.date', m - 3, y, esc(O.long), 'sd', fs(ds, ds * 1.12), `data-fitw="${W - 2 * m}"`); y += ds * 1.12 + 2;
+    h += T('oh.time', m, y, esc(O.time), 'sn', fs(30, 38)); y += 38 + 12;
+    h += hz(0, y, W); y += 2 + 12;
+    h += T('address', m - 2, y, esc(L.address || ''), 'sd', fs(34, 42)); y += 42 + 2;
+    h += T('email.place', m, y, esc(AG.place(L)), 'sk', fs(F.small, F.small * 1.4), 'data-small="1"'); y += F.small * 1.4 + 12;
+    h += T('email.facts', m, y, esc(facts), 'sb', `color:#fff;${fs(F.body, F.body * 1.4)}`); y += F.body * 1.4 + 10;
+    h += para('email.intro', m, y, W - 2 * m, 4, (C.email || {}).intro, F.body, F.body * 1.42); y += 4 * F.body * 1.42 + 22;
+    h += agentRow(y); y += rowH + 18;
+    h += T('fineprint', m, y, esc([L.sqftSource ? `Square footage per ${L.sqftSource}` : '', 'Information deemed reliable but not guaranteed'].filter(Boolean).join('  ·  ') + '.'), 'sb', `color:var(--ag-soft);${fs(F.fine, F.fine * 1.3)}`, 'data-fine="1"'); y += F.fine * 1.3 + 22;
+    H = Math.round(y);
+    glows = [['violet', .25 * W, .55 * H, .8 * W, .2 * H, .7], ['rose', .9 * W, .5 * H, .5 * W, .16 * H, .4]];
+  } else if(slide){
+    // ---- a carousel slide: one photo, its name under the melt, three lines, no number
+    const id = P.photo || hero, p = (D.photos || {})[id] || {}, a = (p.w || 3) / (p.h || 2), rm = (S.rooms || {})[id] || {};
+    const cap = p.box ? W / Math.max(1.2, (p.box[2] - p.box[0] + .05) * a) : 440, plh = F.body * 1.42; let y;
+    if(moment === 'js'){ const ph = Math.min(cap, 396), cs = 28;
+      h += photo(id, [0, 0, W, ph], 'slide.photo', {melt: {bottom: .42}, focus: p.box ? '.5,0' : '.5,.45'});
+      y = ph + 4; h += T('moment', m - 3, y, word, 'sd', fs(66, 66)); y += 68;
+      h += T('address', m, y, esc(L.address || ''), 'sn', fs(27, 35)); y += 35 + 12;
+      h += hz(0, y, W); y += 2 + 14;
+      h += T('slide.cta', m - 1, y, esc(J.ctaHead || 'Thinking about selling?'), 'sd', fs(cs, cs * 1.3)); y += cs * 1.3;
+      h += T('slide.next', m, y, esc(J.ctaNext || 'Call or text me anytime.'), 'sb', fs(F.body, F.body * 1.45));
+      h += agentRow(H - mb - rowH);
+    } else { const ohS = moment === 'oh', tg = F.body * 1.6, tgh = tg * 1.3, ev = F.body * 1.4, ph = Math.min(cap, 440) - (ohS ? tgh + 4 : 0);
+      h += photo(id, [0, 0, W, ph], 'slide.photo', {melt: {bottom: .4}, focus: p.box ? '.5,0' : '.5,.45'});
+      y = ph + 4; h += T('slide.name', m - 3, y, esc(rm.lead || ''), 'sd', fs(58, 62)); y += 62 + 8;
+      h += hz(0, y, W); y += 2 + 14;
+      { const fb = ((S.intro || {}).s || []).slice(), k = fb.length ? [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % fb.length : 0;   // the fallback lines start at a different place on each slide: no sentence closes slide after slide
+        h += para('slide.text', m, y, W - 2 * m, 3, [].concat(rm.s || [], fb.slice(k), fb.slice(0, k)), F.body, plh); }
+      if(ohS){ const y1 = y + 3 * plh, room = H - mb - y1, y2 = y1 + Math.max(0, (room - tgh - ev) / 2);   // the larger "Open House" tag over the date and time, the pair centered in the space under the text (owner 12/5)
+        h += T('oh.label', m, y2, esc(O.label), 'sk w', `letter-spacing:.24em;${fs(tg, tgh)}`);
+        h += T('slide.event', m, y2 + tgh, esc([O.long, O.time].filter(Boolean).join('  ·  ')), 'sb', `font-weight:500;color:var(--ag-amber);${fs(F.body, ev)}`); }
+      else h += T('slide.place', m, H - mb - F.small * 1.4, esc([L.address, L.neighborhood].filter(Boolean).join('  ·  ')), 'sk', fs(F.small, F.small * 1.4), 'data-small="1"');
+    }
+  } else if(W > H){
+    // ---- wide shapes: the house fills the frame, the horizon under it, the words hanging from the line
+    const bh = (H - 6) / (1 - hb[1]), bw = bh * a0, Tp = 6 - hb[1] * bh, hbm = hb[3] * bh + Tp;
+    let Lx = (W - (hb[2] - hb[0]) * bw) / 2 - hb[0] * bw; Lx = Math.max(W - bw, Math.min(0, Lx)); Lx = Math.max(8 - hb[0] * bw, Math.min(Lx, W - 8 - hb[2] * bw)); Lx = Math.max(W - bw, Math.min(0, Lx));
+    h += photo(hero, [Lx, Tp, bw, bh], 'social.hero', {melt: {bottom: Math.min(.6, 1 - hb[3] + .03)}});
+    window._steep = hb[3];   // the wide melt falls fast under the house, so the words sit on the evening, not on the lawn
+    const y0 = hbm + 8, foot = Math.max(16, m * .5), top = y0 + 2 + 8, avail = H - foot - top, as = F.ev + .6, ah = as * 1.17, xr = W - m;
+    h += hz(0, y0, W);
+    if(moment === 'oh'){ const ls = (F.ev + .4) * 1.24, lh = ls * .98, tsz = F.ev + .4, g = 1, ds = Math.max((F.ev + .4) * 1.12, Math.min((W - 2 * m) / 8.95, (avail - lh - ah - rowH - 3 * g) / 1.1)), dh = ds * 1.1;
+      const slack = Math.max(0, avail - lh - dh - ah - rowH) / 3; let y = top;
+      h += T('oh.label', m, y, esc(O.label), 'sk w sh', `letter-spacing:.14em;${fs(ls, lh)}`) + TR('oh.time', xr, y + (lh - tsz * 1.16) / 2, esc(O.time), 'sn sh', fs(tsz, tsz * 1.16)); y += lh + slack;
+      h += T('oh.date', m - 3, y, esc(O.long), 'sd sh', fs(ds, dh), `data-fitw="${W - 2 * m}"`); y += dh + slack;
+      h += T('address', m, y, esc(L.address || ''), 'sn', fs(as, ah)) + TR('place', xr, y + (ah - F.small * 1.3) / 2, esc(L.neighborhood || L.city || ''), 'sk', fs(F.small, F.small * 1.3)); y += ah + slack;
+      h += agentRow(H - foot - rowH);
+    } else { const sold = moment === 'js', ws = Math.min((avail - ah - rowH - 12) / .98, sold ? (W - 2 * m - F.body * 1.1 * 6.8 - 20) / 4.1 : (W - 2 * m) / 4.9), wh = ws * .98, slack = Math.max(0, avail - wh - ah - rowH) / 2; let y = top;
+      h += T('moment', m - 4, y, word, 'sd sh', fs(ws, wh));
+      if(sold){ const cs = F.body * 1.1; h += TR('social.cta', xr, y + (wh - cs * 2.5) / 2, esc(J.ctaHead || 'Thinking about selling?').replace(/\s+(\S+)$/, '<br>$1'), 'sd sh', fs(cs, cs * 1.25)); }
+      y += wh + slack;
+      h += T('address', m, y, esc(L.address || ''), 'sn', fs(as, ah)); y += ah + slack;
+      h += agentRow(H - foot - rowH);
+    }
+    glows = [['violet', .25 * W, H, .7 * W, .4 * H, .8], ['rose', .9 * W, .9 * H, .5 * W, .3 * H, .5]];
+  } else if(moment === 'js' && shape === 'story'){
+    // ---- Just Sold story (owner 12/6: total redesign). The house whole at the top, melting into the evening; "Just Sold" set
+    // very large on two staggered lines (Just at the left margin, Sold at the right one) so the words own the middle of the
+    // screen. The stagger leaves two pockets and each holds a fact: the neighborhood and city beside "Just", the street beside
+    // "Sold". Then the horizon, and the seller's side: the question, a short note, the agent. No features of the home.
+    const K = (((D.sw || {}).pc || {}).sold || {}).intro, n = K ? 4 : 0, plh = F.body * 1.42, fh = F.body * 1.45;
+    const ph = Math.min(capH, 372), cs = Math.max(F.ev + 11, 34), ch = cs * 1.25;
+    const under = 22 + 2 + 18 + ch + fh + (n ? 8 + n * plh : 0) + 20 + rowH;
+    const y0 = ph - 30, room = H - mb - under - y0, ws = Math.min(room / 1.64, (W - 2 * m) / 3.05, 200), l2 = ws * .8, wh = ws * 1.64, g = Math.max(0, room - wh) / 3;
+    const jw = ws * 1.74, sw = ws * 1.86, gap = ws * .12, y = y0 + g;   // the words' widths in this face, and the air kept beside them
+    h += photo(hero, [0, 0, W, ph], 'social.hero', {melt: {bottom: .46}, focus: '.5,0'});
+    h += `<div class="t sd sh" data-slot="moment" data-fixed="1" style="left:${m - 6}px;width:${W - 2 * m + 6}px;top:${y.toFixed(1)}px;${fs(ws, ws * .84)}"><span style="display:block">Just </span><span style="display:block;text-align:right;margin-top:${(l2 - ws * .84).toFixed(1)}px">Sold</span></div>`;
+    { // beside "Just": the neighborhood over the city, right-aligned, centered on the word's lowercase
+      const ps = F.small * 1.12, pl = ps * 1.6, zm = /^(.*\S)\s+(\d{5}(?:-\d{4})?)$/.exec(AG.place(L) || ''), lines = [L.neighborhood].concat(zm ? [zm[1], zm[2]] : [AG.place(L)]).filter(Boolean), pw = W - 2 * m - jw - gap;
+      lines.forEach((t, i) => { h += TR(i ? 'place.city' : 'place', W - m, y + ws * .47 - lines.length * pl / 2 + i * pl, esc(t), 'sk', `white-space:nowrap;${fs(ps, pl)}`, `data-small="1" data-fitw="${pw.toFixed(1)}"`); });
+      // beside "Sold": the street, its number in the display face, centered on the word
+      const mt = /^\s*(\S*\d\S*)\s+(.+)$/.exec(L.address || ''), ns = ws * .3, ss = Math.max(F.ev + 3, 26), aw = W - 2 * m - sw - gap, ah = (mt ? ns * 1.14 : 0) + ss * 1.25;
+      h += `<div data-slot="address" data-fixed="1" style="left:${m}px;width:${aw.toFixed(1)}px;top:${(y + ws * 1.24 - ah / 2).toFixed(1)}px;text-wrap:balance;${fs(ss, ss * 1.25)}" class="t sn">` +
+        (mt ? `<span class="sd" style="display:block;${fs(ns, ns * 1.14)}">${esc(mt[1])} </span>${esc(mt[2])}` : esc(L.address || '')) + `</div>`; }
+    let y2 = y + wh + g + 22;
+    h += hz(0, y2, W); y2 += 2 + 18 + g;
+    h += T('social.cta', m - 1, y2, esc(J.ctaHead || 'Thinking about selling?'), 'sd', fs(cs, ch)); y2 += ch;
+    h += T('social.next', m, y2, esc(J.ctaNext || 'Call or text me anytime.'), 'sb', `font-weight:500;color:var(--ag-amber);${fs(F.body, fh)}`); y2 += fh;
+    if(n) h += para('social.note', m, y2 + 8, W - 2 * m, n, K, F.body, plh);
+    h += agentRow(H - mb - rowH);
+    glows = [['violet', .8 * W, .5 * H, .8 * W, .2 * H, .8], ['rose', .12 * W, .56 * H, .6 * W, .16 * H, .5], ['violet', .25 * W, .92 * H, .7 * W, .18 * H, .6], ['ember', .5 * W, H, .5 * W, .1 * H, .3]];
+  } else if(moment === 'js'){
+    // ---- Just Sold, tall: the words in the night sky, the street under them, the house rising, a seller's line at the foot
+    const top = shape === 'story' ? 132 : Math.round(m * .8), ws = Math.min((W - 2 * m) / 4.1, 124), wh = ws * .9, as = Math.max(F.ev + 3, 27), ah = as * 1.3, cs = Math.max(F.ev + 5, 28), ch = cs * 1.3, fh = F.body * 1.45;
+    let y = top; h += TC('place', y, esc(place), 'sk', fs(F.small, F.small * 1.3)); y += F.small * 1.5;
+    h += TC('moment', y, word, 'sd', fs(ws, wh)); y += wh;
+    h += TC('address', y, esc(L.address || ''), 'sn', fs(as, ah)); y += ah + 6;
+    const bst = 10 + ch + fh + 12 + 2 + 14 + rowH, ph = Math.min(capH, H - mb - bst - y), slack = Math.max(0, H - mb - bst - y - ph) / 3;
+    h += centered(hero, y, ph, 'social.hero', {top: .16, bottom: .3}); y += ph + 10 + slack;
+    h += T('social.cta', m - 1, y, esc(J.ctaHead || 'Thinking about selling?'), 'sd', fs(cs, ch)); y += ch;
+    h += T('social.next', m, y, esc(J.ctaNext || 'Call or text me anytime.'), 'sb', fs(F.body, fh)); y += fh + 12 + slack;
+    h += hz(0, y, W);
+    h += agentRow(H - mb - rowH);
+    glows = [['violet', .8 * W, .1 * H, .7 * W, .22 * H, .8], ['rose', .25 * W, .2 * H, .6 * W, .16 * H, .45], ['violet', .2 * W, .9 * H, .7 * W, .2 * H, .6]];
+  } else {
+    // ---- Just Listed and Open House, tall: the hero from the top, the words under its melt
+    // Open House story (owner 12/6): a longer write-up (6 lines), a slightly larger "Open House" tag, and the event block centered
+    // top to bottom between the photo and the horizon line (it sat pressed up under the photo)
+    const oh = moment === 'oh', tall = shape === 'pin' || shape === 'story', ohStory = oh && shape === 'story', n = ohStory ? 6 : tall ? 3 : 0, plh = F.body * 1.42, fh = F.body * 1.45;
+    const ws = Math.min((W - 2 * m) / 4.85, 112), wh = ws * .98, as = oh ? Math.max(F.ev + 1, 24) : Math.max(F.ev + 3, 27), ah = as * 1.3;
+    const ls = Math.max(F.ev + 2, 25) * (ohStory ? 1.6 : oh ? 1.4 : 1), lh = ls * 1.3, ds = Math.min((W - 2 * m) / 8.95, 70), dh = ds * 1.12, ts = Math.max(F.ev + 3, 27), th = ts * 1.3;
+    const stack = (oh ? lh + dh + th + 10 + 2 + 10 + ah : wh + 2 + ah + 12 + 2 + 12 + fh) + (n ? 8 + n * plh : 0) + 16 + rowH + (ohStory ? 4 : 0);
+    // the Open House story gives its event block room to breathe (at least 24 px above and below it): the hero gets shorter, never
+    // under 310 px, so the whole house still shows above the melt (the cut comes off the lawn)
+    const ph = Math.min(capH, ohStory ? Math.max(310, H - mb - stack - 6 - 4 * 24) : H - mb - stack - 6), g = Math.max(0, H - mb - stack - 6 - ph) / (ohStory ? 4 : 3); let y = ph + 6 + (ohStory ? 4 + g : 0);
+    h += photo(hero, [0, 0, W, ph], 'social.hero', {melt: {bottom: .46}, focus: '.5,0'});
+    h += T('place', m, ph - F.small * 1.3 - 10, esc(place), 'sk w sh', fs(F.small, F.small * 1.3));
+    if(oh){
+      h += T('oh.label', m, y, esc(O.label), 'sk w', `letter-spacing:.22em;${fs(ls, lh)}`); y += lh;   // larger "Open House" tag (owner 12/5)
+      h += T('oh.date', m - 3, y, esc(O.long), 'sd', fs(ds, dh), `data-fitw="${W - 2 * m}"`); y += dh;
+      h += T('oh.time', m, y, esc(O.time), 'sn', fs(ts, th)); y += th + 10 + g;
+      h += hz(0, y, W); y += 2 + 10 + g;
+      h += T('address', m, y, esc(L.address || ''), 'sn', fs(as, ah)); y += ah;
+    } else {
+      h += T('moment', m - 4, y, word, 'sd', fs(ws, wh)); y += wh + 2;
+      h += T('address', m, y, esc(L.address || ''), 'sn', fs(as, ah)); y += ah + 12 + g;
+      h += hz(0, y, W); y += 2 + 12 + g;
+      h += T('social.facts', m, y, esc(facts), 'sb', `color:#fff;${fs(F.body, fh)}`); y += fh;
+    }
+    if(n) h += para('social.intro', m, y + 8, W - 2 * m, n, S.intro, F.body, plh);
+    h += agentRow(H - mb - rowH);
+  }
+  const bg = AG.bg(glows.map(gl => [gl[0]].concat(gl.slice(1, 5).map(v => v * q), gl[5])), 0, 0);
+  return `<div class="page soc panel${email ? ' em' : ''}" data-page="${esc(P.id || 'social')}" style="width:${W}px;height:${H}px;background:${bg}">${h}${email ? '' : AG.grainTag(0, 0, W * q, H * q)}</div>`;
+}
+
+window.brochureReady = (async function(){
+  const D = AG.data();
+  if(!D.listing){ document.getElementById('pages').innerHTML = '<p style="padding:20pt">No data injected.</p>'; return; }
+  await AG.setup(D);
+  document.getElementById('pages').innerHTML = build(D);
+  await AG.loaded();
+  if(window._steep){ const A = window._steep * 100, pc = v => Math.min(100, A + v * AG.MELT).toFixed(1) + '%', g = `linear-gradient(to bottom, #000 0, #000 ${pc(-2)}, rgba(0,0,0,.52) ${pc(5)}, rgba(0,0,0,.27) ${pc(13)}, rgba(0,0,0,.11) ${pc(23)}, rgba(0,0,0,.03) ${pc(34)}, transparent ${pc(44)})`;
+    document.querySelectorAll('.ph[data-slot-photo="social.hero"] img').forEach(i => { i.style.webkitMaskImage = g; i.style.maskImage = g; }); }
+  AG.grain();
+  // a long date draws in until it ends at the margin
+  document.querySelectorAll('[data-fitw]').forEach(el => { const max = +el.dataset.fitw; let z = parseFloat(getComputedStyle(el).fontSize), k = 0; while(el.getBoundingClientRect().width > max && k++ < 90){ z *= .985; el.style.fontSize = z.toFixed(2) + 'px'; } });
+  AG.fill();
+  const issues = AG.focus(D);
+  window.brochureCheck = () => AG.check(D, issues);
+  window.photoPlacements = AG.placements;
+})();
+</script>
+</body>
+</html>
