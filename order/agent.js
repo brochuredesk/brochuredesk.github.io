@@ -2007,13 +2007,20 @@
     if(!pkg.design){ const l = await eligible(); pkg.design = l[0] ? l[0].d.id : 'ivory'; }
     pkg.stage = pkg.stage === 'writing' ? 'rough' : pkg.stage;
     show('vRough');
+    await roughMenu(start);
+    $('#roughTitle').textContent = `Rough draft: ${pkg.listing.address}`;
+    $('#copyStyle').value = pkg.copyStyle; $('#styleSample').textContent = `Sounds like: "${STYLE_SAMPLE[pkg.copyStyle]}"`;
+    swatches(); await designTabs(); drawStrip(); await fontBox(); planControls(); await drawRough(); drawExtras('extrasRough');
+  }
+  // The piece menu belongs to the design on screen: rebuilt when the rough draft opens and when another design's tab is picked
+  // (12/8/2026: a tab kept the first design's menu, so a piece the new design shows as Coming soon drew nothing and the last
+  // design's pictures stayed up).
+  async function roughMenu(start){
+    await spec(pkg.design);
     const ps = piecesOf(pkg);
     roughPiece = start || (ps.includes(roughPiece) ? roughPiece : ps[0]);   // full package opens on the fold-over
     $('#roughPiece').innerHTML = ps.map(id => `<option value="${id}"${id === roughPiece ? ' selected' : ''}>${pieceLabel(id)}</option>`).join('')
       + soonOf(pkg).filter(id => (SOON[pkg.design] || []).includes(id)).map(id => `<option disabled>${pieceLabel(id)} (Coming soon)</option>`).join('');
-    $('#roughTitle').textContent = `Rough draft: ${pkg.listing.address}`;
-    $('#copyStyle').value = pkg.copyStyle; $('#styleSample').textContent = `Sounds like: "${STYLE_SAMPLE[pkg.copyStyle]}"`;
-    swatches(); await designTabs(); drawStrip(); await fontBox(); planControls(); await drawRough(); drawExtras('extrasRough');
   }
   $('#roughPiece').onchange = e => { roughPiece = e.target.value; drawRough(); };
   async function designTabs(){
@@ -2022,7 +2029,7 @@
     const cur = l.filter(({d}) => d.id === pkg.design).concat(l.filter(({d}) => d.id !== pkg.design));
     $('#designFlip').innerHTML = `<span class="flipnote">Design</span>` + cur.map(({d}) => `<button type="button" role="tab" aria-selected="${d.id === pkg.design}" data-flip="${d.id}">${esc(d.name)}${d.test ? ' (test)' : ''}</button>`).join('');
     $('#designFlip').scrollLeft = 0;
-    $$('[data-flip]').forEach(b => b.onclick = async () => { pkg.design = b.dataset.flip; save(); await designTabs(); drawStrip(); await fontBox(); drawRough(); drawExtras('extrasRough'); });
+    $$('[data-flip]').forEach(b => b.onclick = async () => { pkg.design = b.dataset.flip; save(); await roughMenu(); await designTabs(); drawStrip(); await fontBox(); drawRough(); drawExtras('extrasRough'); });
   }
   function swatches(){
     const box = $('#swatches');
@@ -2112,6 +2119,7 @@
     const S = await spec(pkg.design); S.design = pkg.design;
     const parts = partsFor(S, roughPiece, pkg);
     const box = $('#roughProof');
+    if(!parts){ box.className = 'proof single'; box.innerHTML = ''; return; }   // this design doesn't have the piece: never leave another design's pictures up
     box.className = 'proof ' + (roughPiece === 'foldover' ? 'fold' : parts.length > 1 ? 'two' : 'single');
     await drawParts(box, pkg.design, parts, await dataFor(pkg.design, false), wirePhotos);
   }
