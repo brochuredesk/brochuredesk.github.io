@@ -20,7 +20,8 @@
   // write-up; the facts down the night beside it; the gold plate over the slab's corner with the neighborhood ----------
   FO.front = D => { const L = D.listing, K = (D.sw || {}).front || {}; let h = '';
     const py = 436, sy = 396, sx = 452;
-    h += CT.photo(D, K.hero || 'front', -9, -9, 630, py + 9, 'front.hero', {keep: [0, 0, 1, (sy + 9)/(py + 9)]});
+    const ph0 = CT.heroH(D, K.hero || 'front', 630, sy + 9 + 16, py + 9);   // 12/6: as the flyer front, the whole house inside the trim
+    h += CT.photo(D, K.hero || 'front', -9, -9, 630, ph0, 'front.hero', {keep: [0, 0, 1, (sy + 9)/ph0]});
     h += CT.slab(-9, sy, sx + 9, 801 - sy, 'lapis', {fascia: 't'});
     const tw = sx - M - 24, am = /^(\d+\S*)\s+(.+)$/.exec(String(L.address || ''));
     h += CT.one('front.address', M, sy + 22, tw, '', {cls: 'addr', size: [54, 34], lh: 1.0, html: am ? `${esc(am[1])}<br>${esc(am[2])}` : esc(L.address)});
@@ -79,8 +80,8 @@
     h += CT.kick(pre + '.rooms.kicker', rx, 22, rw, 'Room sizes');
     const want = plan ? Math.min(tyb - ty0, rows.length*27) : Math.min(tyb - ty0 - 92, rows.length*21), rest = tyb - ty0 - want;
     h += CT.roomTable(rows, rx, ty0, rw, want, pre + '.rooms', {cls: 'on', size: 9.4});
-    if(!plan && T) h += CT.tx(pre + '.top.cap', rx, ty0 + want + 14, rw, rest - 14, T, {size: [9.8, 9], lh: 1.36, lead: '', group: 'cap'});
-    else if(rest > 40) h += CT.tx(pre + '.rooms.note', rx, ty0 + want + 14, rw, rest - 14, K.roomsNote || {s: []}, {size: [9.8, 9], lh: 1.36, group: 'cap'});
+    if(!plan && T) h += CT.tx(pre + '.top.cap', rx, ty0 + want + 14, rw, rest - 14, T, {size: [9.8, 9], lh: 1.36, lead: '', group: 'topcap'});
+    else if(rest > 40) h += CT.tx(pre + '.rooms.note', rx, ty0 + want + 14, rw, rest - 14, K.roomsNote || {s: []}, {size: [9.8, 9], lh: 1.36, group: 'topcap'});
     h += CT.plate(pre + '.plan.label', cx - 96, y1 - 16, 621 - cx + 96, 36, plan || !T ? 'Floor plan  ·  every room' : FO.roomLabel(T), {size: 9.6, track: plan ? 2.2 : 1.8});
     const y2 = y1 + 34, pb = 566, sy = 538, P = o.flyer ? (K.photos || []).slice(0, 2) : [K.photo, K.aerial].filter(Boolean), gx = 312;
     const cy = sy + 16, chh = 54, cardY = 792 - 24 - 70, sb = cardY - 15;

@@ -65,20 +65,18 @@
         if(a.width && a.height){ kc[0] = Math.max(kc[0], (b.left - a.left)/a.width); kc[1] = Math.max(kc[1], (b.top - a.top)/a.height); kc[2] = Math.min(kc[2], (b.right - a.left)/a.width); kc[3] = Math.min(kc[3], (b.bottom - a.top)/a.height); } }
       if(p.box){ const [x0, y0, x1, y1] = p.box;
         const place = (lo, hi, v, k0, k1) => { if(v >= 1) return .5; const want = (lo + hi)/2 - v*(k0 + k1)/2; return Math.min(1 - v, Math.max(0, want))/(1 - v); };
-        if(vis.w < 1) fx = place(x0, x1, vis.w, keep[0], keep[2]);
-        if(vis.h < 1) fy = place(y0, y1, vis.h, keep[1], keep[3]);
-        const shown = (fx, fy) => { const offx = (1 - vis.w)*fx, offy = (1 - vis.h)*fy; return [offx + vis.w*kc[0], offy + vis.h*kc[1], offx + vis.w*kc[2], offy + vis.h*kc[3]]; };
-        const fits = s => !(x0 < s[0] - .004 || x1 > s[2] + .004 || y0 < s[1] - .004 || y1 > s[3] + .004);
-        let s = shown(fx, fy);
-        // 12/6 versions: when the house does not fit centered in the box with its bleed, center it in the part inside the trim instead
-        // (a tall house on a short strip); a crop that already fits, or that cannot fit either way, is left exactly as it was
-        if(!fits(s)){ const fx2 = vis.w < 1 ? place(x0, x1, vis.w, kc[0], kc[2]) : fx, fy2 = vis.h < 1 ? place(y0, y1, vis.h, kc[1], kc[3]) : fy, s2 = shown(fx2, fy2);
-          if(fits(s2)){ fx = fx2; fy = fy2; s = s2; } }
-        const [wx0, wy0, wx1, wy1] = s;
-        if(!fits(s))
+        // 12/6: centered in the part that shows (inside the trim), the same part the check below holds it to
+        if(vis.w < 1) fx = place(x0, x1, vis.w, kc[0], kc[2]);
+        if(vis.h < 1) fy = place(y0, y1, vis.h, kc[1], kc[3]);
+        const offx = (1 - vis.w)*fx, offy = (1 - vis.h)*fy, wx0 = offx + vis.w*kc[0], wx1 = offx + vis.w*kc[2], wy0 = offy + vis.h*kc[1], wy1 = offy + vis.h*kc[3];
+        if(x0 < wx0 - .004 || x1 > wx1 + .004 || y0 < wy0 - .004 || y1 > wy1 + .004)
           issues.push({slot: el.dataset.slotPhoto || el.dataset.photo, kind: 'house-cropped', detail: `the whole house does not fit the part of this photo left clear of the slabs (house ${[x0, y0, x1, y1].join(' ')}, shown ${[wx0, wy0, wx1, wy1].map(v => v.toFixed(3)).join(' ')})`}); }
       img.style.objectPosition = `${(fx*100).toFixed(1)}% ${(fy*100).toFixed(1)}%`; });
     return issues; };
+  // 12/6: how tall a full-width hero photo box (w pt wide) may be and still show the photo's whole width, so a house that runs nearly
+  // edge to edge in the photo keeps both ends: never taller than hi (the layout's box), never shorter than lo (it must still reach under
+  // the slab); a photo with no house box keeps hi
+  CT.heroH = (D, id, w, lo, hi) => { const p = (D.photos || {})[id] || {}; if(!p.box || !p.w || !p.h) return hi; return Math.max(lo, Math.min(hi, w/(p.w/p.h))); };
   CT.placements = () => [...document.querySelectorAll('.ph img')].map(img => ({src: img.getAttribute('src'), w: img.parentElement.clientWidth/96, h: img.parentElement.clientHeight/96}));
   // one physical space per photo (data.sw.spaces); a piece shows each space once
   CT.space = (D, id) => (((D.sw || {}).spaces || {})[id]) || String(id);

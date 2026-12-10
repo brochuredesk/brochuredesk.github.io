@@ -8,7 +8,8 @@
     const body = 15, small = 12.5, M = 20, tw = W - 2*M;
     const kick = (slot, x, y, w, t, color) => `<div class="kick" data-slot="${slot}" data-fixed="1" data-lines="1" data-small="1" style="left:${x}pt;top:${y}pt;width:${w}pt;font-size:${small}pt;line-height:${small*1.3}pt;letter-spacing:2.4pt;${color ? `color:${color};` : ''}">${esc(t)}</div>`;
     // ---- the house, the gold slab with the event over its foot
-    const hb = 262, gy = 228, gw = 372, ex = M, ew = gw - M - 18;
+    // 12/6 (taller houses): the gold slab steps down until the whole house shows above it; the photo grows with it
+    const hp = (D.photos || {})[K.hero || 'front'] || {}, Hp = hp.w ? W/(hp.w/hp.h) : 0, gy = hp.box && Hp > 262 ? Math.max(228, Math.ceil((hp.box[3] - hp.box[1] + .02)*Hp)) : 228, hb = gy + 34, gw = 372, ex = M, ew = gw - M - 18;
     h += CT.photo(D, K.hero || 'front', 0, 0, W, hb, 'oh.hero', {keep: [0, 0, 1, gy/hb]});
     let y = gy + 16, g = '';
     g += CT.one('oh.label', ex, y, ew, O.label, {cls: 'head ink', size: [21, 20], lh: 1.2, style: 'font-weight:600;z-index:7'}); y += 21*1.2 + 6;

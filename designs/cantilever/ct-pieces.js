@@ -14,7 +14,10 @@
   // headline and the write-up; the facts down the night at the left; a room off the foot's right corner, its lines beside it ----------
   P.flyerFront = D => { const L = D.listing, K = ((D.companion || {}).flyer || {}).front || {}, side = K.side || {}; let h = '';
     const py = 436, sy = 396, sx = 170, sb = 646;
-    h += CT.photo(D, K.hero || 'front', -9, -9, 630, py + 9, 'flyer.hero', {keep: [0, 0, 1, (sy + 9)/(py + 9)]});
+    // 12/6: the photo ends as high as it needs to (still under the slab) for the whole house to show inside the trim: a photo cut to
+    // the box's width lost the house's ends past the trim (house-cropped, once the check stopped counting the bleed as shown)
+    const ph0 = CT.heroH(D, K.hero || 'front', 630, sy + 9 + 16, py + 9);
+    h += CT.photo(D, K.hero || 'front', -9, -9, 630, ph0, 'flyer.hero', {keep: [0, 0, 1, (sy + 9)/ph0]});
     h += CT.slab(sx, sy, 621 - sx, sb - sy, 'lapis', {fascia: 't'});
     h += CT.plate('flyer.place', -9, sy + 14, sx + 50 + 9, 40, [L.neighborhood, L.city].filter(Boolean).join('  ·  '), {size: 9.6});
     const tx = sx + 50 + 22, tw = 612 - M - tx;
@@ -31,15 +34,19 @@
   // ---------- OPEN HOUSE FLYER: the house full bleed; the event on a large gold slab off the left edge (the date is the largest type
   // on the page); the lapis slab beside and under it with the street and the facts; two rooms with their lines; the card ----------
   P.openHouse = D => { const L = D.listing, K = (D.companion || {}).openhouse || {}, O = CT.openHouse(D), row = (K.row || []).slice(0, 2); let h = '';
-    const py = 396, gy = 332, gb = 520, gx = 322, ly = 378, lb = 506, g0 = gy + 6;   // the gold slab is the taller plane: the lapis tucks in beside it
+    // 12/6 (taller houses): the gold slab's top steps down (at most 22 pt) until the whole house shows above it
+    const hp = (D.photos || {})[K.hero || 'front'] || {}, Hp = hp.w ? 630/(hp.w/hp.h) : 0, gy = hp.box && Hp > 405 ? Math.min(354, Math.max(332, Math.ceil((hp.box[3] - hp.box[1] + .02)*Hp))) : 332;
+    const py = 396, gb = 520, gx = 322, ly = 378, lb = 506, g0 = gy + 6;   // the gold slab is the taller plane: the lapis tucks in beside it
     h += CT.photo(D, K.hero || 'front', -9, -9, 630, py + 9, 'oh.hero', {keep: [0, 0, 1, (gy + 9)/(py + 9)]});
     h += CT.slab(gx - 30, ly, 621 - gx + 30, lb - ly, 'lapis', {fascia: 't'});
     h += CT.slab(-9, gy, gx + 9, gb - gy, 'gold', {style: 'z-index:3'});
-    const ex = M, ew = gx - 22 - ex, ds = Math.min(42, Math.floor(4*(ew - 2)/Math.max(CT.em(O.weekday + ',', 'Geologica', 600), CT.em(O.monthDay, 'Geologica', 600)))/4);
-    h += CT.one('oh.label', ex, g0 + 14, ew, O.label, {cls: 'head ink', size: [20, 20], lh: 1.2, style: 'font-weight:600'});
-    if(O.long){ h += CT.one('oh.weekday', ex, g0 + 44, ew, O.weekday + ',', {cls: 'addr ink', size: [ds, ds], lh: 1.0});
-      h += CT.one('oh.date', ex, g0 + 44 + ds, ew, O.monthDay, {cls: 'addr ink', size: [ds, ds], lh: 1.0}); }
-    if(O.time) h += CT.one('oh.time', ex, g0 + 44 + 2*ds + 6, ew, O.time, {cls: 'head ink', size: [23, 16], lh: 1.15});
+    // (12/6) a gold slab that starts lower is shorter: the date steps down (42 to about 34 pt at the most) and the event moves up with it,
+    // so the event stays centered in the slab with the same room above and below as on the approved flyer
+    const sh = gy - 332, ex = M, ew = gx - 22 - ex, ds = Math.min(42 - Math.round(sh*.36*4)/4, Math.floor(4*(ew - 2)/Math.max(CT.em(O.weekday + ',', 'Geologica', 600), CT.em(O.monthDay, 'Geologica', 600)))/4), ey = g0 + 44 - Math.round(sh*.3);
+    h += CT.one('oh.label', ex, g0 + 14 - Math.round(sh*.2), ew, O.label, {cls: 'head ink', size: [20, 20], lh: 1.2, style: 'font-weight:600'});
+    if(O.long){ h += CT.one('oh.weekday', ex, ey, ew, O.weekday + ',', {cls: 'addr ink', size: [ds, ds], lh: 1.0});
+      h += CT.one('oh.date', ex, ey + ds, ew, O.monthDay, {cls: 'addr ink', size: [ds, ds], lh: 1.0}); }
+    if(O.time) h += CT.one('oh.time', ex, ey + 2*ds + 6, ew, O.time, {cls: 'head ink', size: [23, 16], lh: 1.15});
     const rx = gx + 22, rw = 612 - M - rx + 6;
     h += CT.kick('place.hood', rx, ly + 17, rw, L.neighborhood || L.city || '');
     h += CT.one('address', rx, ly + 32, rw, '', {cls: 'addr', size: [23, 15], lh: 1.2, html: addrHtml(L.address)});
@@ -63,15 +70,21 @@
     if(front && !sold){
       // JUST LISTED, front: the house off the top and the right edge; the facts down the night at the left; the lapis slab along the
       // foot, over the lawn and off the right edge, with the street; the gold plate over the slab's left end with the status, read first
-      const bw = big ? 110 : 106, sy = 318, py = sy + 8, pw = big ? 330 : 286, gy = sy + 24, gh = 58;
+      // 12/6 (taller houses): the house photo is never wider than lets the whole house's height show above the slab; a tall house
+      // widens the facts column on the night just enough (a four-story home on the 6 x 11)
+      // A house too tall for the default photo width first steps the slab down (at most 24 pt, its plate and street riding up inside it
+      // by half of that, clear of the trim), so the photo grows taller as well as narrower and stays well larger than the 6 x 9's (6 x 11 scale check)
+      const hp = (D.photos || {})[K.hero || 'front'] || {}, bw0 = big ? 110 : 106, ar = hp.box && hp.w ? (hp.w/hp.h)/(hp.box[3] - hp.box[1] + .02) : 0;
+      const sy = ar && ar*318 < W + 9 - bw0 ? Math.min(342, Math.ceil((W + 9 - bw0)/ar)) : 318, wmax = ar ? ar*sy : 1e9, so = 24 - Math.round((sy - 318)/2);
+      const bw = Math.max(bw0, Math.ceil(W + 9 - wmax)), py = sy + 8, pw = big ? 330 : 286, gy = sy + so, gh = 58;
       h += CT.photo(D, K.hero || 'front', bw, -9, W + 9 - bw, py + 9, 'front.hero', {keep: [0, 0, 1, (sy + 9)/(py + 9)]});
       h += FO.factCol(L, 20, 18, bw - 20 - 10, sy - 18 - 8, 'fact.front', {size: big ? 25 : 22, lsize: 8.6, cls: 'tight'});
       h += CT.slab(bw - 34, sy, W + 9 - bw + 34, H + 9 - sy, 'lapis', {fascia: 't'});
       h += CT.slab(-9, gy, pw + 9, gh, 'gold', {style: 'z-index:6'});
       h += line('front.status', 20, gy, pw - 38, gh, 'Just Listed', {cls: 'big ink', size: big ? 34 : 29, style: 'z-index:7;letter-spacing:.05em;text-align:center'});
       const tx = pw + 22, tw = W - 22 - tx;
-      h += CT.one('front.address', tx, sy + 22, tw, '', {cls: 'addr', size: [big ? 42 : 32, 22], lh: 1.1, html: addrHtml(L.address)});
-      h += CT.kick('front.place', tx + 1, sy + 22 + (big ? 53 : 43), tw, [L.neighborhood, CT.place(L)].filter(Boolean).join('  ·  '), {style: `letter-spacing:${big ? 2.6 : 1.9}pt;font-size:${big ? 9.6 : 8.8}pt`});
+      h += CT.one('front.address', tx, sy + so - 2, tw, '', {cls: 'addr', size: [big ? 42 : 32, 22], lh: 1.1, html: addrHtml(L.address)});
+      h += CT.kick('front.place', tx + 1, sy + so - 2 + (big ? 53 : 43), tw, [L.neighborhood, CT.place(L)].filter(Boolean).join('  ·  '), {style: `letter-spacing:${big ? 2.6 : 1.9}pt;font-size:${big ? 9.6 : 8.8}pt`});
     } else if(front){
       // JUST SOLD, front: the house off the top, left and foot; a lapis slab down the right for the neighbors (the question, a few lines,
       // who to call: no features of the house); JUST SOLD on a gold slab over the foot of both, the largest type on the card
@@ -81,10 +94,10 @@
       // hidden, so the photo may end there (24 pt under the slab's edge): it ends as high as it needs to for the whole house to show
       // with 4% of the photo to spare on each side; on the 6 x 11 that is still the full card (unchanged).
       const hid = K.hero || 'front3', hp = (D.photos || {})[hid] || {}, ia = (hp.w || 3)/(hp.h || 2), hw = hp.box ? hp.box[2] - hp.box[0] : 0, pw0 = px + 9;
-      // 12/6 versions: a tall house (two to four stories) also caps the photo's height so its foot still ends above the gold slab
-      // (the house's bottom edge plus 2% inside the clear part); a ranch never reaches that cap, so the approved card is unchanged
-      const vcap = hp.box ? (gy + 9)/Math.min(1, hp.box[3] + .02) : H + 18;
-      const kl = 9/pw0, kr = (px - 12 + 9)/pw0, ph0 = hw ? Math.max(gy + 9 + 24, Math.min(H + 18, vcap, pw0/(ia*(hw + .08)/(kr - kl)))) : H + 18;
+      // 12/6 (taller houses): the photo shows its full height here, so it must also end high enough that the house's foot clears the
+      // gold slab (2% of the photo to spare)
+      const ylim = hp.box ? (gy + 9)/(hp.box[3] + .02) : Infinity;
+      const kl = 9/pw0, kr = (px - 12 + 9)/pw0, ph0 = hw ? Math.max(gy + 9 + 24, Math.min(H + 18, pw0/(ia*(hw + .08)/(kr - kl)), ylim)) : H + 18;
       h += CT.photo(D, hid, -9, -9, pw0, ph0, 'front.hero', {keep: [kl, 9/ph0, kr, (gy + 9)/ph0]});
       h += CT.slab(px - 12, -9, W + 9 - px + 12, H + 18, 'lapis', {fascia: 'l'});
       const bx = px + 14, bw = W - 22 - bx;
@@ -106,7 +119,8 @@
       // and a few lines, the status on the gold plate over the slab's top edge, the compact card. The mail side: a second room under
       // the return address; the mail vendor's three boxes are small light markups set over the design.
       const Z = {postage: [W - 96, 12, 84, 98.25], address: [W - 243, 187.5, 240, 112.5], barcode: [W - 342, 387, 342, 45]}, MP = 5;
-      const ps = K.photos || [], status = sold ? 'Just Sold' : 'Just Listed', cy = 324, DW = Z.address[0] - MP - 10, sy = big ? 146 : 134, py = sy + 10, sb = cy - 16, sx = DW - 44;
+      const noHs = D.cardMode === 'nohs' || !(D.agent || {}).headshot;   // 12/6: with no headshot the card's top row sits lower, so the slab reaches 8 pt closer to it (no empty band across the card)
+      const ps = K.photos || [], status = sold ? 'Just Sold' : 'Just Listed', cy = 324, DW = Z.address[0] - MP - 10, sy = big ? 146 : 134, py = sy + 10, sb = cy - (noHs ? 8 : 16), sx = DW - 44;
       if(ps[0]) h += CT.photo(D, ps[0].photo, -9, -9, DW + 9, py + 9, 'back.photo0', {keep: [0, 0, 1, (sy + 9)/(py + 9)]});
       h += CT.slab(-9, sy, sx + 9, sb - sy, 'lapis', {fascia: 't'});
       h += CT.plate('back.status', sx - (big ? 150 : 130), sy - 15, (big ? 150 : 130) + 44, 32, status, {W, size: big ? 11.6 : 10.6, track: 3});
@@ -120,9 +134,7 @@
       const ay = y0 + (big ? 54 : 47);
       h += CT.tx('back.about', tx, ay, tw, sb - 13 - ay, K.about, {size: big ? [10.8, 10.2] : [9.4, 9], lh: 1.38, lead: sold ? (JS.ctaHead || '') : ''});
       // the compact card (under 50 pt tall: about half the old card) runs the width of the card under the address block
-      // 12/6 versions: with no headshot the card's rows sit lower in its box, so it starts 8 pt higher (no band of air under the slab)
-      const nohs = D.cardMode === 'nohs' || !(D.agent || {}).headshot;
-      h += CT.card(D, [18, cy - (nohs ? 8 : 0), W - 36, 48], {postcard: true, grow: 0, s: {inlineLabel: true, desigInline: true, pad: [3, 12, 3], hsGap: 11, hsW: 38, name: 18, nameFloor: 14, desig: 8.6, phone: 12.5, label: 8.6, line: 9, office: 8.6, officeLH: 1.2, rowGap: 9, panelW: big ? 236 : 204, panelPad: [1, 0], panelGap: 3, logo: {wide: [190, 31], square: [31, 31], tall: [32, 32]}}});
+      h += CT.card(D, [18, cy, W - 36, 48], {postcard: true, grow: 0, s: {inlineLabel: true, desigInline: true, pad: [3, 12, 3], hsGap: 11, hsW: 38, name: 18, nameFloor: 14, desig: 8.6, phone: 12.5, label: 8.6, line: 9, office: 8.6, officeLH: 1.2, rowGap: 9, panelW: big ? 236 : 204, panelPad: [1, 0], panelGap: 3, logo: {wide: [190, 31], square: [31, 31], tall: [32, 32]}}});
       h += `<div class="fine" data-slot="fine.back" data-fine="1" data-lines="2" style="left:20pt;top:390pt;width:${Z.barcode[0] - MP - 8 - 20}pt;height:18pt">Information deemed reliable but not guaranteed.<br>Not intended to solicit property listed with a broker.</div>`;
       const pnl = (x, y, w, hh) => `<div class="mailp" data-mail-panel="1" style="left:${x}pt;top:${y}pt;width:${w}pt;height:${hh}pt"></div>`;
       h += pnl(Z.postage[0] - MP, Z.postage[1] - MP, Z.postage[2] + 2*MP, Z.postage[3] + 2*MP);
@@ -139,7 +151,7 @@
   // plate; four chalk columns to write on, nine visitors, half an inch each; the card ----------
   P.signin = D => { const W = 792, H = 612, L = D.listing, O = CT.openHouse(D), K = (D.companion || {}).openhouse || {}; let h = '';
     const sx = 486, sb = 112, x0 = 26, x1 = W - 26;
-    h += CT.photo(D, ((D.companion || {}).signin || {}).hero || K.hero || 'front', sx, -9, W + 9 - sx, 136, 'signin.hero');
+    h += CT.photo(D, K.signinHero || K.hero || 'front', sx, -9, W - sx, 136, 'signin.hero');   // 12/6: signinHero, a tall house that can't show whole in this strip   // 12/6: ends at the trim, so the house's right end is not lost past it
     h += CT.slab(-9, -9, sx + 9, sb + 9, 'lapis', {fascia: 'b'});
     h += line('signin.title', x0, 26, sx - x0 - 20, 46, 'Please sign in', {cls: 'addr', size: 40, min: 26});
     h += CT.kick('signin.when', x0 + 2, 80, sx - x0 - 24, ['Open House', O.long, O.time].filter(Boolean).join('  ·  '), {style: 'letter-spacing:1.8pt'});
@@ -155,12 +167,11 @@
     h += CT.wrap('signin.thanks', x0 + 604, TB + 14, x1 - x0 - 604, H - TB - 14, 'Thank you for visiting today.', {size: [19, 14], lines: 2, lh: 1.16});
     return {W, H, html: h}; };
 
-  // (companion.signin.hero / companion.feedback.hero: a wide outdoor photo for the strip when the house is too tall to stand whole in it)
   // ---------- FEEDBACK CARD (8.5 x 5.5): the same top (slab, house, plate); chalk boxes to write in: three questions, then the price
   // opinion, the two ratings, the visitor's name ----------
   P.feedback = D => { const W = 612, H = 396, L = D.listing, A = D.agent || {}, K = (D.companion || {}).openhouse || {}; let h = '';
     const sx = 372, sb = 76, x0 = 26, x1 = W - 26;
-    h += CT.photo(D, ((D.companion || {}).feedback || {}).hero || K.hero || 'front', sx, -9, W + 9 - sx, 96, 'feedback.hero');
+    h += CT.photo(D, K.feedbackHero || K.hero || 'front', sx, -9, W - sx, 96, 'feedback.hero');   // 12/6: feedbackHero, as the sign-in sheet   // 12/6: ends at the trim (as the sign-in sheet)
     h += CT.slab(-9, -9, sx + 9, sb + 9, 'lapis', {fascia: 'b'});
     h += line('feedback.title', x0, 22, sx - x0 - 16, 32, 'Your feedback', {cls: 'addr', size: 28, min: 20});
     h += CT.kick('feedback.kicker', x0 + 1, 52, sx - x0 - 18, 'Thank you for visiting  ·  ' + [L.neighborhood, L.city].filter(Boolean).join(', '), {style: 'letter-spacing:1.5pt'});
