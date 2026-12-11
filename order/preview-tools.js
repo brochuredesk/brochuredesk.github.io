@@ -15,7 +15,19 @@
     [/entry|foyer/, 'entry'], [/stair/, 'stairs'], [/pool/, 'pool'], [/patio|deck|porch/, 'patio'], [/back ?yard|yard/, 'backyard'], [/garage/, 'garage'],
     [/aerial|drone/, 'aerial'], [/back of the house|rear/, 'back exterior'], [/side (view|angle|exterior)/, 'side exterior'],
     [/front|exterior|curb|street/, 'front exterior'], [/\bview\b/, 'view'], [/community|amenit/, 'community']];
-  PT.roomKey = s => { s = String(s || '').toLowerCase(); const m = ROOMS.find(([rx]) => rx.test(s)); return m ? m[1] : ''; };
+  // the room named first wins (12/11/2026: a caption written as sentences names several rooms; "Game Room ... up to the
+  // Primary Suite" is the game room, not the primary bedroom); at the same spot, the more specific room in the list wins
+  PT.roomKey = s => { s = String(s || '').toLowerCase(); let best = null;
+    for(const [rx, room] of ROOMS){ const m = s.match(rx); if(m && (!best || m.index < best.at)) best = {at: m.index, room}; }
+    return best ? best.room : ''; };
+  // a caption that is only a room name ("Kitchen", "Primary Bath 2") is trusted as the label; a caption written as
+  // sentences is only a guess until the photo read checks it against the photo
+  PT.isLabel = s => { s = String(s || '').trim(); return !!s && s.length <= 40 && !/[.!?]\s|[.!?]$/.test(s); };
+  // room types -> tag-photos roles, so a caption's more specific name ("game room") stays when the photo read agrees
+  PT.ROOM_ROLE = {'front exterior': 'front', 'side exterior': 'side', 'back exterior': 'back', aerial: 'aerial', 'living room': 'living', 'family room': 'family',
+    'game room': 'family', kitchen: 'kitchen', 'breakfast area': 'nook', 'dining room': 'dining', 'primary bedroom': 'primary', bedroom: 'bedroom',
+    'primary bath': 'bath', bathroom: 'bath', study: 'office', entry: 'entry', stairs: 'stairs', 'laundry room': 'laundry', garage: 'garage',
+    patio: 'patio', pool: 'pool', backyard: 'yard', view: 'view', community: 'amenity', 'floor plan': 'floorplan'};
   // package-ai tag-photos roles -> room types
   PT.ROLE_ROOM = {front: 'front exterior', side: 'side exterior', back: 'back exterior', street: 'front exterior', aerial: 'aerial', living: 'living room',
     family: 'family room', kitchen: 'kitchen', dining: 'dining room', nook: 'breakfast area', primary: 'primary bedroom', bedroom: 'bedroom', bath: 'bathroom',

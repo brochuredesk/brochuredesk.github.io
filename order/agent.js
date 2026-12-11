@@ -732,7 +732,7 @@
       const houston = /^(har|matrix|zillow|realtor|redfin|trulia|homes|movoto)$/.test(l.source || '') || l.readFrom === 'har';
       lookup = {link, listing: Object.assign({}, l, {address: l.address, neighborhood: l.neighborhood || '', city: l.city || (houston ? 'Houston' : ''), state: houston ? 'Texas' : (l.state || ''), zip: l.zip || '',
         beds: l.beds, baths: l.baths, halfBaths: l.halfBaths || 0, sqft: l.sqft, yearBuilt: l.yearBuilt || l.year, stories: l.stories || null, description: l.description || ''}),
-        photos: keep.map(p => Object.assign({n: p.n, url: p.url, desc: p.desc || '', room: PT.roomKey(p.room || p.desc)}, p.house ? {role: p.role, exterior: p.exterior, house: p.house} : {})), upper: upper.map(p => p.url),
+        photos: keep.map(p => Object.assign({n: p.n, url: p.url, desc: p.desc || '', room: PT.roomKey(p.room || p.desc), guess: !p.room && !!p.desc && !PT.isLabel(p.desc)}, p.house ? {role: p.role, exterior: p.exterior, house: p.house} : {})), upper: upper.map(p => p.url),
         floorPlan: {source: fp.source, files: fp.files, stories: fp.stories, active: false, art: null, asked: null}, moves: 0, id: lid, tags: {}};
       stepTo('done', 100, `Found ${lookup.listing.address}: ${keep.length} photos. Pick what you'd like below.`);
       $('#toGallery').disabled = false;
@@ -912,7 +912,8 @@
   // ---------- photo picker and floor plan (after the lookup) ----------
   function drawPicker(){
     $('#photoPick').hidden = false;
-    const photos = lookup.photos.map(p => ({key: p.url, src: photoUrlNow(p.url), room: p.room ? PT.heading(p.room) : ''}));
+    // a label guessed from a sentence caption waits for the photo read (12/11/2026), so a wrong guess never shows
+    const photos = lookup.photos.map(p => ({key: p.url, src: photoUrlNow(p.url), room: p.room && !p.guess ? PT.heading(p.room) : ''}));
     PT.picker($('#pickerRoot'), {photos, upper: lookup.upper, cap: PICK_CAP, full: PICK_FULL, labels: PICK_LABELS,
       onChange: up => { lookup.upper = up; lookup.moves++; wideHouseNote(); }});
     wideHouseNote();
@@ -948,8 +949,10 @@
         lookup.tags[p.url] = {role: r[0], house: r[2] || null, exterior: !!r[1]}; if(!p.room) p.room = PT.ROLE_ROOM[r[0]] || ''; }
       return;
     }
+    // also every photo whose label is only a guess from a sentence caption (12/11/2026, 715 Temple Dr: front shots labeled
+    // Backyard, a bath and a shed labeled Game room): the read sees the photo, with the caption as a hint
     const ext = /exterior|aerial/;
-    const need = lookup.photos.filter(p => !p.room || ext.test(p.room));
+    const need = lookup.photos.filter(p => !p.room || p.guess || ext.test(p.room));
     if(!need.length) return;
     try {
       const photos = [];
@@ -957,11 +960,15 @@
       const j = await ai({action: 'tag-photos', packageId: lookup.id, photos});
       for(const t of j.photos || []){ const p = need[+t.id.slice(1)]; if(!p) continue;
         lookup.tags[p.url] = {role: t.role, house: t.house || null, exterior: !!t.exterior};
-        if(!p.room) p.room = PT.ROLE_ROOM[t.role] || ''; }
+        if(!p.room || (p.guess && PT.ROOM_ROLE[p.room] !== t.role)) p.room = PT.ROLE_ROOM[t.role] || '';
+        p.guess = false; }
       lookup.tagCost = j.cost || 0;
       planPhotos();
       if(!$('#vStart').hidden) drawPicker();
-    } catch(e) { /* labels then come from the captions alone */ }
+    } catch(e) {   // labels then come from the captions alone
+      for(const p of lookup.photos) p.guess = false;
+      if(!$('#vStart').hidden) drawPicker();
+    }
   }
   // the photo half of the floor plan check (every listing, even when the documents had a plan): a photo the read labels
   // a floor plan leaves the photo boxes and joins the listing's plan files; with no plan yet, it becomes the plan
