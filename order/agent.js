@@ -699,8 +699,15 @@
       // every listing photo (the picker's lower box holds the ones we didn't pick); floor plan images stay out of photo spots
       const fp = (j.listing && j.listing.floorPlan) || {found: false, source: null, files: [], stories: null};
       const planUrls = new Set(fp.files.map(f => f.url)), seen = new Set(), cand = [];
-      for(const p of j.photos.concat(j.spares || [], (j.gallery || []).map(g => ({n: g.n, url: g.url, desc: g.caption || '', direct: g.direct}))))
-        if(p.url && !seen.has(p.url) && !planUrls.has(p.url) && PT.roomKey(p.room || p.desc) !== 'floor plan'){ seen.add(p.url); cand.push(p); }
+      // a photo whose caption says it is the floor plan joins the plan files (12/11/2026, 12850 Westella Dr: a long plan
+      // caption the lookup didn't take was dropped from the photos and never offered as the plan)
+      for(const p of j.photos.concat(j.spares || [], (j.gallery || []).map(g => ({n: g.n, url: g.url, desc: g.caption || '', direct: g.direct})))){
+        if(!p.url || seen.has(p.url) || planUrls.has(p.url)) continue;
+        seen.add(p.url);
+        if(PT.isPlanCaption(p.desc) || (!p.desc && p.room === 'floor plan')){ planUrls.add(p.url); fp.files.push({url: p.url, kind: 'image', label: p.desc || '', from: 'photo'}); continue; }
+        cand.push(p);
+      }
+      if(fp.files.length && !fp.source){ fp.source = 'photo'; fp.found = true; }
       cand.splice(ALL_PHOTOS);
       const picked = new Set(j.photos.concat(j.spares || []).map(p => p.url)), want = cand.length, got = [], lid = uuid();
       stepTo('photos', 25, `Found ${j.totalPhotos || cand.length} photos, getting them all…`);

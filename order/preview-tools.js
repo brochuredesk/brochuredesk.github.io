@@ -23,6 +23,13 @@
   // a caption that is only a room name ("Kitchen", "Primary Bath 2") is trusted as the label; a caption written as
   // sentences is only a guess until the photo read checks it against the photo
   PT.isLabel = s => { s = String(s || '').trim(); return !!s && s.length <= 40 && !/[.!?]\s|[.!?]$/.test(s); };
+  // a caption that says the photo is a floor plan: a short label ("2nd Floor Plan"), or a caption that opens with it
+  // ("Floor plan of this 3 bedroom one-story...", 12/11/2026: the lookup only took captions under 70 characters), never one
+  // that talks about the layout ("an open floor plan", "per floor plan", "Floor plan is open and flowing")
+  PT.isPlanCaption = d => { d = String(d || '').trim();
+    if(/\b(open|split|flowing|great|spacious|flexible|functional|thoughtful|perfect|smart|versatile|ideal|airy)\s+(\w+\s+)?floor ?plan|\b(per|see|from|on) (the )?floor ?plan|floor ?plans?\s+(is|are|offers?|features?|with|that|flows?|includes?|has|boasts?|allows?)\b/i.test(d)) return false;
+    if(/\bfloor ?plans?\b/i.test(d) && d.length <= 70) return true;
+    return /^(the |this |a |our )?((1st|2nd|3rd|first|second|third|main|upper|lower|ground|downstairs|upstairs) ((level|story) )?)?floor ?plans?\b/i.test(d); };
   // room types -> tag-photos roles, so a caption's more specific name ("game room") stays when the photo read agrees
   PT.ROOM_ROLE = {'front exterior': 'front', 'side exterior': 'side', 'back exterior': 'back', aerial: 'aerial', 'living room': 'living', 'family room': 'family',
     'game room': 'family', kitchen: 'kitchen', 'breakfast area': 'nook', 'dining room': 'dining', 'primary bedroom': 'primary', bedroom: 'bedroom',
