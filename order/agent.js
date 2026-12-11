@@ -202,13 +202,15 @@
     if(window.Account && sb) Account.init({sb, url: SUPABASE_URL, key: SUPABASE_KEY, esc, ask, money, dayFmt, show,
       me: () => me, profile: () => profile, setProfile: p => { profile = p; }, localMode: () => localMode,
       openStart: () => openStart(), openHome: () => openHome()});
-    if(!localMode && sb){
+    // a reset link still signs in from a browser that was left in browser-only test mode
+    const resetLink = !!(window.Account && Account.wantsPassword());
+    if(sb && (!localMode || resetLink)){
       const {data} = await sb.auth.getSession();
       me = data.session ? data.session.user : null;
     }
     // the reset email's link: choose a new password first (signed in for that one step)
     if(me && window.Account && Account.wantsPassword()){ localMode = false; whoLine(); Account.passwordStep(() => afterSignIn()); return; }
-    if(!me && !localMode){ whoLine(); show('vSignin'); return; }
+    if(!me && (!localMode || resetLink)){ if(resetLink) localMode = false; whoLine(); show('vSignin'); if(window.Account && Account.linkFailed) Account.linkFailed(); return; }
     await afterSignIn();
   }
   $('#signinForm').addEventListener('submit', async e => {

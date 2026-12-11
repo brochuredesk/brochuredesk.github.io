@@ -21,6 +21,11 @@
     } catch(e) { console.warn(e); return {error: 'network'}; }
   }
   const EMAIL = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
+  // an emailed link that no longer works (used, expired, or replaced by a newer email) comes back with an error in the
+  // address instead of a session; read it now, before anything tidies the address (owner 12/11/2026: the page used to
+  // drop to plain sign in with no word on why)
+  const LINK_ERR = (() => { try { const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
+    return h.get('error_code') || q.get('error_code') || h.get('error') || q.get('error') || null; } catch(e) { return null; } })();
   const KIND = {full: 'Full package', essentials: 'The Essentials', single: 'Single piece', pack5: '5-pack'};
   const PIECE = {foldover: 'Fold-over brochure', 'open-house-flyer': 'Open House flyer', postcard: 'Just Listed postcard'};
 
@@ -42,12 +47,14 @@
         <p class="err" id="signupErr" role="alert"></p></form>
       <form id="forgotForm" class="stack" hidden>
         <h2>Reset your password</h2>
+        <p class="fine" id="linkNote" hidden></p>
         <label>Email<input type="email" name="email" autocomplete="email" required></label>
         <button class="btn" type="submit">Email me a link</button>
         <p class="err" id="forgotErr" role="alert"></p></form>
       <p class="ok" id="acctSent" role="status" hidden></p>`;
     card.insertBefore(p, card.querySelector(':scope > .fine:last-child'));
-    const swap = id => { ['signupForm', 'forgotForm'].forEach(x => $('#' + x).hidden = x !== id); $('#acctSent').hidden = true; };
+    const swap = id => { ['signupForm', 'forgotForm'].forEach(x => $('#' + x).hidden = x !== id); $('#acctSent').hidden = true; $('#linkNote').hidden = true; };
+    showForgot = swap;
     $('#toSignup').onclick = () => swap('signupForm');
     $('#toForgot').onclick = () => { swap('forgotForm'); const e = $('#signinForm').email.value; if(e) $('#forgotForm').email.value = e; };
     $('#signupForm').onsubmit = async e => {
@@ -68,6 +75,20 @@
       f.hidden = true; sent(`If ${f.email.value.trim()} has an account, a link to choose a new password is on its way from support@brochuredesk.com.`);
     };
     function sent(t){ const s = $('#acctSent'); s.textContent = t; s.hidden = false; }
+  }
+
+  // the sign-in page after a link that no longer works: say so, and open "Reset your password" ready to send a new one
+  let showForgot = null;
+  function linkFailed(){
+    if(!LINK_ERR || !showForgot) return false;
+    showForgot('forgotForm');
+    const n = $('#linkNote');
+    n.textContent = wantsPassword()
+      ? 'That link has expired or was already used. Each new email replaces the one before it, so only the newest link works. Send yourself a fresh one here.'
+      : 'That link has expired or was already used. Try signing in above, or send yourself a link to choose a new password here.';
+    n.hidden = false; $('#forgotForm').scrollIntoView({block: 'center'});
+    history.replaceState(null, '', location.pathname);
+    return true;
   }
 
   // ?account=password: the reset email's link signs the person in for one step; they choose a new password
@@ -279,7 +300,7 @@
 
   window.Account = {
     init(ctx){ C = ctx; signinExtras(); },
-    wantsPassword, passwordStep, needsWelcome, intake, home, restoredUntil,
+    wantsPassword, passwordStep, linkFailed, needsWelcome, intake, home, restoredUntil,
     // fresh from the database each order (the agent may open a proof without passing Agent home)
     async credits(){ if(!C.me() || C.localMode()) return 0; const {data, error} = await C.sb.rpc('my_pack'); if(!error && data) pack = data; return pack.credits; },
     onHold: () => !!hold,
