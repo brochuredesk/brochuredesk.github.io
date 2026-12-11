@@ -888,7 +888,10 @@
   }
   $$('input[name=kind]').forEach(r => r.onchange = pickChanged);
   $('#singlePiece').onchange = () => { document.querySelector('input[name=kind][value=single]').checked = true; pickChanged(); };
-  $('#toGallery').onclick = () => {
+  $('#toGallery').onclick = async () => {
+    // the designs aim each crop at the house outline from the photo read: wait for a read still running (at most 45 s)
+    if(lookup && lookup.tagging){ const b = $('#toGallery'), was = b.textContent; b.disabled = true; b.textContent = 'Reading your photos…';
+      await Promise.race([lookup.tagging, new Promise(r => setTimeout(r, 45000))]); b.disabled = false; b.textContent = was; }
     const kind = document.querySelector('input[name=kind]:checked').value;
     const now = new Date().toISOString();
     const byUrl = Object.fromEntries(lookup.photos.map(p => [p.url, p])), fpl = lookup.floorPlan;
@@ -961,18 +964,35 @@
     const ext = /exterior|aerial/;
     const need = lookup.photos.filter(p => !p.room || p.guess || ext.test(p.room));
     if(!need.length) return;
+    // read in groups of 8 side by side, the package's photos first (12/11/2026: one request for all 36 photos of 12850
+    // Westella Dr took 37 s, and the designs drew before the house outlines came back, so a cover cut off the house)
+    const up = new Set(lookup.upper || []);
+    need.sort((a, b) => (up.has(b.url) ? 1 : 0) - (up.has(a.url) ? 1 : 0));
+    const L = lookup, run = (async () => {
+      const groups = [];
+      for(let g = 0; g < need.length; g += 8) groups.push(need.slice(g, g + 8));
+      const res = await Promise.all(groups.map(async (grp, gi) => {
+        const photos = [];
+        for(const [i, p] of grp.entries()) photos.push({id: 'u' + (gi * 8 + i), desc: p.desc || '', data: await photoB64(photoUrlNow(p.url))});
+        return ai({action: 'tag-photos', packageId: L.id, photos}).catch(() => null);
+      }));
+      if(res.every(j => !j)) throw new Error('tags');
+      L.tagCost = 0;
+      for(const j of res) if(j){ L.tagCost += j.cost || 0;
+        for(const t of j.photos || []){ const p = need[+t.id.slice(1)]; if(!p) continue;
+          L.tags[p.url] = {role: t.role, house: t.house || null, exterior: !!t.exterior};
+          if(!p.room || (p.guess && PT.ROOM_ROLE[p.room] !== t.role)) p.room = PT.ROLE_ROOM[t.role] || '';
+          p.guess = false; } }
+      for(const p of need) p.guess = false;
+    })();
+    L.tagging = run.catch(() => {}).finally(() => { L.tagging = null; });
     try {
-      const photos = [];
-      for(const [i, p] of need.entries()) photos.push({id: 'u' + i, desc: p.desc || '', data: await photoB64(photoUrlNow(p.url))});
-      const j = await ai({action: 'tag-photos', packageId: lookup.id, photos});
-      for(const t of j.photos || []){ const p = need[+t.id.slice(1)]; if(!p) continue;
-        lookup.tags[p.url] = {role: t.role, house: t.house || null, exterior: !!t.exterior};
-        if(!p.room || (p.guess && PT.ROOM_ROLE[p.room] !== t.role)) p.room = PT.ROLE_ROOM[t.role] || '';
-        p.guess = false; }
-      lookup.tagCost = j.cost || 0;
+      await run;
+      if(lookup !== L) return;
       planPhotos();
       if(!$('#vStart').hidden) drawPicker();
     } catch(e) {   // labels then come from the captions alone
+      if(lookup !== L) return;
       for(const p of lookup.photos) p.guess = false;
       if(!$('#vStart').hidden) drawPicker();
     }
