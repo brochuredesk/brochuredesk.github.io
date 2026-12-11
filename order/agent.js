@@ -732,7 +732,7 @@
       const houston = /^(har|matrix|zillow|realtor|redfin|trulia|homes|movoto)$/.test(l.source || '') || l.readFrom === 'har';
       lookup = {link, listing: Object.assign({}, l, {address: l.address, neighborhood: l.neighborhood || '', city: l.city || (houston ? 'Houston' : ''), state: houston ? 'Texas' : (l.state || ''), zip: l.zip || '',
         beds: l.beds, baths: l.baths, halfBaths: l.halfBaths || 0, sqft: l.sqft, yearBuilt: l.yearBuilt || l.year, stories: l.stories || null, description: l.description || ''}),
-        photos: keep.map(p => Object.assign({n: p.n, url: p.url, desc: p.desc || '', room: PT.roomKey(p.room || p.desc), guess: !p.room && !!p.desc && !PT.isLabel(p.desc)}, p.house ? {role: p.role, exterior: p.exterior, house: p.house} : {})), upper: upper.map(p => p.url),
+        photos: keep.map(p => Object.assign({n: p.n, url: p.url, desc: p.desc || '', room: PT.roomKey(p.desc && !PT.isLabel(p.desc) ? p.desc : (p.room || p.desc)), guess: !!p.desc && !PT.isLabel(p.desc)}, p.house ? {role: p.role, exterior: p.exterior, house: p.house} : {})), upper: upper.map(p => p.url),
         floorPlan: {source: fp.source, files: fp.files, stories: fp.stories, active: false, art: null, asked: null}, moves: 0, id: lid, tags: {}};
       stepTo('done', 100, `Found ${lookup.listing.address}: ${keep.length} photos. Pick what you'd like below.`);
       $('#toGallery').disabled = false;
@@ -912,7 +912,7 @@
   // ---------- photo picker and floor plan (after the lookup) ----------
   function drawPicker(){
     $('#photoPick').hidden = false;
-    // a label guessed from a sentence caption waits for the photo read (12/11/2026), so a wrong guess never shows
+    // a label guessed from a sentence caption (here or by the lookup server, which reads captions the same way) waits for the photo read (12/11/2026), so a wrong guess never shows
     const photos = lookup.photos.map(p => ({key: p.url, src: photoUrlNow(p.url), room: p.room && !p.guess ? PT.heading(p.room) : ''}));
     PT.picker($('#pickerRoot'), {photos, upper: lookup.upper, cap: PICK_CAP, full: PICK_FULL, labels: PICK_LABELS,
       onChange: up => { lookup.upper = up; lookup.moves++; wideHouseNote(); }});
