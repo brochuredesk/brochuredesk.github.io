@@ -1623,13 +1623,18 @@
       const b = o.el.getBoundingClientRect(), m = document.createElement('div'); m.className = 'planlow-mark'; m.setAttribute('aria-hidden', 'true');
       Object.assign(m.style, {left: b.left * k + 'px', top: b.top * k + 'px', width: b.width * k + 'px', height: b.height * k + 'px'}); s.appendChild(m); });
     const c = document.createElement('div'); c.className = 'planlow ' + state; c.setAttribute('role', 'status');
-    c.innerHTML = state === 'low' ? `<p>${esc(r.warning)}</p>
+    c.innerHTML = state === 'low' ? `<p>${esc(r.warning)}</p><p class="pu-status" hidden></p>
         <div class="row gap">${r.canUpscale ? '<button type="button" class="btn" data-pl="see">See it upscaled</button>' : ''}<button type="button" class="btn line" data-pl="upload">Upload a sharper file</button><button type="button" class="btn line" data-pl="keep">Keep my plan as it is</button></div>
         ${r.canUpscale ? '' : `<p class="fine">${esc(PLAN_NOT_NOW.split('. ')[0])}.</p>`}`
       : state === 'kept' ? `<p>You're keeping your floor plan as it is. It may print soft.</p><button type="button" class="link" data-pl="undo">Change this</button>`
       : `<p>Your floor plan is upscaled on every piece of this package${U.after ? ` (now ${U.after} dots per inch; it came in at ${U.before})` : ''}.</p><button type="button" class="link" data-pl="undo">Go back to my original plan</button>`;
     c.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => planAct(b.dataset.pl, r));
     s.insertAdjacentElement('afterend', c);
+    if(state === 'low'){
+      const J = planJobFor(r), saved = pkg.planUpscaleJob;
+      if(!J.run && !J.done && saved && saved.key === J.key) J.run = planUpscaleRun();   // started before a reload: follow it again
+      planWaitShow();
+    }
   }
   async function planAct(what, r, got, u){
     const dlg = $('#planUpDlg');
@@ -1657,16 +1662,90 @@
     const k = Math.max(0, ...Object.entries(planSeen).map(([j, z]) => z.w / px(pkg.plan.levels[j])));
     return k ? {w: px(L) * k, h: L.h * (L.pageScale || 1) * k} : {w: 3, h: 3};
   }
+  // ---------- the upscale runs in the background on the upload server (owner 12/11/2026) ----------
+  // About 12 minutes a floor there, so the agent is never left hanging: the dialog and the note by the plan say why it takes
+  // a while, about how long, and the clock time it should be ready; they can close it and keep working. The job id is saved
+  // with the package (pkg.planUpscaleJob), so a reload picks the same upscale back up instead of starting over.
+  const planJob = {key: null, run: null, wait: null, done: null, t0: 0, before: null};
+  const planKeyNow = () => planLevels().map(({L}) => L.src.length + L.src.slice(-48)).join('|');
+  const planLevelsBody = () => Promise.all(planLevels().map(async ({L, i}) => Object.assign({image: await flatPlan(L.src)}, planSize(i))));
+  async function planGet(job){
+    const {data} = sb && !localMode ? await sb.auth.getSession() : {data: {}};
+    const token = data && data.session ? data.session.access_token : '';
+    const r = await fetch(PLAN_RUNNER + '/plan/upscale/' + encodeURIComponent(job), {headers: token ? {authorization: 'Bearer ' + token} : {}});
+    if(r.status === 404) return {error: 'gone'};
+    if(!r.ok) throw new Error('plan job: ' + r.status);
+    return r.json();
+  }
+  function planJobFor(r){
+    const k = planKeyNow();
+    if(planJob.key !== k) Object.assign(planJob, {key: k, run: null, wait: null, done: null, t0: 0});
+    if(r && r.levels && r.levels[r.worst]) planJob.before = r.levels[r.worst].ppi;
+    return planJob;
+  }
+  async function planUpscaleRun(){
+    const key = planJob.key;
+    let a = null, misses = 0;
+    try {
+      const saved = pkg.planUpscaleJob;
+      if(saved && saved.key === key) a = await planGet(saved.job).catch(() => null);
+      if(!a || a.error) a = await planCall('upscale', await planLevelsBody());
+      if(a.job){ pkg.planUpscaleJob = {job: a.job, key}; save(); }
+      while(a.job && a.state !== 'done'){
+        if(!planJob.t0) planJob.t0 = Date.now();
+        planJob.wait = a; planWaitShow();
+        await new Promise(ok => setTimeout(ok, a.seconds > 180 ? 20000 : 8000));
+        if(planJob.key !== key) return;                     // a new plan came in: this upscale is for the old one
+        try {
+          const n = await planGet(a.job); misses = 0;
+          if(n.error){ a = {ok: false, text: 'Your upscale was interrupted. You can start it again.'}; break; }
+          a = n;
+        } catch(e){ if(++misses > 6) throw e; }
+      }
+      planJob.done = a.job ? a.result : a;
+    } catch(e){ console.warn(e.message); planJob.done = {ok: false, text: PLAN_NOT_NOW}; }
+    if(planJob.key !== key) return;
+    delete pkg.planUpscaleJob; save(); planJob.wait = null;
+    store.event(pkg.id, 'plan-upscale', {choice: 'ready', ok: !!planJob.done.ok});
+    planWaitShow();
+  }
+  function planWaitText(){
+    const w = planJob.wait; if(!w) return '';
+    const s = Math.max(0, Math.round((w.finishAt - Date.now()) / 1000)), m = Math.ceil(s / 60);
+    const long = s < 60 ? 'less than a minute' : 'about ' + m + ' minute' + (m > 1 ? 's' : '');
+    const at = new Date(w.finishAt).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+    const ahead = w.ahead ? ', after ' + w.ahead + ' other plan' + (w.ahead > 1 ? 's' : '') + ' ahead of yours' : '';
+    const came = planJob.before ? 'Your plan came in at ' + planJob.before + " dots per inch, so we're" : "We're";
+    return came + ' sharpening it to print cleanly. That takes a while: ' + long + ahead + '. It should be ready around ' + at + '.';
+  }
+  function planWaitShow(){
+    const w = planJob.wait, done = planJob.done;
+    const pct = w && planJob.t0 ? Math.min(96, Math.max(3, 100 * (Date.now() - planJob.t0) / Math.max(1, w.finishAt - planJob.t0))) : 3;
+    const d = $('#planUpDlg'), box = d && d.open && d.querySelector('.pu-wait');
+    if(box && w) box.innerHTML = '<p>' + esc(planWaitText()) + '</p><div class="pu-bar" aria-hidden="true"><i style="width:' + pct.toFixed(0) + '%"></i></div>'
+      + "<p class=\"fine\">You can close this and keep working on your package. Your plan will show up here and by the floor plan when it's done.</p>";
+    document.querySelectorAll('#finalProof .planlow.low').forEach(n => {
+      const st = n.querySelector('.pu-status'), see = n.querySelector('[data-pl="see"]'); if(!st) return;
+      st.hidden = !(w || (done && done.ok));
+      st.textContent = w ? 'Upscaling now. ' + planWaitText() : done && done.ok ? 'Your upscaled floor plan is ready to look at.' : '';
+      if(see) see.textContent = w ? 'See progress' : 'See it upscaled';
+    });
+  }
   async function planOffer(r){
     let d = $('#planUpDlg');
     if(!d){ d = document.createElement('dialog'); d.id = 'planUpDlg'; d.setAttribute('aria-label', 'Your floor plan, before and after'); document.body.appendChild(d); }
-    d.innerHTML = '<div class="pu-body"><h2>Your floor plan, before and after</h2><p class="fine" role="status">Upscaling your floor plan. This can take a few minutes; keep this page open.</p></div>';
-    if(!d.open) d.showModal();
-    const lv = planLevels();
-    let u;
-    try { u = await planCall('upscale', await Promise.all(lv.map(async ({L, i}) => Object.assign({image: await flatPlan(L.src)}, planSize(i))))); }
-    catch(e){ console.warn(e.message); u = {ok: false, text: PLAN_NOT_NOW}; }
-    if(!d.open) return;
+    const lv = planLevels(), J = planJobFor(r);
+    if(!J.done){
+      d.innerHTML = '<div class="pu-body"><button type="button" class="pu-x" aria-label="Close">&times;</button><h2>Upscaling your floor plan</h2>'
+        + '<div class="pu-wait" role="status" aria-live="polite"><p class="fine">Starting the upscale\u2026</p></div></div>';
+      d.querySelector('.pu-x').onclick = () => d.close();
+      if(!d.open) d.showModal();
+      if(!J.run) J.run = planUpscaleRun();
+      planWaitShow();
+      await J.run;
+      if(!d.open || planJob.key !== J.key || !J.done) return;   // closed while waiting: the note by the plan says when it's ready
+    } else if(!d.open) d.showModal();
+    const u = J.done;
     const body = d.querySelector('.pu-body'), close = '<button type="button" class="pu-x" data-pl="close" aria-label="Close">&times;</button>';
     const wire = (got) => body.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => b.dataset.pl === 'close' ? d.close() : planAct(b.dataset.pl, r, got, u));
     const got = u.ok ? lv.map(({L, i}, j) => u.levels[j] ? {L, i, up: u.levels[j], size: planSize(i)} : null).filter(Boolean) : [];
