@@ -2446,7 +2446,7 @@
     try { first = await ai(Object.assign({action: 'sources', skipGrade: true}, base)); }
     catch(e){ return true; }   // never hold up writing: the writer runs on what it has
     let ans = {};
-    if(!first.reused.survey){ ans = await surveyStep(box, first.plan); if(!ans) { openRough(); return false; } }
+    if(!first.reused.survey){ ans = await surveyStep(box, first.plan, first.sheet); if(!ans) { openRough(); return false; } }
     box.innerHTML = `<div class="card narrow center"><p class="status">${esc(TU.checking)}</p></div>`;
     let full = first;
     try { full = await ai(Object.assign({action: 'sources'}, base, ans)); } catch(e){ /* first look's list still stands */ }
@@ -2457,15 +2457,81 @@
     save();
     return true;
   }
-  function surveyStep(box, plan){
-    const W = plan.wording, qs = plan.questions;
+  // ---------- "What we found in your listing" (owner 12/11/2026) ----------
+  // Before the questions, the agent sees what we read and plan to use: the home's numbers, what's new, the rooms and every
+  // photo. Each line opens to the exact words it came from (like tapping a photo for its MLS caption). Built from the
+  // 'sources' reply's fact sheet and the photo notes already on the package: no extra AI call. WORDING IS DRAFT.
+  const FOUND = {title: 'What we found in your listing', lede: 'This is what we plan to use. Tap any line to see where it came from. Something off? Fix it in the questions below.',
+    home: 'The home', updates: "What's new", rooms: 'Rooms', photos: 'Your photos', photoHint: 'Tap a photo to see its MLS caption and what we noticed.',
+    caption: 'MLS caption', noticed: 'What we noticed', noCaption: 'No caption on this photo.', reading: 'Still reading this photo.', close: 'Close',
+    differ: 'Your sources differ; we ask about it next.', none: 'Nothing named in the listing yet.'};
+  const SRC_NAME = {remarks: 'your MLS remarks', captions: 'your photo caption', notes: 'your notes', survey: 'your answers', mls: 'the MLS listing',
+    tax: 'the tax record', photos: 'the photos', area: 'neighborhood research'};
+  const UPD_WORDS = {roof: 'roof', ac: 'a/c|ac|hvac|air[- ]conditioning|furnace|heat pump|condenser', waterHeater: 'water heaters?|tankless', kitchen: 'kitchen',
+    baths: 'baths?|bathrooms?', floors: 'floors?|flooring', windows: 'windows', paint: 'paint', plumbing: 'plumbing|re-?piped?', electrical: 'electrical|wiring|re-?wired|electric panel|breaker (?:box|panel)',
+    foundation: 'foundation', fence: 'fence|fencing', siding: 'siding', gutters: 'gutters', appliances: 'appliances', garageDoor: 'garage door', sprinklers: 'sprinklers?|irrigation',
+    pool: 'pool', solar: 'solar', generator: 'generator', insulation: 'insulation', driveway: 'driveway', sewer: 'sewer line|sewer'};
+  const UPD_LABEL = {roof: 'Roof', ac: 'AC / heating', waterHeater: 'Water heater', kitchen: 'Kitchen', baths: 'Bathrooms', floors: 'Floors', windows: 'Windows', paint: 'Paint',
+    plumbing: 'Plumbing', electrical: 'Electrical', foundation: 'Foundation', fence: 'Fence', siding: 'Siding', gutters: 'Gutters', appliances: 'Appliances', garageDoor: 'Garage door',
+    sprinklers: 'Sprinklers', pool: 'Pool', solar: 'Solar', generator: 'Generator', insulation: 'Insulation', driveway: 'Driveway', sewer: 'Sewer line'};
+  const NEWISH = String.raw`new(?:er|ly)?|updated|upgraded|replaced|remodel(?:l)?ed|renovated|redone|refinished|resurfaced|re-?roofed|installed|fresh(?:ly)?`;
+  // updates the listing names without a year ("new roof", "kitchen was remodeled"): the server only keeps ones with a year
+  function namedUpdates(){
+    const L = pkg.listing || {}, out = {};
+    const bits = [[L.description || '', 'remarks', '']].concat((L.photoCaptions || []).map((c, i) => [typeof c === 'string' ? c : (c && (c.caption || c.desc)) || '', 'captions', `photo ${i + 1}`]))
+      .concat((pkg.photos || []).map((ph, i) => [ph.desc || '', 'captions', `photo ${i + 1}`]));
+    for(const [text, source, where] of bits){
+      for(const sent of String(text).split(/(?<=[.!?])\s+|\s*[•|]\s*/)){
+        if(!new RegExp(`\\b(?:${NEWISH})\\b`, 'i').test(sent)) continue;
+        for(const [k, w] of Object.entries(UPD_WORDS)){
+          if(out[k]) continue;
+          const near = new RegExp(`\\b(?:${NEWISH})\\b[^.;!?]{0,40}?\\b(?:${w})\\b|\\b(?:${w})\\b[^.;!?]{0,30}?\\b(?:${NEWISH})\\b`, 'i');
+          if(near.test(sent)) out[k] = {said: sent.trim().slice(0, 220), source, where};
+        }
+      }
+    }
+    return out;
+  }
+  function foundPanel(sheet, soft){
+    const facts = (sheet && sheet.facts) || [], by = k => facts.filter(f => f.key === k);
+    const fmt = (k, v) => k === 'sqft' ? `${Number(v).toLocaleString('en-US')} sq ft` : k === 'year' ? `Built ${v}` : k === 'lotAcres' ? `${v} acres`
+      : k === 'garage' ? `${v}-car garage` : `${v} ${({beds: 'bedrooms', baths: 'full baths', halfBaths: v == 1 ? 'half bath' : 'half baths', stories: v == 1 ? 'story' : 'stories'})[k]}`;
+    const why = list => list.map(f => `<li>“${esc(f.said)}” <span class="tu-src">${esc(SRC_NAME[f.source] || f.source)}${f.where && !/^https?:/.test(f.where) ? `, ${esc(f.where)}` : ''}</span></li>`).join('');
+    const line = (label, list, flag) => `<details class="tu-f${flag ? ' differ' : ''}"><summary>${esc(label)}${flag ? `<span class="tu-flag">${esc(FOUND.differ)}</span>` : ''}</summary><ul>${why(list)}</ul></details>`;
+    const home = ['beds', 'baths', 'halfBaths', 'sqft', 'year', 'stories', 'garage', 'lotAcres'].map(k => { const l = by(k); if(!l.length || (k === 'halfBaths' && !Number(l[0].value))) return '';
+      const best = l.find(f => f.source === 'mls') || l[0]; return line(fmt(k, best.value), l, new Set(l.map(f => String(f.value))).size > 1); }).join('');
+    const upd = Object.keys(UPD_LABEL).map(k => { const l = by(`updated.${k}`), s = soft[k];
+      if(!l.length && !s) return ''; const years = [...new Set(l.map(f => f.value).filter(v => typeof v === 'number'))];
+      return line(`${UPD_LABEL[k]}${years.length === 1 ? `, ${years[0]}` : ''}`, l.length ? l : [s], years.length > 1); }).join('');
+    const rooms = ((pkg.listing || {}).rooms || []).filter(r => r && r.name).map(r => `<span class="tu-room">${esc(r.name)}${r.size ? ` <b>${esc(r.size)}</b>` : ''}</span>`).join('');
+    const notes = pkg.photoNotes || {}, photos = (pkg.photos || []).concat(pkg.morePhotos || []).filter(ph => ph && ph.url);
+    const thumbs = photos.map((ph, i) => `<button type="button" class="tu-ph" data-i="${i}" aria-label="Photo ${i + 1}"><img src="${esc(ph.url)}" alt="" loading="lazy"></button>`).join('');
+    return `<section class="card tu-found"><h2>${esc(FOUND.title)}</h2><p class="fine">${esc(FOUND.lede)}</p>
+      ${home ? `<h3>${esc(FOUND.home)}</h3><div class="tu-fl">${home}</div>` : ''}
+      <h3>${esc(FOUND.updates)}</h3>${upd ? `<div class="tu-fl">${upd}</div>` : `<p class="fine">${esc(FOUND.none)}</p>`}
+      ${rooms ? `<h3>${esc(FOUND.rooms)}</h3><div class="tu-rooms">${rooms}</div>` : ''}
+      ${thumbs ? `<h3>${esc(FOUND.photos)}</h3><p class="fine">${esc(FOUND.photoHint)}</p><div class="tu-phs">${thumbs}</div>` : ''}
+      <dialog class="tu-dlg" id="tuPhoto"><img alt=""><div class="tu-dlg-t"></div><button type="button" class="btn" id="tuPhotoClose">${esc(FOUND.close)}</button></dialog></section>`;
+  }
+  function wireFound(box){
+    const photos = (pkg.photos || []).concat(pkg.morePhotos || []).filter(ph => ph && ph.url), dlg = box.querySelector('#tuPhoto');
+    if(!dlg) return;
+    box.querySelectorAll('.tu-ph').forEach(b => b.onclick = () => { const ph = photos[+b.dataset.i], note = (pkg.photoNotes || {})[ph.url];
+      dlg.querySelector('img').src = ph.url;
+      dlg.querySelector('.tu-dlg-t').innerHTML = `<p><b>Photo ${+b.dataset.i + 1}. ${esc(FOUND.caption)}:</b> ${esc(ph.desc || FOUND.noCaption)}</p><p><b>${esc(FOUND.noticed)}:</b> ${esc(note || FOUND.reading)}</p>`;
+      dlg.showModal(); });
+    box.querySelector('#tuPhotoClose').onclick = () => dlg.close();
+    dlg.addEventListener('click', e => { if(e.target === dlg) dlg.close(); });
+  }
+  function surveyStep(box, plan, sheet){
+    const W = plan.wording, qs = plan.questions, soft = namedUpdates();
     const extra = (q, k) => `<div class="tu-small" role="group" aria-label="${esc(q.text)}: other answers"><button type="button" class="tu-chip" data-q="${esc(q.id)}" data-x="unknown">${esc(W.dontKnow)}</button><button type="button" class="tu-chip" data-q="${esc(q.id)}" data-x="skip">${esc(W.skip)}</button></div>`;
     const body = q => q.kind === 'updates'
-      ? `<div class="tu-grid">${q.items.map(it => { const pre = (q.preselected || {})[it.key];
+      ? `<div class="tu-grid">${q.items.map(it => { const pre = (q.preselected || {})[it.key] || (soft[it.key] ? {year: ''} : null);
           return `<div class="tu-item${pre ? ' on' : ''}" data-u="${esc(it.key)}"><button type="button" class="tu-tap" aria-pressed="${pre ? 'true' : 'false'}">${esc(it.label)}</button><input type="text" inputmode="numeric" maxlength="4" placeholder="${esc(W.yearHint)}" aria-label="${esc(it.label)} year" value="${pre ? esc(pre.year) : ''}"></div>`; }).join('')}</div>`
       : q.kind === 'pick' ? `<div class="tu-opts">${q.options.map(o => `<button type="button" class="tu-chip" data-q="${esc(q.id)}" data-o="${esc(o)}" aria-pressed="false">${esc(o)}</button>`).join('')}</div>`
       : `<textarea rows="2" data-q="${esc(q.id)}" aria-label="${esc(q.text)}"></textarea>`;
-    box.innerHTML = `<div class="tu-head"><h1>${esc(W.title)}</h1><p class="lede">${esc(W.intro)}</p></div>
+    box.innerHTML = `<div class="tu-head"><h1>${esc(W.title)}</h1><p class="lede">${esc(W.intro)}</p></div>${foundPanel(sheet, soft)}
       ${qs.map(q => `<section class="card tu-q" data-qid="${esc(q.id)}"><h3>${esc(q.text)}</h3>${q.hint ? `<p class="fine">${esc(q.hint)}</p>` : ''}${body(q)}${extra(q)}</section>`).join('')}
       <section class="card tu-q"><h3>${esc(TU.notesQ)}</h3><p class="fine">${esc(TU.notesHint)}</p><textarea rows="3" id="tuNotes" aria-label="${esc(TU.notesQ)}">${esc((pkg.tellUs || {}).notes || '')}</textarea></section>
       <button type="button" class="tu-optout" id="tuOptOut">${esc(W.optOut)}</button>
@@ -2477,6 +2543,7 @@
     box.querySelectorAll('.tu-opts .tu-chip').forEach(b => b.onclick = () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); marks[b.dataset.q] = undefined; mark(b.dataset.q, undefined); });
     box.querySelectorAll('.tu-item').forEach(it => { const t = it.querySelector('.tu-tap');
       t.onclick = () => { const on = !it.classList.contains('on'); it.classList.toggle('on', on); t.setAttribute('aria-pressed', String(on)); if(on) it.querySelector('input').focus(); }; });
+    wireFound(box);
     window.scrollTo({top: 0});
     return new Promise(res => {
       $('#tuBack').onclick = () => res(null);
