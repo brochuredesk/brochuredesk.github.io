@@ -2114,7 +2114,9 @@
           if(myGallery !== galleryRun) return;
           card.dataset.houseChecked = cut.length ? 'cut' : 'ok';   // tests wait for this
           // no front photo in the package shows the whole house in this design: it's left out (owner 12/11/2026)
-          if(cut.length){ card.hidden = true; hiddenNote(); }
+          // its pages are taken down first: a hidden page still runs, and a fit pass sizing text to a zero-width page never
+          // ends (12/11/2026: Chrome froze a few designs after Ivory was left out on 12850 Westella Dr)
+          if(cut.length){ box.innerHTML = ''; card.hidden = true; hiddenNote(); }
         })();
       });
     }
