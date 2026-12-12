@@ -1204,9 +1204,13 @@
   }
 
   // ---------- designs, pieces, data for the templates ----------
-  const spec = id => specs[id] || (specs[id] = fetch(`/designs/${id}/pieces.json`).then(r => r.json()).then(S => {
+  // a design's file the host fails to send (a 503 now and then) is asked for again, three tries in all; one that still fails
+  // is forgotten so a later look asks again (12/11/2026: one 503 on agent-preview/pieces.json left the whole gallery empty)
+  const getJSON = async url => { for(let i = 0; ; i++){ try { const r = await fetch(url); if(r.ok) return await r.json(); if(r.status < 500 || i >= 2) throw new Error(url + ' ' + r.status); }
+      catch(e){ if(i >= 2) throw e; } await new Promise(res => setTimeout(res, 600 * (i + 1))); } };
+  const spec = id => specs[id] || (specs[id] = getJSON(`/designs/${id}/pieces.json`).then(S => {
     const ids = new Set(S.pieces.map(x => x.id)); HAS_FLYER[id] = ids.has('flyer-front') && ids.has('flyer-back');
-    S.design = S.design || id; SOON[id] = S.comingSoon || []; SPEC_NOW[id] = S; return S; }));
+    S.design = S.design || id; SOON[id] = S.comingSoon || []; SPEC_NOW[id] = S; return S; }).catch(e => { delete specs[id]; throw e; }));
   const tpl = (id, file) => tpls[id + '/' + file] || (tpls[id + '/' + file] = fetch(`/designs/${id}/${file}`).then(r => r.text()));
   const example = id => examples[id] || (examples[id] = fetch(`/designs/${id}/copy-example.json`).then(r => r.ok ? r.json() : null));
   // A design's example copy is another house: where it names that house's photos ("front", "kitchen", "pv2"; listed with
@@ -1944,7 +1948,8 @@
   async function eligible(soon){
     const out = [];
     for(const d of designs){
-      const S = await spec(d.id); S.design = S.design || d.id;
+      let S; try { S = await spec(d.id); } catch(e){ console.warn('design left out of the gallery: its file did not load', d.id, e); continue; }
+      S.design = S.design || d.id;
       const live = piecesOf(pkg, d.id), later = soonOf(pkg, d.id).filter(lid => SOON[d.id].includes(lid));
       if(live.length) out.push({d, S, live, later}); else if(soon && later.length) out.push({d, S, live, later});
     }
@@ -1953,6 +1958,7 @@
   // draw a card's live pieces once it comes near the screen, a few at a time; a card scrolled past before its turn waits
   let galleryRun = 0, galleryKey = '';
   const drawQueue = [], DRAW_AT_ONCE = 2;
+  let redrawChain = Promise.resolve();   // a design redrawn with another front photo waits its turn behind the others
   let drawing = 0;
   const seenIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
     const job = e.target.__draw; if(!job) return;
@@ -2087,15 +2093,23 @@
         (async () => {
           let cut = await cutNow();
           // a design that cuts off the house tries the package's other front photos, each in turn as its front (12/11/2026)
+          // one design redraws at a time across the whole gallery (12/11/2026: redraws outside the two-at-a-time drawing froze
+          // Chrome on a long scroll through 12850 Westella Dr's 76 designs)
           if(cut.length && myGallery === galleryRun){
             const was = arrangement(pkg, d.id).slice(), lead = was.slice(0, MAX_PHOTOS).find(j => isFront(pkg.photos[j]));
             const fronts = pkg.photos.map((ph, i) => i).filter(i => isFront(pkg.photos[i]) && i !== lead);
-            for(const j of fronts){
-              pkg.arrangements[d.id] = [j].concat(was.filter(x => x !== j));
-              await draw(); if(myGallery !== galleryRun) return;
-              cut = await cutNow(); if(!cut.length) break;
+            if(fronts.length){
+              const turn = redrawChain.then(async () => {
+                for(const j of fronts){
+                  if(myGallery !== galleryRun) return;
+                  pkg.arrangements[d.id] = [j].concat(was.filter(x => x !== j));
+                  await draw(); if(myGallery !== galleryRun) return;
+                  cut = await cutNow(); if(!cut.length) break;
+                }
+              }).catch(e => console.warn('gallery redraw', e));
+              redrawChain = turn; await turn; if(myGallery !== galleryRun) return;
+              if(cut.length) pkg.arrangements[d.id] = was; else save();
             }
-            if(cut.length) pkg.arrangements[d.id] = was; else save();
           }
           if(myGallery !== galleryRun) return;
           card.dataset.houseChecked = cut.length ? 'cut' : 'ok';   // tests wait for this
