@@ -945,8 +945,12 @@
   // (12/2/2026). Once the photo tags are back (the house box), a note under the picker says so and points to a wider shot
   // when the listing has one. need = the narrowest frame (width / height) that still shows the whole house.
   const WIDE_NEED = 1.25, houseImgSize = {};
+  // a front photo: any whole-house shot from the front. The photo read calls some of them "street", "side" or, for a low
+  // drone shot, "aerial" (12/11/2026, 12850 Westella Dr's two wider front shots); an aerial counts when the house is its subject.
+  const isFront = t => !!(t && t.house && (['front', 'street', 'side'].includes(t.role)
+    || (t.role === 'aerial' && t.house.right - t.house.left >= 0.4)));
   const sizeOf = url => houseImgSize[url] || (houseImgSize[url] = new Promise(r => { const im = new Image(); im.onload = () => r([im.naturalWidth, im.naturalHeight]); im.onerror = () => r(null); im.src = photoUrlNow(url); }));
-  async function houseNeed(url){ const ph = lookup.photos.find(x => x.url === url) || {}, t = lookup.tags[url] || (ph.house ? {role: ph.role, house: ph.house} : null); if(!t || !t.house || t.role !== 'front') return null;
+  async function houseNeed(url){ const ph = lookup.photos.find(x => x.url === url) || {}, t = lookup.tags[url] || (ph.house ? {role: ph.role, house: ph.house} : null); if(!isFront(t)) return null;
     const wh = await sizeOf(url); if(!wh || !wh[0] || !wh[1]) return null; return (t.house.right - t.house.left)*wh[0]/wh[1]; }
   async function wideHouseNote(){
     let el = $('#houseNote'); if(!el){ el = document.createElement('p'); el.id = 'houseNote'; el.className = 'warn'; $('#pickerRoot').after(el); }
@@ -1208,7 +1212,8 @@
   // next one not used yet. The same sample photo always becomes the same package photo.
   function photoMap(ex, ids, off = new Set()){
     const words = s => String(s || '').toLowerCase().match(/[a-z]+/g) || [], used = new Set(), out = {};
-    const info = id => { const ph = pkg.photos[+String(id).slice(1)] || {}; return ' ' + words([ph.role, ph.room, ph.desc].join(' ')).join(' ') + ' '; };
+    const lead = ids.find(id => isFront(pkg.photos[+String(id).slice(1)]));
+    const info = id => { const ph = pkg.photos[+String(id).slice(1)] || {}; return ' ' + words([id === lead ? 'front exterior' : '', ph.role, ph.room, ph.desc].join(' ')).join(' ') + ' '; };
     // the photos the example's copy places come first, in the order it places them: an example lists 30-60 photos, a listing
     // brings fewer, and every one past the last free photo took the first photo, so the cover and back showed it twice (11/29)
     const txt = JSON.stringify([(ex && ex.copy) || {}, (ex && ex.companion) || {}]), at = eid => { const i = txt.indexOf('"' + eid + '"'); return i < 0 ? Infinity : i; };
@@ -1318,7 +1323,8 @@
     const arr = arrangement(pkg, designId).slice(0, MAX_PHOTOS), ids = arr.map(i => 'p' + i);
     const P = {};
     // w and h: the flyers size the hero from the photo's shape; without them the photo rows collapsed to slivers (11/14/2026)
-    arr.forEach(i => { const ph = pkg.photos[i]; P['p' + i] = Object.assign({src: photoUrlNow(ph.url), tags: [ph.desc || '', ph.note || ''].filter(Boolean).join(', '), role: ph.role, exterior: ph.exterior, house: ph.house, fullHouse: ph.house ? true : undefined,
+    const leadFront = arr.find(i => isFront(pkg.photos[i]));
+    arr.forEach(i => { const ph = pkg.photos[i]; P['p' + i] = Object.assign({src: photoUrlNow(ph.url), tags: [i === leadFront ? 'front exterior' : '', ph.desc || '', ph.note || ''].filter(Boolean).join(', '), role: i === leadFront ? 'front' : ph.role, exterior: ph.exterior, house: ph.house, fullHouse: ph.house ? true : undefined,
       box: ph.house ? [ph.house.left, ph.house.top, ph.house.right, ph.house.bottom] : undefined}, photoSize.get(ph.url) || {}); });   // FXS-09 and the print renderer read the outline as box [l, t, r, b] (11/29)
     // a template may name the sample house's photos itself (a default 'front' hero): each such name shows the package's
     // photo it maps to (the same match as the example copy)
@@ -1987,7 +1993,7 @@
   // its house outline (from the photo read) against what the frame and the boxes around it leave visible
   const tail = u => String(u || '').split('?')[0].split('/').pop();
   function frontCut(fr){
-    try { const doc = fr.contentDocument, win = fr.contentWindow, fronts = pkg.photos.filter(ph => ph.role === 'front' && ph.house);
+    try { const doc = fr.contentDocument, win = fr.contentWindow, fronts = pkg.photos.filter(isFront);
       if(!fronts.length) return false;
       for(const im of doc.images){
         const ph = fronts.find(x => tail(photoUrlNow(x.url)) === tail(im.currentSrc || im.src)); if(!ph) continue;
@@ -2020,7 +2026,7 @@
   function hiddenNote(){
     const n = [...document.querySelectorAll('#sets > .dset[hidden]')].length; let el = $('#houseHidden');
     if(!el){ el = document.createElement('p'); el.id = 'houseHidden'; el.className = 'fine'; $('#galleryLede').after(el); }
-    const many = pkg.photos.filter(p => p.role === 'front').length > 1;
+    const many = pkg.photos.filter(isFront).length > 1;
     el.textContent = n ? `${n} design${n > 1 ? 's are' : ' is'} left out: ${n > 1 ? 'they' : 'it'} would cut off your house in your front photo${many ? 's' : ''}. A front photo taken from farther back fits more designs.` : '';
   }
   async function openGallery(){
@@ -2072,8 +2078,8 @@
           let cut = await cutNow();
           // a design that cuts off the house tries the package's other front photos, each in turn as its front (12/11/2026)
           if(cut.length && myGallery === galleryRun){
-            const was = arrangement(pkg, d.id).slice(), lead = was.slice(0, MAX_PHOTOS).find(j => pkg.photos[j] && pkg.photos[j].role === 'front');
-            const fronts = pkg.photos.map((ph, i) => i).filter(i => pkg.photos[i].role === 'front' && pkg.photos[i].house && i !== lead);
+            const was = arrangement(pkg, d.id).slice(), lead = was.slice(0, MAX_PHOTOS).find(j => isFront(pkg.photos[j]));
+            const fronts = pkg.photos.map((ph, i) => i).filter(i => isFront(pkg.photos[i]) && i !== lead);
             for(const j of fronts){
               pkg.arrangements[d.id] = [j].concat(was.filter(x => x !== j));
               await draw(); if(myGallery !== galleryRun) return;
