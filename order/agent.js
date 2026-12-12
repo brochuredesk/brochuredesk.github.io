@@ -1231,7 +1231,11 @@
     for(const [eid, t] of order){
       const key = words(String(t).split(',')[0]).filter(w => !/^(room|area|the|of|and|view|a|an)$/.test(w));
       const free = ids.filter(id => !used.has(id));
-      const hit = (key.length && (free.find(id => key.every(w => info(id).includes(' ' + w))) || free.find(id => info(id).includes(' ' + key[0]))))
+      // a front spot takes a front photo (any whole-house shot from the front), never a room whose caption says "front"; with
+      // none left it shows the main front again (12/11/2026, 12850 Westella Dr: Built-In Details' cover "front2" took the front,
+      // and the postcard's and Open House flyer's "front" fell to a bathroom captioned "in front of the vanity")
+      const fronts = key[0] === 'front' ? free.filter(id => isFront(pkg.photos[+String(id).slice(1)])) : null;
+      const hit = (fronts && (fronts[0] || lead)) || (key.length && !fronts && (free.find(id => key.every(w => info(id).includes(' ' + w))) || free.find(id => info(id).includes(' ' + key[0]))))
         || free[0] || ids[wrap++ % ids.length];   // past the last free photo: go round again, never pile onto the first
       used.add(hit); out[eid] = hit;
       if(!(key.length && info(hit).includes(' ' + key[0]))) off.add(eid);   // landed on a photo of another room
