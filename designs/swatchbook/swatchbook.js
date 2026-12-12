@@ -80,7 +80,7 @@
       const score = (L.inner >= 0.8 ? 2000 : 0) + (L.fill >= 0.9 ? 1000 : 500) + pick.join(' ').length + L.fill;   // the most copy that fills the box (never shorter, owner 11/10); the last line well filled
       if(!best || score > best.score) best = {score, pick, fill: L.fill};
     };
-    const walk = (m, i, acc) => { if(test.stop || (walk.v = (walk.v || 0) + 1) > 200000) return;   // work limit (12/12/2026): past the measuring limit, or 200,000 combinations, stop looking
+    const walk = (m, i, acc) => { if(test.stop || (walk.v = (walk.v || 0) + 1) > ((window.__walkN = (window.__walkN || 0) + 1) > 2000000 ? 5000 : 200000)) return;   // work limit (12/12/2026): past the measuring limit, or 200,000 combinations, stop looking; once the page has looked at 2,000,000, each search keeps to 5,000
       if(i === n){ test(acc); return; }
       if(!(m >> i & 1)){ walk(m, i + 1, acc); return; }
       for(const alt of S[i]) walk(m, i + 1, acc.concat(alt));

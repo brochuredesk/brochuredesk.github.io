@@ -156,7 +156,7 @@
       if(!best || score > best.score) best = {score, pick, fill: L.fill};
     };
     let leaves = 0, stop = false; const t0 = performance.now();
-    const walk = (m, i, acc) => { if(test.stop || (walk.v = (walk.v || 0) + 1) > 200000) return;   // work limit (12/12/2026): past the measuring limit, or 200,000 combinations, stop looking
+    const walk = (m, i, acc) => { if(test.stop || (walk.v = (walk.v || 0) + 1) > ((window.__walkN = (window.__walkN || 0) + 1) > 2000000 ? 5000 : 200000)) return;   // work limit (12/12/2026): past the measuring limit, or 200,000 combinations, stop looking; once the page has looked at 2,000,000, each search keeps to 5,000
       if(stop) return;
       // a time cap besides the count (12/3/2026): the order page's stand-in pools (many sentences, each with several lengths) made
       // this search run millions of sets per box and froze the rough draft for ~7 minutes; SW.PICK_MS per box is far above what

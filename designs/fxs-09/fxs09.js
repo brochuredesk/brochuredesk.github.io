@@ -119,7 +119,7 @@
       const score = (L.fill >= 0.8 ? 1000 : 500) - pick.length * 10 + L.fill - rank - (ix || []).reduce((a, b) => a + b, 0) * 0.25 + (el.dataset.lfill ? 20*L.min : 0);   // earlier sentences first: the pool is written most important first   // the fewest, fullest sentences that fill the box; the last line well filled
       if(!best || score > best.score) best = {score, pick, fill: L.fill};
     };
-    const walk = (m, i, acc, ix) => { if(test.stop || (walk.v = (walk.v || 0) + 1) > 200000) return;   // work limit (12/12/2026): past the measuring limit, or 200,000 combinations, stop looking
+    const walk = (m, i, acc, ix) => { if(test.stop || (walk.v = (walk.v || 0) + 1) > ((window.__walkN = (window.__walkN || 0) + 1) > 2000000 ? 5000 : 200000)) return;   // work limit (12/12/2026): past the measuring limit, or 200,000 combinations, stop looking; once the page has looked at 2,000,000, each search keeps to 5,000
       if(i === n){ test(acc, ix); return; }
       if(!(m >> i & 1)){ walk(m, i + 1, acc, ix); return; }
       for(const alt of S[i]) walk(m, i + 1, acc.concat(alt), ix.concat(i));
