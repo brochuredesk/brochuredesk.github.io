@@ -146,6 +146,7 @@
       { const gs = SW.grams4((lead ? lead + ' ' : '') + pick.join(' ')); if(new Set(gs).size < gs.length) return; }
       if(++tries > SW.PICK_BUDGET && best) return;
       if(el.dataset.span && tries > 2500 && !best){ stop = true; return; }   // a floor write-up's big pool: a count no set fills gives up after 2500 layouts (the 4-story backs beside their plans stay under the renderer's 30 s)   // and a hard stop when nothing fills (keeps a page under the renderer's 30 s)   // a big pool: once a set fills the box, stop laying out more after the budget (keeps a page under the renderer's 30 s)
+      const mc = test.mc = (test.mc || 0) + 1, pn = window.__pickN = (window.__pickN || 0) + 1; if(mc > (best ? 1500 : 600) || (pn > 20000 && mc > 40)){ test.stop = 1; return; }   // work limit (owner 12/12/2026): a search stops measuring after 1,500 tries once a set fills its box (600 while none has), and once the page has measured 20,000 times every search keeps to 40; the nearest set is used (FXS-11 froze the order page for minutes)
       el.innerHTML = html(lead, pick);
       const L = SW.lines(el);
       if(L.n === T + 1 && (!hi || L.fill < hi.fill)) hi = {fill: L.fill};
@@ -159,7 +160,7 @@
       if(!best || score > best.score) best = {score, pick, fill: L.fill};
     };
     let leaves = 0, stop = false; const t0 = performance.now(); const LEAVES = el.dataset.span ? 300000 : 3000000;   // a floor write-up's big pool: a count no set fills gives up sooner (the 4-story backs beside their plans stay under the renderer's 30 s)
-    const walk = (m, i, acc) => {
+    const walk = (m, i, acc) => { if(test.stop || (walk.v = (walk.v || 0) + 1) > 200000) return;   // work limit (12/12/2026): past the measuring limit, or 200,000 combinations, stop looking
       if(stop) return;
       // a time cap besides the count (12/3/2026, as on Formal Invitation): the order page's stand-in pools can make this search run
       // millions of sets per box and freeze the rough draft; SW.PICK_MS per box is far above what a real listing's box takes

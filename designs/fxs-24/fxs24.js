@@ -108,6 +108,7 @@
       if(SW.rep5((lead ? lead + ' ' : '') + pick.join(' '))) return;
       const est = (lead0 + pick.join(' ').length) / cpl;
       if(est < T - 1.5 || est > T + (el.dataset.linefill ? 1.8 : 0.9)) return;   // box bullets (every line 80%+): a wider screen, the estimate runs short on narrow columns
+      const mc = test.mc = (test.mc || 0) + 1, pn = window.__pickN = (window.__pickN || 0) + 1; if(mc > (best ? 1500 : 600) || (pn > 20000 && mc > 40)){ test.stop = 1; return; }   // work limit (owner 12/12/2026): a search stops measuring after 1,500 tries once a set fills its box (600 while none has), and once the page has measured 20,000 times every search keeps to 40; the nearest set is used (FXS-11 froze the order page for minutes)
       el.innerHTML = html(lead, pick);
       const L = SW.lines(el);
       if(L.n === T + 1 && (!hi || L.fill < hi.fill)) hi = {fill: L.fill};
@@ -119,7 +120,7 @@
       const score = (L.fill >= (+el.dataset.minfill || 0.8) ? 1000 : 500) - pick.length * 10 + L.fill;   // data-minfill (owner 11/7): a last line at 90% of the width wins whenever the sentences allow it   // the fewest, fullest sentences that fill the box; the last line well filled
       if(!best || score > best.score) best = {score, pick, fill: L.fill};
     };
-    const walk = (m, i, acc) => {
+    const walk = (m, i, acc) => { if(test.stop || (walk.v = (walk.v || 0) + 1) > 200000) return;   // work limit (12/12/2026): past the measuring limit, or 200,000 combinations, stop looking
       if(i === n){ test(acc); return; }
       if(!(m >> i & 1)){ walk(m, i + 1, acc); return; }
       for(const alt of S[i]) walk(m, i + 1, acc.concat(alt));

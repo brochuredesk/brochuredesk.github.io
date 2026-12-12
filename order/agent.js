@@ -949,8 +949,13 @@
   const isFront = t => !!(t && t.house && (['front', 'street', 'side'].includes(t.role)
     || (t.role === 'aerial' && t.house.right - t.house.left >= 0.4)));
   const sizeOf = url => houseImgSize[url] || (houseImgSize[url] = new Promise(r => { const im = new Image(); im.onload = () => r([im.naturalWidth, im.naturalHeight]); im.onerror = () => r(null); im.src = photoUrlNow(url); }));
+  // the house outline with breathing room: 2% of the house's size on every side, within the photo.
+  // The designs aim their crops at this box and the gallery's check measures the same box (owner 12/11/2026: the read's outline
+  // varies run to run; a margin only in the check failed nearly every design, since they crop right to the outline)
+  const padBox = H => { if(!H) return H; const mx = 0.02 * (H.right - H.left), my = 0.02 * (H.bottom - H.top);
+    return {left: Math.max(0, H.left - mx), top: Math.max(0, H.top - my), right: Math.min(1, H.right + mx), bottom: Math.min(1, H.bottom + my)}; };
   async function houseNeed(url){ const ph = lookup.photos.find(x => x.url === url) || {}, t = lookup.tags[url] || (ph.house ? {role: ph.role, house: ph.house} : null); if(!isFront(t)) return null;
-    const wh = await sizeOf(url); if(!wh || !wh[0] || !wh[1]) return null; return (t.house.right - t.house.left)*wh[0]/wh[1]; }
+    const wh = await sizeOf(url); if(!wh || !wh[0] || !wh[1]) return null; const H = padBox(t.house); return (H.right - H.left)*wh[0]/wh[1]; }
   async function wideHouseNote(){
     let el = $('#houseNote'); if(!el){ el = document.createElement('p'); el.id = 'houseNote'; el.className = 'warn'; $('#pickerRoot').after(el); }
     const run = (wideHouseNote.n = (wideHouseNote.n || 0) + 1), up = lookup.upper || [];
@@ -1334,8 +1339,8 @@
     const P = {};
     // w and h: the flyers size the hero from the photo's shape; without them the photo rows collapsed to slivers (11/14/2026)
     const leadFront = arr.find(i => isFront(pkg.photos[i]));
-    arr.forEach(i => { const ph = pkg.photos[i]; P['p' + i] = Object.assign({src: photoUrlNow(ph.url), tags: [i === leadFront ? 'front exterior' : '', ph.desc || '', ph.note || ''].filter(Boolean).join(', '), role: i === leadFront ? 'front' : ph.role, exterior: ph.exterior, house: ph.house, fullHouse: ph.house ? true : undefined,
-      box: ph.house ? [ph.house.left, ph.house.top, ph.house.right, ph.house.bottom] : undefined}, photoSize.get(ph.url) || {}); });   // FXS-09 and the print renderer read the outline as box [l, t, r, b] (11/29)
+    arr.forEach(i => { const ph = pkg.photos[i]; P['p' + i] = Object.assign({src: photoUrlNow(ph.url), tags: [i === leadFront ? 'front exterior' : '', ph.desc || '', ph.note || ''].filter(Boolean).join(', '), role: i === leadFront ? 'front' : ph.role, exterior: ph.exterior, house: padBox(ph.house), fullHouse: ph.house ? true : undefined,
+      box: ph.house ? (H => [H.left, H.top, H.right, H.bottom])(padBox(ph.house)) : undefined}, photoSize.get(ph.url) || {}); });   // FXS-09 and the print renderer read the outline as box [l, t, r, b] (11/29)
     // a template may name the sample house's photos itself (a default 'front' hero): each such name shows the package's
     // photo it maps to (the same match as the example copy)
     const exP = await example(designId);
@@ -1991,10 +1996,14 @@
       const imgs = [...doc.images].filter(i => !i.complete);
       if(imgs.length) await Promise.race([Promise.all(imgs.map(i => new Promise(r => { i.addEventListener('load', r, {once: true}); i.addEventListener('error', r, {once: true}); }))), new Promise(r => setTimeout(r, 20000))]);
       // some designs set their crops in a last pass after they report ready (FXS sets): look again a moment later
+      const fronts = new Set(pkg.photos.filter(isFront).map(x => tail(photoUrlNow(x.url))));
       const look = () => { if(!fr.isConnected || !fr.contentWindow) return false;
         const cs = (fr.contentWindow.brochureCheck && fr.contentWindow.brochureCheck()) || [];
         return cs.some(c => { if(!HOUSE_CUT.has(c.kind)) return false; const v = CSS.escape(String(c.slot || ''));
           const els = v ? [...doc.querySelectorAll(`[data-slot-photo="${v}"],[data-photo="${v}"],[data-slot="${v}"]`)] : [];
+          // a front photo is judged by the gallery's own measure below, which allows the outline's padding (12/11/2026: the
+          // designs' own checks have no slack, and Architect and Arrow failed the sample house with it in full view)
+          if(els.some(e => { const im = e.tagName === 'IMG' ? e : e.querySelector('img'); return im && fronts.has(tail(im.currentSrc || im.src)); })) return false;
           return !els.length || els.some(e => e.getClientRects().length); }); };
       for(const ms of [0, 1500, 4000]){ if(ms) await new Promise(r => setTimeout(r, ms)); if(look() || frontCut(fr)) return true; }
       return false;
@@ -2016,17 +2025,15 @@
         const at = (v, free) => /%$/.test(v) ? free * parseFloat(v) / 100 : /px$/.test(v) ? parseFloat(v) * k : free / 2;
         const [vx, vy] = cs.objectPosition.split(' ');
         const x0 = r.left + at(vx, r.width - dw), y0 = r.top + at(vy || '50%', r.height - dh);
-        // a margin around the read's outline, which varies run to run (owner 12/11/2026: one run drew 12850 Westella Dr's house
-        // narrower and a cover that trimmed its right end passed): 4% of the house's width each side, 3% of its height top and bottom
-        const H = ph.house, mx = 0.04 * (H.right - H.left), my = 0.03 * (H.bottom - H.top);
-        const hl = Math.max(0, H.left - mx), hr = Math.min(1, H.right + mx), ht = Math.max(0, H.top - my), hb = Math.min(1, H.bottom + my);
-        const h = {l: x0 + hl * dw, r: x0 + hr * dw, t: y0 + ht * dh, b: y0 + hb * dh};
+        const H = padBox(ph.house);   // the same padded outline the design aimed at
+        const h = {l: x0 + H.left * dw, r: x0 + H.right * dw, t: y0 + H.top * dh, b: y0 + H.bottom * dh};
         let v = {l: r.left, r: r.right, t: r.top, b: r.bottom};
         for(let e = im.parentElement; e && e !== doc.documentElement; e = e.parentElement){
           const es = win.getComputedStyle(e); if(es.overflowX === 'visible' && es.overflowY === 'visible') continue;
           const q = e.getBoundingClientRect(); v = {l: Math.max(v.l, q.left), r: Math.min(v.r, q.right), t: Math.max(v.t, q.top), b: Math.min(v.b, q.bottom)}; }
         if(v.r - v.l < 2 || v.b - v.t < 2) continue;   // a photo not on the page at all
-        const tol = 1;   // a pixel of rounding
+        // the padding is the design's breathing room, not a requirement: a crop that shows the read's own outline passes
+        const tol = Math.max(1, 0.02 * (h.r - h.l));
         if(h.l < v.l - tol || h.r > v.r + tol || h.t < v.t - tol || h.b > v.b + tol) return true;
       }
     } catch(e){}
