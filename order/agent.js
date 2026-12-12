@@ -931,10 +931,9 @@
     PT.picker($('#pickerRoot'), {photos, upper: lookup.upper, cap: PICK_CAP, full: PICK_FULL, labels: PICK_LABELS,
       onChange: async up => { const was = lookup.upper.slice(); lookup.upper = up; lookup.moves++;
         // the agent moves out the one front photo that shows the whole house in every design (12/11/2026): say what it costs
-        const fits = async list => { for(const u of list){ const n = await houseNeed(u); if(n != null && n <= WIDE_NEED) return true; } return false; };
-        const gone = was.filter(u => !up.includes(u));
-        if(gone.length && await fits(gone) && !(await fits(up))){
-          const v = await ask(`<h2>Keep this front photo?</h2><p>It's the front photo that shows your whole house in every design. Without it, the designs that would cut off your house are left out of the gallery.</p>`,
+        const gone = was.filter(u => !up.includes(u)), lost = await bestFront(gone), left = await bestFront(up);
+        if(lost && (!left || left.n > lost.n + 0.05)){
+          const v = await ask(`<h2>Keep this front photo?</h2><p>It's your widest view of the front of the house, so it fits the most designs. Without it, the designs that would cut off your house are left out of the gallery.</p>`,
             [['Keep it in', 'keep'], ['Move it out anyway', 'drop', 'line']]);
           if(v !== 'drop'){ lookup.upper = was; drawPicker(); return; }
         }
@@ -1018,11 +1017,14 @@
   // the package always carries a front photo that shows the whole house in every design when the listing has one (12/11/2026:
   // 12850 Westella Dr's picks had only its closest front shot, which every tall cover cut off; wider ones sat below).
   // It goes in second, after the main photo, in place of the last pick; never once the agent has moved photos.
+  // (12/11/2026, second pass: a fixed "fits every design" cutoff let Westella's close front shot pass while Ivory's frame
+  // still cut it, so now the widest front view of the listing always rides along when the picks have a closer one)
+  async function bestFront(list){ let best = null; for(const u of list){ const n = await houseNeed(u); if(n != null && (!best || n < best.n)) best = {u, n}; } return best; }
   async function widestFront(L){
     if(L.moves) return;
-    for(const u of L.upper){ const n = await houseNeed(u); if(n != null && n <= WIDE_NEED) return; }
-    for(const p of L.photos){ if(L.upper.includes(p.url)) continue; const n = await houseNeed(p.url);
-      if(n != null && n <= WIDE_NEED && !L.moves && lookup === L){ if(L.upper.length >= PICK_CAP) L.upper.pop(); L.upper.splice(Math.min(1, L.upper.length), 0, p.url); return; } }
+    const inPkg = await bestFront(L.upper), all = await bestFront(L.photos.map(p => p.url));
+    if(!all || (inPkg && inPkg.n <= all.n + 0.05) || L.moves || lookup !== L) return;
+    if(L.upper.length >= PICK_CAP) L.upper.pop(); L.upper.splice(Math.min(1, L.upper.length), 0, all.u);
   }
   // the photo half of the floor plan check (every listing, even when the documents had a plan): a photo the read labels
   // a floor plan leaves the photo boxes and joins the listing's plan files; with no plan yet, it becomes the plan
