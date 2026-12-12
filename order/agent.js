@@ -732,6 +732,10 @@
       // the upper box: our picks in listing order (staged first, as the reader sorted them), up to the cap
       const upper = keep.filter(p => picked.has(p.from || p.url)).slice(0, PICK_CAP).sort((a, b) => a.n - b.n);
       if(upper.length < PICK_CAP) upper.push(...keep.filter(p => !upper.includes(p)).slice(0, PICK_CAP - upper.length));
+      // the listing's main photo (MLS photo 1, the front of the house) always leads: 12850 Westella Dr's picks were 16 rooms,
+      // the front came in 17th, and the designs (16 photos at most) put the dining room on every cover (12/11/2026)
+      const main = keep.reduce((a, p) => (!a || p.n < a.n ? p : a), null);
+      if(main && upper[0] !== main){ const at = upper.indexOf(main); if(at >= 0) upper.splice(at, 1); else if(upper.length >= PICK_CAP) upper.pop(); upper.unshift(main); }
       stepTo('details', 90, 'Filling in the details…');
       const l = j.listing;
       // the whole listing record is kept (description, every detail field, rooms, what conveys, every photo caption,
