@@ -929,7 +929,16 @@
     // a label guessed from a sentence caption (here or by the lookup server, which reads captions the same way) waits for the photo read (12/11/2026), so a wrong guess never shows
     const photos = lookup.photos.map(p => ({key: p.url, src: photoUrlNow(p.url), room: p.room && !p.guess ? PT.heading(p.room) : ''}));
     PT.picker($('#pickerRoot'), {photos, upper: lookup.upper, cap: PICK_CAP, full: PICK_FULL, labels: PICK_LABELS,
-      onChange: up => { lookup.upper = up; lookup.moves++; wideHouseNote(); }});
+      onChange: async up => { const was = lookup.upper.slice(); lookup.upper = up; lookup.moves++;
+        // the agent moves out the one front photo that shows the whole house in every design (12/11/2026): say what it costs
+        const fits = async list => { for(const u of list){ const n = await houseNeed(u); if(n != null && n <= WIDE_NEED) return true; } return false; };
+        const gone = was.filter(u => !up.includes(u));
+        if(gone.length && await fits(gone) && !(await fits(up))){
+          const v = await ask(`<h2>Keep this front photo?</h2><p>It's the front photo that shows your whole house in every design. Without it, the designs that would cut off your house are left out of the gallery.</p>`,
+            [['Keep it in', 'keep'], ['Move it out anyway', 'drop', 'line']]);
+          if(v !== 'drop'){ lookup.upper = was; drawPicker(); return; }
+        }
+        wideHouseNote(); }});
     wideHouseNote();
   }
   // A front photo whose house runs nearly edge to edge can't be shown whole in the squarer photo frames some designs use
@@ -946,8 +955,8 @@
     let note = '';
     if(front && front.n > WIDE_NEED){
       let alt = false; for(const p of lookup.photos){ if(p.url === front.u) continue; const n = await houseNeed(p.url); if(n != null && n <= WIDE_NEED){ alt = true; break; } }
-      note = 'Your front photo shows a wide house, so a few designs will cut off its sides. ' + (alt ? 'Another front photo of this listing shows the whole house in every design: move it ahead of this one to use it instead.'
-        : 'A front photo taken from farther back fits every design. The design gallery marks the designs that cut it off.');
+      note = 'Your front photo shows a wide house, so a few designs will cut off its sides. ' + (alt ? 'Another front photo of this listing shows the whole house in every design: put it in your package and those designs use it.'
+        : 'A front photo taken from farther back fits every design. Until then, the gallery leaves out the designs that would cut it off.');
     }
     if(run === wideHouseNote.n) el.textContent = note;   // .warn:empty hides it
   }
@@ -994,12 +1003,22 @@
       await run;
       if(lookup !== L) return;
       planPhotos();
+      await widestFront(L);
       if(!$('#vStart').hidden) drawPicker();
     } catch(e) {   // labels then come from the captions alone
       if(lookup !== L) return;
       for(const p of lookup.photos) p.guess = false;
       if(!$('#vStart').hidden) drawPicker();
     }
+  }
+  // the package always carries a front photo that shows the whole house in every design when the listing has one (12/11/2026:
+  // 12850 Westella Dr's picks had only its closest front shot, which every tall cover cut off; wider ones sat below).
+  // It goes in second, after the main photo, in place of the last pick; never once the agent has moved photos.
+  async function widestFront(L){
+    if(L.moves) return;
+    for(const u of L.upper){ const n = await houseNeed(u); if(n != null && n <= WIDE_NEED) return; }
+    for(const p of L.photos){ if(L.upper.includes(p.url)) continue; const n = await houseNeed(p.url);
+      if(n != null && n <= WIDE_NEED && !L.moves && lookup === L){ if(L.upper.length >= PICK_CAP) L.upper.pop(); L.upper.splice(Math.min(1, L.upper.length), 0, p.url); return; } }
   }
   // the photo half of the floor plan check (every listing, even when the documents had a plan): a photo the read labels
   // a floor plan leaves the photo boxes and joins the listing's plan files; with no plan yet, it becomes the plan
@@ -1959,9 +1978,37 @@
         return cs.some(c => { if(!HOUSE_CUT.has(c.kind)) return false; const v = CSS.escape(String(c.slot || ''));
           const els = v ? [...doc.querySelectorAll(`[data-slot-photo="${v}"],[data-photo="${v}"],[data-slot="${v}"]`)] : [];
           return !els.length || els.some(e => e.getClientRects().length); }); };
-      for(const ms of [0, 1500, 4000]){ if(ms) await new Promise(r => setTimeout(r, ms)); if(look()) return true; }
+      for(const ms of [0, 1500, 4000]){ if(ms) await new Promise(r => setTimeout(r, ms)); if(look() || frontCut(fr)) return true; }
       return false;
     } catch(e){ return false; }
+  }
+  // the house measured in the page itself, for every design (12/11/2026: Civic Diagonal's own check never looks at the house,
+  // and its tall cover cut the right end off 12850 Westella Dr with no note): each front photo shown with object-fit cover,
+  // its house outline (from the photo read) against what the frame and the boxes around it leave visible
+  const tail = u => String(u || '').split('?')[0].split('/').pop();
+  function frontCut(fr){
+    try { const doc = fr.contentDocument, win = fr.contentWindow, fronts = pkg.photos.filter(ph => ph.role === 'front' && ph.house);
+      if(!fronts.length) return false;
+      for(const im of doc.images){
+        const ph = fronts.find(x => tail(photoUrlNow(x.url)) === tail(im.currentSrc || im.src)); if(!ph) continue;
+        const r = im.getBoundingClientRect(); if(r.width < 2 || r.height < 2 || !im.naturalWidth || !im.clientWidth) continue;
+        const cs = win.getComputedStyle(im); if(cs.objectFit !== 'cover' || cs.visibility === 'hidden' || cs.display === 'none') continue;
+        const k = r.width / im.clientWidth, sc = Math.max(im.clientWidth / im.naturalWidth, im.clientHeight / im.naturalHeight) * k;
+        const dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+        const at = (v, free) => /%$/.test(v) ? free * parseFloat(v) / 100 : /px$/.test(v) ? parseFloat(v) * k : free / 2;
+        const [vx, vy] = cs.objectPosition.split(' ');
+        const x0 = r.left + at(vx, r.width - dw), y0 = r.top + at(vy || '50%', r.height - dh);
+        const h = {l: x0 + ph.house.left * dw, r: x0 + ph.house.right * dw, t: y0 + ph.house.top * dh, b: y0 + ph.house.bottom * dh};
+        let v = {l: r.left, r: r.right, t: r.top, b: r.bottom};
+        for(let e = im.parentElement; e && e !== doc.documentElement; e = e.parentElement){
+          const es = win.getComputedStyle(e); if(es.overflowX === 'visible' && es.overflowY === 'visible') continue;
+          const q = e.getBoundingClientRect(); v = {l: Math.max(v.l, q.left), r: Math.min(v.r, q.right), t: Math.max(v.t, q.top), b: Math.min(v.b, q.bottom)}; }
+        if(v.r - v.l < 2 || v.b - v.t < 2) continue;   // a photo not on the page at all
+        const tol = 0.02 * (h.r - h.l);   // a sliver of eave or yard is fine
+        if(h.l < v.l - tol || h.r > v.r + tol || h.t < v.t - tol || h.b > v.b + tol) return true;
+      }
+    } catch(e){}
+    return false;
   }
   function houseFlag(card, cut){
     const old = card.querySelector('.houseflag'); if(old) old.remove();
@@ -1969,6 +2016,12 @@
     if(!cut.length) return;
     const what = cut.length > 1 ? cut.slice(0, -1).join(', ') + ' and ' + cut[cut.length - 1] : cut[0];
     card.querySelector('.gwrap').insertAdjacentHTML('afterend', `<p class="warn houseflag">This design cuts off part of your house${cut[0] ? ` (${esc(what.toLowerCase())})` : ''}. A front photo taken from farther back fits, or pick a design without this note.</p>`);
+  }
+  function hiddenNote(){
+    const n = [...document.querySelectorAll('#sets > .dset[hidden]')].length; let el = $('#houseHidden');
+    if(!el){ el = document.createElement('p'); el.id = 'houseHidden'; el.className = 'fine'; $('#galleryLede').after(el); }
+    const many = pkg.photos.filter(p => p.role === 'front').length > 1;
+    el.textContent = n ? `${n} design${n > 1 ? 's are' : ' is'} left out: ${n > 1 ? 'they' : 'it'} would cut off your house in your front photo${many ? 's' : ''}. A front photo taken from farther back fits more designs.` : '';
   }
   async function openGallery(){
     show('vGallery');
@@ -1984,6 +2037,7 @@
     const key = JSON.stringify([pkg.id, pkg.order, pkg.brand, pkg.arrangements, pkg.colors, pkg.photos.map(x => x.url), (pkg.floorPlan || {}).active, list.map(x => x.d.id)]);
     if(key === galleryKey && $('#sets').children.length) return;
     galleryKey = key;
+    { const el = $('#houseHidden'); if(el) el.textContent = ''; }
     $('#sets').innerHTML = list.map(({d, live, later}) => `<div class="dset${live.length ? '' : ' grayed'}" data-design="${d.id}"><div class="row"><h3>${esc(d.name)}${d.test ? '<span class="badge">test</span>' : ''}</h3>
       <button class="btn" type="button" data-use="${d.id}"${live.length ? '' : ' disabled'}>Use this design</button></div>
       <div class="gwrap"><div class="gthumb"><img src="${esc(d.thumb || `/designs/${d.id}/thumb.jpg`)}" alt="${esc(d.name)}, shown on a sample house" loading="lazy" decoding="async"><small>Sample house. Yours draws in a moment.</small></div>
@@ -2007,13 +2061,31 @@
       const card = $(`.dset[data-design="${d.id}"]`), box = card.querySelector('.minis');
       whenSeen(card, async () => {
         if(myGallery !== galleryRun || $('#vGallery').hidden) return;
-        await drawParts(box, d.id, parts.map((pt, i) => Object.assign({}, pt, {label: pieceLabel(ids[i])})), await dataFor(d.id, false));
+        const draw = async () => drawParts(box, d.id, parts.map((pt, i) => Object.assign({}, pt, {label: pieceLabel(ids[i])})), await dataFor(d.id, false));
+        await draw();
         // every drawn piece of the card, once all have laid out (a piece whose last steps stopped early is still looked at)
-        const figs = [...box.querySelectorAll(':scope > figure')];
-        Promise.all(figs.map((f, i) => { const fr = f.querySelector('iframe'); return fr && !parts[i].soon ? houseCut(fr).then(c => c && pieceLabel(ids[i])) : false; }))
-          .then(r => { if(myGallery === galleryRun) houseFlag(card, r.filter(Boolean)); });
+        const cutNow = () => Promise.all([...box.querySelectorAll(':scope > figure')].map((f, i) => { const fr = f.querySelector('iframe');
+          return fr && !parts[i].soon ? houseCut(fr).then(c => c && pieceLabel(ids[i])) : false; })).then(r => r.filter(Boolean));
         box.querySelectorAll('figcaption').forEach((c, i) => c.textContent = pieceLabel(ids[i]));
         box.classList.remove('drawing'); const th = card.querySelector('.gthumb'); if(th) th.remove();
+        (async () => {
+          let cut = await cutNow();
+          // a design that cuts off the house tries the package's other front photos, each in turn as its front (12/11/2026)
+          if(cut.length && myGallery === galleryRun){
+            const was = arrangement(pkg, d.id).slice(), lead = was.slice(0, MAX_PHOTOS).find(j => pkg.photos[j] && pkg.photos[j].role === 'front');
+            const fronts = pkg.photos.map((ph, i) => i).filter(i => pkg.photos[i].role === 'front' && pkg.photos[i].house && i !== lead);
+            for(const j of fronts){
+              pkg.arrangements[d.id] = [j].concat(was.filter(x => x !== j));
+              await draw(); if(myGallery !== galleryRun) return;
+              cut = await cutNow(); if(!cut.length) break;
+            }
+            if(cut.length) pkg.arrangements[d.id] = was; else save();
+          }
+          if(myGallery !== galleryRun) return;
+          card.dataset.houseChecked = cut.length ? 'cut' : 'ok';   // tests wait for this
+          // no front photo in the package shows the whole house in this design: it's left out (owner 12/11/2026)
+          if(cut.length){ card.hidden = true; hiddenNote(); }
+        })();
       });
     }
     // the Just Listed / Just Sold library: pieces picked one by one (test)
