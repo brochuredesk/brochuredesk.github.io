@@ -2006,13 +2006,17 @@
         const at = (v, free) => /%$/.test(v) ? free * parseFloat(v) / 100 : /px$/.test(v) ? parseFloat(v) * k : free / 2;
         const [vx, vy] = cs.objectPosition.split(' ');
         const x0 = r.left + at(vx, r.width - dw), y0 = r.top + at(vy || '50%', r.height - dh);
-        const h = {l: x0 + ph.house.left * dw, r: x0 + ph.house.right * dw, t: y0 + ph.house.top * dh, b: y0 + ph.house.bottom * dh};
+        // a margin around the read's outline, which varies run to run (owner 12/11/2026: one run drew 12850 Westella Dr's house
+        // narrower and a cover that trimmed its right end passed): 4% of the house's width each side, 3% of its height top and bottom
+        const H = ph.house, mx = 0.04 * (H.right - H.left), my = 0.03 * (H.bottom - H.top);
+        const hl = Math.max(0, H.left - mx), hr = Math.min(1, H.right + mx), ht = Math.max(0, H.top - my), hb = Math.min(1, H.bottom + my);
+        const h = {l: x0 + hl * dw, r: x0 + hr * dw, t: y0 + ht * dh, b: y0 + hb * dh};
         let v = {l: r.left, r: r.right, t: r.top, b: r.bottom};
         for(let e = im.parentElement; e && e !== doc.documentElement; e = e.parentElement){
           const es = win.getComputedStyle(e); if(es.overflowX === 'visible' && es.overflowY === 'visible') continue;
           const q = e.getBoundingClientRect(); v = {l: Math.max(v.l, q.left), r: Math.min(v.r, q.right), t: Math.max(v.t, q.top), b: Math.min(v.b, q.bottom)}; }
         if(v.r - v.l < 2 || v.b - v.t < 2) continue;   // a photo not on the page at all
-        const tol = 0.02 * (h.r - h.l);   // a sliver of eave or yard is fine
+        const tol = 1;   // a pixel of rounding
         if(h.l < v.l - tol || h.r > v.r + tol || h.t < v.t - tol || h.b > v.b + tol) return true;
       }
     } catch(e){}
